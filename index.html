@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Grabe · Games for little ones</title>
-<meta name="description" content="Pick a game: A is for Apple, Dino ABC or Ocean ABC. First ABC games for babies and toddlers.">
+<meta name="description" content="Pick a game: A is for Apple, Dino ABC, Ocean ABC or Color the Baby Turtle. First games for babies and toddlers.">
 <meta name="theme-color" content="#fff4d6">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%23ffb938'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%23b86a00'%3EG%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -13,21 +13,21 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://grabe.com/">
 <meta property="og:title" content="Grabe · ABC games for babies and toddlers">
-<meta property="og:description" content="Pick a game: A is for Apple, Dino ABC or Ocean ABC. Big buttons, friendly voices, no ads.">
+<meta property="og:description" content="Pick a game: A is for Apple, Dino ABC, Ocean ABC or Color the Baby Turtle. Big buttons, friendly voices, no ads.">
 <meta property="og:image" content="https://grabe.com/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Three big game buttons: an apple, a dinosaur and an octopus">
+<meta property="og:image:alt" content="Four big game buttons: an apple, a dinosaur, an octopus and a turtle">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Grabe · ABC games for babies and toddlers">
-<meta name="twitter:description" content="Pick a game: A is for Apple, Dino ABC or Ocean ABC. Big buttons, friendly voices, no ads.">
+<meta name="twitter:description" content="Pick a game: A is for Apple, Dino ABC, Ocean ABC or Color the Baby Turtle. Big buttons, friendly voices, no ads.">
 <meta name="twitter:image" content="https://grabe.com/og-image.png">
-<meta name="twitter:image:alt" content="Three big game buttons: an apple, a dinosaur and an octopus">
+<meta name="twitter:image:alt" content="Four big game buttons: an apple, a dinosaur, an octopus and a turtle">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Color+Emoji&display=swap">
 <style>
-/* Home screen: three huge picture buttons, one per game, in each game's own colours.
+/* Home screen: four huge picture buttons, one per game, in each game's own colours.
    Tap one and it bounces, says its name, then opens the game. */
 :root {
   --ink: #2d2440;
@@ -87,7 +87,7 @@ h1 span:nth-child(3) { animation-delay: .3s; }
 
 .games {
   --g: clamp(14px, 3.5vmin, 40px);
-  --card: min(30vw, 62vh, 340px);
+  --card: min(21vw, 58vh, 300px);
   display: flex;
   gap: var(--g);
   justify-content: center;
@@ -127,24 +127,26 @@ h1 span:nth-child(3) { animation-delay: .3s; }
 .game > * { position: relative; }
 .game.dino { --rim: #4ccb94; --rim-dark: #229c68; --tint: #d7f5e7; }
 .game.ocean { --rim: #3cc4b8; --rim-dark: #1f9488; --tint: #d4f3f1; }
+.game.color { --rim: #ffa94d; --rim-dark: #e07b12; --tint: #fdeedd; }
 
 .pic {
   display: grid;
   place-items: center;
-  width: 72%;
+  flex: none;
+  width: calc(var(--card) * .5);
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--tint);
-  font: calc(var(--card) * .36)/1 var(--font-emoji);
+  font: calc(var(--card) * .32)/1 var(--font-emoji);
   animation: bob 3s ease-in-out infinite;
   animation-delay: calc(var(--i) * -1s);
 }
 .name {
   font-weight: 700;
-  font-size: calc(var(--card) * .12);
+  font-size: calc(var(--card) * .105);
   line-height: 1.05;
   text-align: center;
-  white-space: nowrap;
+  text-wrap: balance;
 }
 
 .game:hover { transform: translateY(-3%) rotate(-1.5deg); }
@@ -159,11 +161,11 @@ h1 span:nth-child(3) { animation-delay: .3s; }
 
 /* Tall screens (phones held upright, tablets in portrait): stack the buttons */
 @media (orientation: portrait) {
-  .games { flex-direction: column; --card: min(25vh, 50vw, 240px); }
-  @supports (height: 1svh) { .games { --card: min(25svh, 50vw, 240px); } }
+  .games { flex-direction: column; --card: min(19.5vh, 50vw, 220px); }
+  @supports (height: 1svh) { .games { --card: min(19.5svh, 50vw, 220px); } }
   .game { width: min(86vw, calc(var(--card) * 1.75)); height: var(--card); aspect-ratio: auto; flex-direction: row; gap: 6%; padding: 6% 8%; border-radius: 12%; }
   .game::before { inset: 5%; border-radius: 9%; }
-  .pic { width: auto; height: 78%; font-size: calc(var(--card) * .4); }
+  .pic { width: auto; height: 74%; font-size: calc(var(--card) * .4); }
   .name { font-size: calc(var(--card) * .16); white-space: normal; text-align: left; flex: 1; }
 }
 @media (orientation: portrait) and (max-height: 640px) {
@@ -190,6 +192,10 @@ h1 span:nth-child(3) { animation-delay: .3s; }
       <span class="pic" aria-hidden="true">🐙</span>
       <span class="name">Ocean ABC</span>
     </a>
+    <a class="game color" href="color/" style="--i:3" data-say="Color the turtle!">
+      <span class="pic" aria-hidden="true">🐢</span>
+      <span class="name">Color the Turtle</span>
+    </a>
   </nav>
 </main>
 <script>
@@ -203,7 +209,7 @@ h1 span:nth-child(3) { animation-delay: .3s; }
   function chime(i) {
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
-      const base = [523.25, 587.33, 659.25][i] || 523.25;
+      const base = [523.25, 587.33, 659.25, 698.46][i] || 523.25;
       [0, .09, .18].forEach((t, k) => {
         const o = ac.createOscillator(), g = ac.createGain();
         o.type = 'sine';
@@ -245,11 +251,11 @@ h1 span:nth-child(3) { animation-delay: .3s; }
     go(el);
   }));
 
-  // Keyboard: 1, 2, 3 (or A, D, O) pick a game. Other keys just do nothing, so mashing is safe.
+  // Keyboard: 1-4 (or A, D, O, C) pick a game. Other keys just do nothing, so mashing is safe.
   addEventListener('keydown', e => {
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
-    const i = { '1': 0, a: 0, '2': 1, d: 1, '3': 2, o: 2 }[k];
+    const i = { '1': 0, a: 0, '2': 1, d: 1, '3': 2, o: 2, '4': 3, c: 3 }[k];
     if (i !== undefined) { e.preventDefault(); go(games[i]); }
   });
 
