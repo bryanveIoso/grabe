@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Color the Baby Turtle</title>
+<title>Coloring · Hue's favorite animals</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="A tap-to-color game for babies and toddlers. Pick a big paint blob, then tap the baby sea turtle to fill it in and hear the color's name.">
+<meta name="description" content="A tap-to-color game for babies and toddlers: a baby sea turtle, a brachiosaurus, a triceratops and a stegosaurus. Pick a big paint blob, tap the picture, hear the color.">
 <meta name="theme-color" content="#fdeedd">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%2335b37e'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%231f7a54'%3EC%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="/color/apple-touch-icon.png">
@@ -13,17 +13,17 @@
 <link rel="canonical" href="https://grabe.com/color/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://grabe.com/color/">
-<meta property="og:title" content="Color the Baby Turtle · Tap to fill">
-<meta property="og:description" content="Pick a big paint blob, then tap the baby sea turtle to fill it in and hear the color's name.">
+<meta property="og:title" content="Coloring · A turtle and three dinosaurs">
+<meta property="og:description" content="Pick a picture and a big paint blob, then tap to fill it in and hear the color's name. A baby turtle and three dinosaurs.">
 <meta property="og:image" content="https://grabe.com/color/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A cartoon baby sea turtle on a beach, half colored in, next to round paint blobs">
+<meta property="og:image:alt" content="Four cartoon coloring pictures: a baby sea turtle, a brachiosaurus, a triceratops and a stegosaurus, next to round paint blobs">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Color the Baby Turtle · Tap to fill">
-<meta name="twitter:description" content="Pick a big paint blob, then tap the baby sea turtle to fill it in and hear the color's name.">
+<meta name="twitter:title" content="Coloring · A turtle and three dinosaurs">
+<meta name="twitter:description" content="Pick a picture and a big paint blob, then tap to fill it in and hear the color's name. A baby turtle and three dinosaurs.">
 <meta name="twitter:image" content="https://grabe.com/color/og-image.png">
-<meta name="twitter:image:alt" content="A cartoon baby sea turtle on a beach, half colored in, next to round paint blobs">
+<meta name="twitter:image:alt" content="Four cartoon coloring pictures: a baby sea turtle, a brachiosaurus, a triceratops and a stegosaurus, next to round paint blobs">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&display=swap">
@@ -141,6 +141,29 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
   .ctrl.armed span { position: static; width: auto; height: auto; clip: auto; }
 }
 
+/* Picture picker: little copies of each picture, in the colors you gave them */
+.pics { display: flex; gap: 8px; flex: none; }
+.thumb {
+  width: 64px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--face);
+  box-shadow: 0 3px 0 rgba(45, 36, 64, .18);
+  cursor: pointer;
+  transition: transform .15s cubic-bezier(.3, 1.6, .5, 1);
+}
+.thumb:hover { transform: translateY(-2px); }
+.thumb[aria-current="true"] { box-shadow: 0 0 0 3px var(--face), 0 0 0 6px var(--ink); transform: scale(1.06); }
+.thumb svg { display: block; width: 100%; height: 100%; }
+.thumb [data-part] { fill: #fff; stroke: var(--ink); stroke-width: 12; stroke-linejoin: round; }
+.thumb .deco, .thumb .ink, .thumb .shine { display: none; }
+@media (max-width: 900px) { .hint { display: none; } .top { justify-content: space-between; } }
+@media (max-width: 640px) { .thumb { width: 50px; height: 38px; } .pics { gap: 6px; } }
+@media (max-width: 420px) { .thumb { width: 44px; height: 33px; } .pics { gap: 4px; } .top { gap: 6px; } .controls { gap: 4px; } }
+
 /* Picture + paint */
 .play {
   min-height: 0;
@@ -187,7 +210,7 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .pic .shine { fill: #fff; stroke: none; pointer-events: none; }
 .pic [data-part].pop { animation: pop .4s ease; }
 @keyframes pop { 40% { filter: brightness(1.25) saturate(1.2); } }
-.pic.done .turtle { animation: wiggle 1.2s ease-in-out 2; transform-origin: 390px 520px; transform-box: view-box; }
+.pic.done .hero { animation: wiggle 1.2s ease-in-out 2; transform-origin: 390px 520px; transform-box: view-box; }
 @keyframes wiggle { 25% { transform: rotate(-4deg) translateY(-8px); } 50% { transform: rotate(0) translateY(0); } 75% { transform: rotate(4deg) translateY(-8px); } }
 
 .paint {
@@ -249,7 +272,7 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
 .sr { position: absolute; top: 0; left: 0; margin: 0; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) {
-  .pic.done .turtle, .away .hint, .pic [data-part].pop { animation: none !important; }
+  .pic.done .hero, .away .hint, .pic [data-part].pop { animation: none !important; }
   .blob { transition: none; }
 }
 </style>
@@ -257,7 +280,8 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 <body>
 <div class="stage">
   <header class="top">
-    <p class="hint"><i aria-hidden="true"></i><span id="hintText">Pick a color, then tap the turtle</span></p>
+    <p class="hint"><i aria-hidden="true"></i><span id="hintText">Pick a color, then tap the picture</span></p>
+    <nav class="pics" id="pics" aria-label="Pictures"></nav>
     <div class="controls">
       <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
@@ -284,9 +308,27 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
   <main class="play">
     <div class="board">
       <div class="paper">
-        <!-- Original line drawing: a baby sea turtle heading for the waves.
-             Every shape with data-part can be filled; the rest is line work. -->
-        <svg class="pic" id="pic" viewBox="0 0 800 600" role="img" aria-label="Baby sea turtle coloring picture">
+        <svg class="pic" id="pic" viewBox="0 0 800 600" role="img" aria-label="Coloring picture"></svg>
+      </div>
+    </div>
+
+    <div class="paint" id="paint" aria-label="Paint colors">
+      <div class="tools">
+        <button class="ctrl" id="undoBtn" type="button" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
+          <span>Undo</span>
+        </button>
+        <button class="ctrl" id="clearBtn" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v6h6"/><path d="M20 12A8 8 0 0 0 5.3 7.6L4 10M4 14a8 8 0 0 0 14.7 4.4"/></svg>
+          <span>Start over</span>
+        </button>
+      </div>
+    </div>
+  </main>
+</div>
+<!-- Coloring pictures: original line drawings. Every shape with data-part can be filled
+     (shapes sharing a name fill together); the rest is line work. -->
+<template id="pic-turtle" data-name="baby turtle" data-label="Baby turtle"><svg>
           <rect data-part="sky" x="-10" y="-10" width="820" height="620"/>
           <g class="deco">
             <path d="M690 22v-14M690 192v-14M612 100h-14M782 100h-14M635 45l-10-10M745 155l10 10M745 45l10-10M635 155l-10 10"/>
@@ -310,7 +352,7 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
           <path class="deco" d="M690 470v70M670 474l-8 64M710 474l8 64"/>
           <path data-part="seashell" d="M676 540h28l-6 14h-16z"/>
 
-          <g class="turtle">
+          <g class="hero">
             <path data-part="tail" d="M240 452 196 448q-8 4 0 10l46 16z"/>
             <path data-part="back flipper" d="M268 462c-34 4-66 24-84 46-8 12 4 22 18 16 30-12 62-28 86-46z"/>
             <path data-part="far flipper" d="M500 460c30-4 62 6 88 26 10 8 2 20-10 16-30-8-58-18-82-30z"/>
@@ -328,24 +370,135 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
             <path class="deco" d="M636 398q14 12 28-2"/>
             <circle class="ink" cx="664" cy="368" r="2.6"/>
           </g>
-        </svg>
-      </div>
-    </div>
+</svg></template>
 
-    <div class="paint" id="paint" aria-label="Paint colors">
-      <div class="tools">
-        <button class="ctrl" id="undoBtn" type="button" disabled>
-          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
-          <span>Undo</span>
-        </button>
-        <button class="ctrl" id="clearBtn" type="button">
-          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v6h6"/><path d="M20 12A8 8 0 0 0 5.3 7.6L4 10M4 14a8 8 0 0 0 14.7 4.4"/></svg>
-          <span>Start over</span>
-        </button>
-      </div>
-    </div>
-  </main>
-</div>
+<template id="pic-brachiosaurus" data-name="brachiosaurus" data-label="Brachiosaurus"><svg>
+  <rect data-part="sky" x="-10" y="-10" width="820" height="620"/>
+  <g class="deco"><path d="M110 30v-14M110 180v-14M40 98h-14M194 98h-14M60 48l-10-10M160 148l10 10M160 48l10-10M60 148l-10 10"/></g>
+  <circle data-part="sun" cx="110" cy="98" r="46"/>
+  <path data-part="cloud" d="M300 120c-24 0-26-34-2-38 4-24 36-30 48-12 12-22 50-18 54 8 24 0 28 34 4 38z"/>
+  <path class="deco" d="M690 90q12-12 24 0q12-12 24 0M720 140q9-9 18 0q9-9 18 0"/>
+  <path data-part="hills" d="M-10 420C90 340 220 340 330 410c110-60 260-90 480-20v90H-10z"/>
+  <path data-part="grass" d="M-10 470c160-16 300 10 460-8s250-12 360 6v142H-10z"/>
+  <g class="deco"><path d="M40 520l6-12 6 12M210 570l6-12 6 12M560 580l6-12 6 12M740 540l6-12 6 12M640 470l6-12 6 12"/></g>
+  <path data-part="palm tree" d="M98 478c6-80 16-150 26-224h22c-8 76-14 148-16 224z"/>
+  <path class="deco" d="M112 430h22M114 380h22M118 330h22M120 285h22"/>
+  <path data-part="palm leaves" d="M136 252c-24-38-70-46-102-16 36 14 70 22 102 16z"/>
+  <path data-part="palm leaves" d="M136 252c24-38 70-46 102-16-36 14-70 22-102 16z"/>
+  <path data-part="palm leaves" d="M136 252c-16-40-40-62-72-64 24 26 42 52 72 64z"/>
+  <path data-part="palm leaves" d="M136 252c16-40 40-62 72-64-24 26-42 52-72 64z"/>
+  <path data-part="rock" d="M640 552c-2-30 22-48 48-44 26-6 52 16 52 44z"/>
+  <g class="hero">
+    <path data-part="far legs" d="M282 420h44v100q0 12-12 12h-20q-12 0-12-12z"/>
+    <path data-part="far legs" d="M452 420h44v100q0 12-12 12h-20q-12 0-12-12z"/>
+    <path data-part="neck" d="M436 372c34-60 66-136 80-206h58c-6 86-36 172-80 252z"/>
+    <path data-part="head" d="M505 160c-5-40 25-60 60-56 20-8 45-4 55 8 30 4 48 24 42 44-6 20-42 28-82 26-35 0-68-2-75-22z"/>
+    <path data-part="tail" d="M262 398c-70 10-122 40-192 72-10 6-4 18 8 14 72-14 142-24 202-34z"/>
+    <ellipse data-part="body" cx="380" cy="410" rx="136" ry="82"/>
+    <path data-part="legs" d="M300 446h50v90q0 12-12 12h-26q-12 0-12-12z"/>
+    <path data-part="legs" d="M440 446h50v90q0 12-12 12h-26q-12 0-12-12z"/>
+    <path class="deco" d="M314 548v-10M325 548v-10M336 548v-10M454 548v-10M465 548v-10M476 548v-10"/>
+    <circle data-part="spots" cx="342" cy="368" r="17"/>
+    <circle data-part="spots" cx="396" cy="352" r="12"/>
+    <circle data-part="spots" cx="296" cy="398" r="12"/>
+    <circle data-part="spots" cx="430" cy="384" r="10"/>
+    <ellipse data-part="cheek" cx="594" cy="160" rx="13" ry="8"/>
+    <ellipse class="ink" cx="604" cy="132" rx="10" ry="12"/>
+    <circle class="shine" cx="608" cy="127" r="4"/>
+    <path class="deco" d="M622 160q12 8 24-4"/>
+    <circle class="ink" cx="650" cy="134" r="2.6"/>
+  </g>
+</svg></template>
+
+<template id="pic-triceratops" data-name="triceratops" data-label="Triceratops"><svg>
+  <rect data-part="sky" x="-10" y="-10" width="820" height="620"/>
+  <g class="deco"><path d="M690 20v-12M690 172v-12M620 96h-12M772 96h-12M640 46l-9-9M740 146l9 9M740 46l9-9M640 146l-9 9"/></g>
+  <circle data-part="sun" cx="690" cy="96" r="46"/>
+  <path data-part="cloud" d="M330 110c-24 0-26-34-2-38 4-24 36-30 48-12 12-22 50-18 54 8 24 0 28 34 4 38z"/>
+  <circle class="deco" cx="198" cy="214" r="14"/><circle class="deco" cx="222" cy="186" r="18"/><circle class="deco" cx="196" cy="152" r="12"/>
+  <path data-part="volcano" d="M40 460 166 252q34-20 68 0l126 208z"/>
+  <path data-part="lava" d="M166 252q34-20 68 0l12 22q-14 18-28 2-10 30-26 6-14 18-30 0z"/>
+  <path data-part="grass" d="M-10 466c160-16 300 10 460-8s250-12 360 6v146H-10z"/>
+  <g class="deco"><path d="M40 520l6-12 6 12M240 575l6-12 6 12M560 585l6-12 6 12M740 520l6-12 6 12"/></g>
+  <path data-part="rock" d="M660 552c-2-26 20-42 42-38 24-4 46 14 46 38z"/>
+  <path data-part="flower" d="M80 556a12 12 0 1 1 18-14 12 12 0 1 1 18 14 12 12 0 1 1-10 18 12 12 0 1 1-16 0 12 12 0 1 1-10-18z"/>
+  <circle class="deco" cx="98" cy="556" r="2"/>
+  <g class="hero">
+    <path data-part="far legs" d="M286 430h44v94q0 12-12 12h-20q-12 0-12-12z"/>
+    <path data-part="far legs" d="M466 430h44v94q0 12-12 12h-20q-12 0-12-12z"/>
+    <path data-part="tail" d="M252 398c-70 12-120 40-160 70-8 8 2 18 12 12 46-16 106-26 166-36z"/>
+    <ellipse data-part="body" cx="372" cy="402" rx="146" ry="88"/>
+    <path data-part="frill" d="M620 330A21 21 0 0 1 609 373A21 21 0 0 1 580 406A21 21 0 0 1 539 421A21 21 0 0 1 495 416A21 21 0 0 1 459 391A21 21 0 0 1 439 352A21 21 0 0 1 439 308A21 21 0 0 1 459 269A21 21 0 0 1 495 244A21 21 0 0 1 539 239A21 21 0 0 1 580 254A21 21 0 0 1 609 287A21 21 0 0 1 620 330z"/>
+    <circle data-part="frill dots" cx="464" cy="320" r="11"/>
+    <circle data-part="frill dots" cx="480" cy="284" r="11"/>
+    <circle data-part="frill dots" cx="512" cy="264" r="11"/>
+    <path data-part="horns" d="M506 318c4-30 18-56 42-78-2 30-6 56-14 82z"/>
+    <path data-part="horns" d="M538 322c10-32 28-60 54-82-4 30-12 60-24 88z"/>
+    <path data-part="head" d="M480 330c20-30 80-30 110 0 25 20 50 45 65 70 10 20-5 40-30 38-35-2-85-8-115-28-25-18-40-55-30-80z"/>
+    <path data-part="horns" d="M620 372c4-18 12-30 26-40 0 18-2 32-8 46z"/>
+    <path data-part="legs" d="M304 452h52v84q0 12-12 12h-28q-12 0-12-12z"/>
+    <path data-part="legs" d="M464 452h52v84q0 12-12 12h-28q-12 0-12-12z"/>
+    <path class="deco" d="M318 548v-10M330 548v-10M342 548v-10M478 548v-10M490 548v-10M502 548v-10"/>
+    <circle data-part="spots" cx="330" cy="356" r="16"/>
+    <circle data-part="spots" cx="384" cy="342" r="11"/>
+    <circle data-part="spots" cx="280" cy="392" r="12"/>
+    <circle data-part="spots" cx="400" cy="384" r="9"/>
+    <ellipse data-part="cheek" cx="574" cy="398" rx="14" ry="9"/>
+    <ellipse class="ink" cx="572" cy="362" rx="11" ry="13"/>
+    <circle class="shine" cx="576" cy="357" r="4.5"/>
+    <path class="deco" d="M600 412q14 9 28 0"/>
+    <circle class="ink" cx="644" cy="398" r="2.6"/>
+  </g>
+</svg></template>
+
+<template id="pic-stegosaurus" data-name="stegosaurus" data-label="Stegosaurus"><svg>
+  <rect data-part="sky" x="-10" y="-10" width="820" height="620"/>
+  <g class="deco"><path d="M110 26v-12M110 176v-12M38 100h-12M194 100h-12M58 48l-9-9M162 152l9 9M162 48l9-9M58 152l-9 9"/></g>
+  <circle data-part="sun" cx="110" cy="100" r="46"/>
+  <path data-part="cloud" d="M600 112c-24 0-26-34-2-38 4-24 36-30 48-12 12-22 50-18 54 8 24 0 28 34 4 38z"/>
+  <path class="deco" d="M330 90q12-12 24 0q12-12 24 0"/>
+  <path data-part="hills" d="M-10 430c120-90 260-80 380-10 120-70 300-90 440-10v80H-10z"/>
+  <g transform="translate(-40 0)">
+  <path data-part="tree trunk" d="M688 470c4-50 6-100 4-150h26c-2 50 0 100 6 150z"/>
+  <path data-part="treetop" d="M640 300c-30-10-30-60 10-66 0-40 50-56 76-30 30-20 76 0 70 40 34 10 30 60-8 64-10 26-60 30-80 10-30 18-70 8-68-18z"/>
+  </g>
+  <path data-part="grass" d="M-10 466c160-16 300 10 460-8s250-12 360 6v146H-10z"/>
+  <g class="deco"><path d="M40 520l6-12 6 12M240 575l6-12 6 12M560 585l6-12 6 12M740 540l6-12 6 12"/></g>
+  <g transform="translate(-6 -30)">
+    <path class="deco" d="M98 580v-30"/>
+    <path data-part="flower" d="M80 556a12 12 0 1 1 18-14 12 12 0 1 1 18 14 12 12 0 1 1-10 18 12 12 0 1 1-16 0 12 12 0 1 1-10-18z"/>
+    <circle class="deco" cx="98" cy="556" r="2"/>
+  </g>
+  <g class="hero">
+    <path data-part="little plates" d="M252 381 231 365 201 374 208 405 232 415z"/>
+    <path data-part="plates" d="M289 342 272 312 233 305 227 344 249 370z"/>
+    <path data-part="little plates" d="M348 321 345 280 307 253 281 291 293 331z"/>
+    <path data-part="plates" d="M417 323 429 283 403 245 365 272 362 313z"/>
+    <path data-part="little plates" d="M476 349 497 322 488 284 450 293 435 323z"/>
+    <path data-part="plates" d="M520 393 543 381 547 349 517 343 497 360z"/>
+    <path data-part="tail spikes" d="M96 404 76 360l40 34z"/>
+    <path data-part="tail spikes" d="M132 412l-8-50 32 42z"/>
+    <path data-part="far legs" d="M262 430h44v96q0 12-12 12h-20q-12 0-12-12z"/>
+    <path data-part="far legs" d="M488 430h44v96q0 12-12 12h-20q-12 0-12-12z"/>
+    <path data-part="tail" d="M232 418c-60 0-110-8-162-24-12-4-16 12-4 18 54 28 114 42 176 46z"/>
+    <path data-part="neck" d="M520 398c40 0 70 10 92 22l-12 36c-20-4-40-6-70-4z"/>
+    <path data-part="body" d="M210 460c-10-130 120-160 210-145 80 15 140 65 140 145z"/>
+    <path data-part="head" d="M585 405c25-15 65-10 83 10 12 15 0 35-20 37-28 4-53-2-63-12-10-10-10-25 0-35z"/>
+    <path data-part="legs" d="M282 446h52v90q0 12-12 12h-28q-12 0-12-12z"/>
+    <path data-part="legs" d="M470 446h52v90q0 12-12 12h-28q-12 0-12-12z"/>
+    <path class="deco" d="M296 548v-10M308 548v-10M320 548v-10M484 548v-10M496 548v-10M508 548v-10"/>
+    <circle data-part="spots" cx="330" cy="380" r="15"/>
+    <circle data-part="spots" cx="400" cy="360" r="11"/>
+    <circle data-part="spots" cx="460" cy="400" r="13"/>
+    <circle data-part="spots" cx="270" cy="420" r="10"/>
+    <ellipse data-part="cheek" cx="630" cy="438" rx="10" ry="6"/>
+    <ellipse class="ink" cx="628" cy="418" rx="7" ry="9"/>
+    <circle class="shine" cx="631" cy="414" r="3"/>
+    <path class="deco" d="M646 440q8 6 16-2"/>
+    <circle class="ink" cx="662" cy="420" r="2.2"/>
+  </g>
+</svg></template>
+
 <canvas id="confetti" aria-hidden="true"></canvas>
 <p class="sr" id="live" aria-live="polite"></p>
 
@@ -358,19 +511,66 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
     ['Pink', '#ff8fc7'], ['Peach', '#ffc9a3'], ['Brown', '#a0673f'], ['Gray', '#a8adb8'],
   ];
   const RAINBOW = COLORS.length; // the last blob paints a surprise color every tap
-  const STORE = 'color-turtle';
 
   const pic = $('pic'), paint = $('paint'), tools = paint.querySelector('.tools');
   const soundBtn = $('soundBtn'), fsBtn = $('fsBtn'), undoBtn = $('undoBtn'), clearBtn = $('clearBtn');
   const hintText = $('hintText'), live = $('live');
 
-  // Parts sharing a name (the three shell spots, the shell and its foot) fill together.
-  const shapes = [...pic.querySelectorAll('[data-part]')];
-  const partNames = [...new Set(shapes.map(s => s.dataset.part))];
+  // ---------- Pictures ----------
+  // Each <template id="pic-..."> holds one drawing. Parts sharing a name (the shell spots,
+  // the four legs...) fill together. Each picture keeps its own colors in localStorage.
+
+  const PICS = [...document.querySelectorAll('template[id^="pic-"]')].map(t => ({
+    id: t.id.slice(4), name: t.dataset.name, label: t.dataset.label, art: t.content.querySelector('svg'),
+  }));
+  const storeKey = id => 'color-' + id;
+  let cur = null, shapes = [], partNames = [];
   const shapesOf = name => shapes.filter(s => s.dataset.part === name);
   let fills = {}; // part name -> color index
   let undo = [];
   let picked = 6;
+
+  const thumbs = {};
+  for (const P of PICS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'thumb';
+    b.setAttribute('aria-label', P.label);
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 800 600');
+    svg.setAttribute('aria-hidden', 'true');
+    for (const n of P.art.childNodes) svg.appendChild(document.importNode(n, true));
+    b.appendChild(svg);
+    b.addEventListener('click', () => { wake(); show(P.id, true); });
+    $('pics').appendChild(b);
+    thumbs[P.id] = { b, svg };
+    paintThumb(P.id, readSaved(P.id));
+  }
+
+  function paintThumb(id, map) {
+    for (const s of thumbs[id].svg.querySelectorAll('[data-part]')) {
+      const ci = map[s.dataset.part];
+      s.style.fill = COLORS[ci] ? COLORS[ci][1] : '';
+    }
+  }
+
+  function show(id, talk) {
+    const P = PICS.find(p => p.id === id) || PICS[0];
+    if (cur === P && !talk) return;
+    cur = P;
+    pic.replaceChildren(...[...P.art.childNodes].map(n => document.importNode(n, true)));
+    pic.setAttribute('aria-label', P.label + ' coloring picture');
+    pic.classList.remove('done');
+    shapes = [...pic.querySelectorAll('[data-part]')];
+    partNames = [...new Set(shapes.map(s => s.dataset.part))];
+    fills = {};
+    load();
+    for (const [pid, t] of Object.entries(thumbs)) t.b.setAttribute('aria-current', String(pid === P.id));
+    try { localStorage.setItem('color-pic', P.id); } catch {}
+    if (location.hash.slice(1) !== P.id) history.replaceState(null, '', '#' + P.id);
+    syncFocus();
+    if (talk) { chime(PICS.indexOf(P) + 2); say(P.label + '!'); }
+  }
 
   // ---------- Paint blobs ----------
 
@@ -406,6 +606,7 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
     }
     undoBtn.disabled = !undo.length;
     save();
+    paintThumb(cur.id, fills);
   }
 
   function fill(name, ci) {
@@ -463,7 +664,7 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
     undoBtn.disabled = true;
     pic.classList.remove('done');
     save();
-    say('A new turtle!');
+    say(`A new ${cur.name}!`);
   });
   function disarm() {
     clearTimeout(armTimer);
@@ -472,15 +673,15 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
   }
 
   function save() {
-    try { localStorage.setItem(STORE, JSON.stringify(fills)); } catch {}
+    try { localStorage.setItem(storeKey(cur.id), JSON.stringify(fills)); } catch {}
+  }
+  function readSaved(id) {
+    try { return JSON.parse(localStorage.getItem(storeKey(id)) || '{}') || {}; } catch { return {}; }
   }
   function load() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
-      for (const [n, ci] of Object.entries(saved)) {
-        if (partNames.includes(n) && COLORS[ci]) paintPart(n, ci, false);
-      }
-    } catch {}
+    for (const [n, ci] of Object.entries(readSaved(cur.id))) {
+      if (partNames.includes(n) && COLORS[ci]) paintPart(n, ci, false);
+    }
     undo = [];
     undoBtn.disabled = true;
   }
@@ -492,7 +693,7 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
     pic.classList.remove('done');
     void pic.getBBox();
     pic.classList.add('done');
-    say('Yay! You colored the baby turtle!', 0.9);
+    say(`Yay! You colored the ${cur.name}!`, 0.9);
     [0, 2, 4, 7].forEach((n, k) => setTimeout(() => chime(n + 5), k * 140));
     if (!reduceMotion) confetti();
   }
@@ -651,7 +852,7 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
   function syncFocus() {
     const focused = document.hasFocus();
     document.body.classList.toggle('away', !focused);
-    hintText.textContent = focused ? 'Pick a color, then tap the turtle' : 'Tap or click to start';
+    hintText.textContent = focused ? `Pick a color, then tap the ${cur ? cur.name : 'picture'}` : 'Tap or click to start';
   }
   addEventListener('focus', syncFocus);
   addEventListener('blur', syncFocus);
@@ -680,9 +881,13 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
     fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
   });
 
+  addEventListener('hashchange', () => show(location.hash.slice(1), false));
+
   pick(picked, false);
-  load();
-  window.__color = { COLORS, partNames, paintPart }; // used by the preview-image script
+  let start = location.hash.slice(1);
+  if (!PICS.some(p => p.id === start)) { try { start = localStorage.getItem('color-pic'); } catch {} }
+  show(start, false);
+  window.__color = { COLORS, PICS, show, paintPart, get partNames() { return partNames; } }; // used by the preview-image script
 })();
 </script>
 </body>
