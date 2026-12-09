@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Coloring · Hue's favorite animals</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="A tap-to-color game for babies and toddlers: a baby sea turtle, a dolphin, a brachiosaurus, a triceratops and a stegosaurus. Pick a big paint blob, tap the picture, hear the color.">
+<meta name="description" content="A tap-to-color game for babies and toddlers: ten pictures of animals and dinosaurs. Pick a big paint blob, tap the picture, hear the color.">
 <meta name="theme-color" content="#fdeedd">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%2335b37e'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%231f7a54'%3EC%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="/color/apple-touch-icon.png">
@@ -13,15 +13,15 @@
 <link rel="canonical" href="https://grabe.com/color/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://grabe.com/color/">
-<meta property="og:title" content="Coloring · A turtle, a dolphin and three dinosaurs">
-<meta property="og:description" content="Pick a picture and a big paint blob, then tap to fill it in and hear the color's name. A baby turtle, a dolphin and three dinosaurs.">
+<meta property="og:title" content="Coloring · Hue's favorite animals">
+<meta property="og:description" content="Pick a picture and a big paint blob, then tap to fill it in and hear the color's name. Ten pictures: a turtle, a dolphin, a whale, a monkey, a bear, an elephant and four dinosaurs.">
 <meta property="og:image" content="https://grabe.com/color/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Four cartoon coloring pictures: a baby sea turtle, a brachiosaurus, a triceratops and a stegosaurus, next to round paint blobs">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Coloring · A turtle, a dolphin and three dinosaurs">
-<meta name="twitter:description" content="Pick a picture and a big paint blob, then tap to fill it in and hear the color's name. A baby turtle, a dolphin and three dinosaurs.">
+<meta name="twitter:title" content="Coloring · Hue's favorite animals">
+<meta name="twitter:description" content="Pick a picture and a big paint blob, then tap to fill it in and hear the color's name. Ten pictures: a turtle, a dolphin, a whale, a monkey, a bear, an elephant and four dinosaurs.">
 <meta name="twitter:image" content="https://grabe.com/color/og-image.png">
 <meta name="twitter:image:alt" content="Four cartoon coloring pictures: a baby sea turtle, a brachiosaurus, a triceratops and a stegosaurus, next to round paint blobs">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -141,14 +141,27 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
   .ctrl.armed span { position: static; width: auto; height: auto; clip: auto; }
 }
 
-/* Picture picker: little copies of each picture, in the colors you gave them */
-.pics { display: flex; gap: 8px; flex: none; }
+/* Picture picker: a strip of little copies of each picture, in the colors you gave them.
+   Beside the book in landscape, above it in portrait. Scrolls when there are many. */
+.pics {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 12px;
+  align-self: center;
+}
 .thumb {
-  width: 64px;
-  height: 48px;
+  --tw: clamp(72px, 9vw, 112px);
+  flex: none;
+  width: var(--tw);
+  height: calc(var(--tw) * .75);
   padding: 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: 12px;
   overflow: hidden;
   background: var(--face);
   box-shadow: 0 3px 0 rgba(45, 36, 64, .18);
@@ -156,19 +169,18 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
   transition: transform .15s cubic-bezier(.3, 1.6, .5, 1);
 }
 .thumb:hover { transform: translateY(-2px); }
-.thumb[aria-current="true"] { box-shadow: 0 0 0 3px var(--face), 0 0 0 6px var(--ink); transform: scale(1.06); }
+.thumb[aria-current="true"] { box-shadow: 0 0 0 3px var(--face), 0 0 0 7px var(--ink); transform: scale(1.04); }
 .thumb svg { display: block; width: 100%; height: 100%; }
-.thumb [data-part] { fill: #fff; stroke: var(--ink); stroke-width: 12; stroke-linejoin: round; }
+.thumb [data-part] { fill: #fff; stroke: var(--ink); stroke-width: 10; stroke-linejoin: round; }
 .thumb .deco, .thumb .ink, .thumb .shine { display: none; }
-@media (max-width: 900px) { .hint { display: none; } .top { justify-content: space-between; } }
-@media (max-width: 640px) { .thumb { width: 50px; height: 38px; } .pics { gap: 6px; } }
-@media (max-width: 420px) { .thumb { width: 44px; height: 33px; } .pics { gap: 4px; } .top { gap: 6px; } .controls { gap: 4px; } }
+
+@media (max-width: 520px) { .hint { display: none; } }
 
 /* Picture + paint */
 .play {
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-rows: minmax(0, 1fr);
   gap: clamp(12px, 2.4vmin, 24px);
   align-items: center;
@@ -259,12 +271,15 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .tools .ctrl { background: var(--face); box-shadow: 0 3px 0 rgba(45, 36, 64, .15); }
 
 @media (orientation: portrait), (max-aspect-ratio: 5/4) {
-  .play { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .play { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+  .pics { flex-direction: row; max-height: none; overflow-x: auto; overflow-y: hidden; justify-self: stretch; padding: 10px 12px 12px; }
+  .thumb { --tw: clamp(64px, 15vw, 120px); }
   .paint { grid-template-columns: repeat(7, auto); }
   .paint { padding: 18px 6px 12px; }
   .blob { --s: clamp(36px, min(10vw, 8vh), 84px); }
 }
 @media (orientation: landscape) and (max-height: 500px) {
+  .thumb { --tw: 64px; }
   .paint { grid-template-columns: repeat(5, auto); padding: 10px; }
   .blob { --s: clamp(36px, 12vh, 56px); }
 }
@@ -281,7 +296,6 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 <div class="stage">
   <header class="top">
     <p class="hint"><i aria-hidden="true"></i><span id="hintText">Pick a color, then tap the picture</span></p>
-    <nav class="pics" id="pics" aria-label="Pictures"></nav>
     <div class="controls">
       <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
@@ -306,6 +320,7 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
   </header>
 
   <main class="play">
+    <nav class="pics" id="pics" aria-label="Pictures"></nav>
     <div class="board">
       <div class="paper">
         <svg class="pic" id="pic" viewBox="0 0 800 600" role="img" aria-label="Coloring picture"></svg>
@@ -533,6 +548,183 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
   </g>
 </svg></template>
 
+<template id="pic-monkey" data-name="monkey" data-label="Monkey"><svg>
+  <rect data-part="sky" x="-10" y="-10" width="820" height="620"/>
+  <g class="deco"><path d="M690 26v-12M690 176v-12M618 100h-12M774 100h-12M638 48l-9-9M742 152l9 9M742 48l9-9M638 152l-9 9"/></g>
+  <circle data-part="sun" cx="690" cy="100" r="46"/>
+  <path data-part="cloud" d="M530 200c-20 0-22-28-2-32 4-20 30-24 40-10 10-18 42-14 44 6 20 0 24 28 4 32z"/>
+  <path data-part="bushes" d="M-10 470c20-60 90-70 120-30 30-50 110-50 130 0 30-40 100-40 120 10 30-40 110-40 130 0 30-50 110-50 130 0 30-30 80-30 90 0h110v170H-10z"/>
+  <path class="deco" d="M150 -10c20 60-20 100 0 160s-20 90 0 140M660 -10c-20 50 20 80 0 140"/>
+  <path data-part="leaves" d="M-10 -10c80 0 140 40 150 110-60-10-120-40-150-110z"/>
+  <path data-part="leaves" d="M60 -10c70-10 120 20 140 70-50 0-100-20-140-70z"/>
+  <path data-part="leaves" d="M810 160c-70 0-110 40-120 100 60-6 100-40 120-100z"/>
+  <path data-part="branch" d="M-10 476c200-14 500-14 820-2v34c-300-8-620-10-820 4z"/>
+  <path class="deco" d="M60 492h40M240 490h50M560 490h40M700 492h30"/>
+  <path data-part="banana" d="M620 474c30 4 60-10 76-36 4-8 14-6 12 4-10 34-50 56-92 46z"/>
+  <path data-part="banana" d="M708 436l6-10 8 4-6 10z"/>
+  <g class="hero">
+    <path data-part="tail" d="M466 436c70 0 94-50 76-90-12-26-46-24-48 0-1 12 14 16 18 6 2-8 14-6 16 6 10 34-14 62-62 62z"/>
+    <ellipse data-part="body" cx="400" cy="400" rx="82" ry="90"/>
+    <ellipse data-part="tummy" cx="400" cy="416" rx="50" ry="58"/>
+    <path data-part="legs" d="M344 470c-6 40-8 70-4 90h44c0-24 2-50 8-80zM456 470c6 40 8 70 4 90h-44c0-24-2-50-8-80z"/>
+    <ellipse data-part="feet" cx="352" cy="562" rx="30" ry="16"/>
+    <ellipse data-part="feet" cx="448" cy="562" rx="30" ry="16"/>
+    <path data-part="arms" d="M334 352c-34 30-46 80-42 122h30c-2-34 6-70 30-96zM466 352c34 30 46 80 42 122h-30c2-34-6-70-30-96z"/>
+    <circle data-part="hands" cx="307" cy="480" r="20"/>
+    <circle data-part="hands" cx="493" cy="480" r="20"/>
+    <circle data-part="ears" cx="300" cy="226" r="38"/>
+    <circle data-part="ears" cx="500" cy="226" r="38"/>
+    <circle data-part="inner ears" cx="300" cy="226" r="20"/>
+    <circle data-part="inner ears" cx="500" cy="226" r="20"/>
+    <circle data-part="head" cx="400" cy="236" r="96"/>
+    <path data-part="face" d="M400 196c36-34 84-14 72 30 20 34 2 84-72 86-74-2-92-52-72-86-12-44 36-64 72-30z"/>
+    <ellipse data-part="cheeks" cx="350" cy="276" rx="13" ry="8"/>
+    <ellipse data-part="cheeks" cx="450" cy="276" rx="13" ry="8"/>
+    <ellipse class="ink" cx="372" cy="234" rx="11" ry="13"/><circle class="shine" cx="376" cy="229" r="4"/>
+    <ellipse class="ink" cx="428" cy="234" rx="11" ry="13"/><circle class="shine" cx="432" cy="229" r="4"/>
+    <circle class="ink" cx="392" cy="262" r="3"/><circle class="ink" cx="408" cy="262" r="3"/>
+    <path class="deco" d="M376 280q24 20 48 0"/>
+    <path class="deco" d="M392 140q8-18 22-12"/>
+  </g>
+</svg></template>
+
+<template id="pic-bear" data-name="bear" data-label="Bear"><svg>
+  <rect data-part="sky" x="-10" y="-10" width="820" height="620"/>
+  <g class="deco"><path d="M110 26v-12M110 176v-12M38 100h-12M194 100h-12M58 48l-9-9M162 152l9 9M162 48l9-9M58 152l-9 9"/></g>
+  <circle data-part="sun" cx="110" cy="100" r="46"/>
+  <path data-part="cloud" d="M620 110c-24 0-26-34-2-38 4-24 36-30 48-12 12-22 50-18 54 8 24 0 28 34 4 38z"/>
+  <path data-part="tree trunks" d="M120 470v-60h24v60zM680 470v-60h24v60z"/>
+  <path data-part="pine trees" d="M132 190 70 300h30l-44 70h40l-50 60h172l-50-60h40l-44-70h30z"/>
+  <path data-part="pine trees" d="M692 200 634 302h28l-42 66h38l-48 56h164l-48-56h38l-42-66h28z"/>
+  <path data-part="grass" d="M-10 466c160-16 300 10 460-8s250-12 360 6v146H-10z"/>
+  <g class="deco"><path d="M40 520l6-12 6 12M240 585l6-12 6 12M560 585l6-12 6 12M740 520l6-12 6 12"/></g>
+  <g transform="translate(-30 0)">
+    <path class="deco" d="M98 580v-30"/>
+    <path data-part="flower" d="M80 556a12 12 0 1 1 18-14 12 12 0 1 1 18 14 12 12 0 1 1-10 18 12 12 0 1 1-16 0 12 12 0 1 1-10-18z"/>
+  </g>
+  <g transform="translate(640 0)">
+    <path class="deco" d="M98 580v-30"/>
+    <path data-part="flower" d="M80 556a12 12 0 1 1 18-14 12 12 0 1 1 18 14 12 12 0 1 1-10 18 12 12 0 1 1-16 0 12 12 0 1 1-10-18z"/>
+  </g>
+  <g class="hero">
+    <ellipse data-part="body" cx="400" cy="430" rx="112" ry="106"/>
+    <ellipse data-part="tummy" cx="400" cy="450" rx="66" ry="66"/>
+    <ellipse data-part="arms" cx="298" cy="420" rx="34" ry="58" transform="rotate(24 298 420)"/>
+    <ellipse data-part="arms" cx="502" cy="420" rx="34" ry="58" transform="rotate(-24 502 420)"/>
+    <path data-part="honey pot" d="M352 444c0-16 96-16 96 0 18 20 20 70-6 92-24 14-60 14-84 0-26-22-24-72-6-92z"/>
+    <path data-part="honey" d="M352 444c0-16 96-16 96 0l-2 14c-8 6-12 2-14 14-4 10-14 8-14-2-2-8-12-8-16 0-4 14-16 14-18 2-2-10-10-12-18-6-8 4-12-6-14-22z"/>
+    <path class="deco" d="M372 508h56"/>
+    <ellipse data-part="feet" cx="326" cy="528" rx="48" ry="32"/>
+    <ellipse data-part="feet" cx="474" cy="528" rx="48" ry="32"/>
+    <ellipse data-part="paw pads" cx="326" cy="532" rx="22" ry="15"/>
+    <ellipse data-part="paw pads" cx="474" cy="532" rx="22" ry="15"/>
+    <circle data-part="ears" cx="318" cy="168" r="38"/>
+    <circle data-part="ears" cx="482" cy="168" r="38"/>
+    <circle data-part="inner ears" cx="318" cy="168" r="19"/>
+    <circle data-part="inner ears" cx="482" cy="168" r="19"/>
+    <circle data-part="head" cx="400" cy="240" r="100"/>
+    <ellipse data-part="snout" cx="400" cy="282" rx="50" ry="38"/>
+    <ellipse data-part="nose" cx="400" cy="266" rx="18" ry="12"/>
+    <ellipse data-part="cheeks" cx="334" cy="270" rx="14" ry="9"/>
+    <ellipse data-part="cheeks" cx="466" cy="270" rx="14" ry="9"/>
+    <ellipse class="ink" cx="362" cy="226" rx="11" ry="13"/><circle class="shine" cx="366" cy="221" r="4"/>
+    <ellipse class="ink" cx="438" cy="226" rx="11" ry="13"/><circle class="shine" cx="442" cy="221" r="4"/>
+    <path class="deco" d="M400 278v12M380 296q20 16 40 0"/>
+  </g>
+</svg></template>
+
+<template id="pic-parasaurolophus" data-name="parasaurolophus" data-label="Parasaurolophus"><svg>
+  <rect data-part="sky" x="-10" y="-10" width="820" height="620"/>
+  <g class="deco"><path d="M700 26v-12M700 176v-12M628 100h-12M784 100h-12M648 48l-9-9M752 152l9 9M752 48l9-9M648 152l-9 9"/></g>
+  <circle data-part="sun" cx="700" cy="100" r="46"/>
+  <path data-part="cloud" d="M120 120c-24 0-26-34-2-38 4-24 36-30 48-12 12-22 50-18 54 8 24 0 28 34 4 38z"/>
+  <path class="deco" d="M300 80q12-12 24 0q12-12 24 0"/>
+  <path data-part="hills" d="M-10 420c100-60 220-70 330-20 140-60 320-70 490 0v80H-10z"/>
+  <path data-part="grass" d="M-10 466c160-16 300 10 460-8s250-12 360 6v146H-10z"/>
+  <ellipse data-part="pond" cx="660" cy="540" rx="110" ry="30"/>
+  <path class="deco" d="M610 540q20-8 40 0M680 548q20-8 40 0"/>
+  <path data-part="ferns" d="M70 560c-30-40-40-80-30-120 20 30 30 70 30 120zM80 560c10-50 30-90 60-110 0 40-20 80-60 110z"/>
+  <g class="deco"><path d="M240 585l6-12 6 12M460 590l6-12 6 12M330 520l6-12 6 12"/></g>
+  <g class="hero">
+    <path data-part="far legs" d="M300 430h40v96q0 12-12 12h-18q-12 0-10-12z"/>
+    <path data-part="far legs" d="M476 420c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z"/>
+    <path data-part="tail" d="M250 380c-70 0-130 20-190 60-10 8-2 20 10 16 60-16 130-26 190-26z"/>
+    <path data-part="neck" d="M440 380c30-40 50-80 60-110l50 10c-10 50-30 100-60 140z"/>
+    <path data-part="crest" d="M504 238c-30-36-70-56-112-62-16-2-20 18-6 22 44 4 84 26 112 62z"/>
+    <path data-part="head" d="M490 270c-5-35 25-55 55-50 25 5 45 20 65 30 30 10 40 32 22 42-22 8-62 8-92 6-30-2-48-8-50-28z"/>
+    <ellipse data-part="body" cx="360" cy="400" rx="136" ry="82"/>
+    <path data-part="stripes" d="M300 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z"/>
+    <path data-part="stripes" d="M360 318c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z"/>
+    <path data-part="stripes" d="M420 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z"/>
+    <path data-part="legs" d="M276 430h72v98q0 12-12 12h-48q-12 0-12-12z"/>
+    <path data-part="legs" d="M456 436c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z"/>
+    <path class="deco" d="M294 540v-10M312 540v-10M330 540v-10"/>
+    <ellipse data-part="cheek" cx="568" cy="276" rx="12" ry="7"/>
+    <ellipse class="ink" cx="560" cy="246" rx="9" ry="11"/><circle class="shine" cx="563" cy="242" r="3.5"/>
+    <path class="deco" d="M596 284q16 6 30-4"/>
+    <circle class="ink" cx="632" cy="268" r="2.6"/>
+  </g>
+</svg></template>
+
+<template id="pic-whale" data-name="whale" data-label="Whale"><svg>
+  <rect data-part="sky" x="-10" y="-10" width="820" height="620"/>
+  <g class="deco"><path d="M690 26v-12M690 176v-12M618 100h-12M774 100h-12M638 48l-9-9M742 152l9 9M742 48l9-9M638 152l-9 9"/></g>
+  <circle data-part="sun" cx="690" cy="100" r="46"/>
+  <path data-part="cloud" d="M200 100c-24 0-26-34-2-38 4-24 36-30 48-12 12-22 50-18 54 8 24 0 28 34 4 38z"/>
+  <path data-part="sea" d="M-10 250q35-20 70 0t70 0t70 0t70 0t70 0t70 0t70 0t70 0t70 0t70 0t70 0t70 0V610H-10z"/>
+  <g class="deco"><path d="M680 300q20-12 40 0M60 520q20-12 40 0M720 420q20-12 40 0"/></g>
+  <circle class="deco" cx="690" cy="370" r="8"/><circle class="deco" cx="710" cy="345" r="5"/>
+  <path data-part="seaweed" d="M70 610c-10-40 14-60 4-100-6-20 10-30 16-10 10 30-8 60 2 110zM120 610c-10-30 10-50 2-80-4-16 10-22 14-6 8 24-6 50 2 86z"/>
+  <path data-part="rocks" d="M560 610c-6-40 20-60 50-56 30-10 60 10 66 56zM650 610c0-30 20-44 40-40 26-6 46 14 48 40z"/>
+  <path data-part="little fish" d="M560 500c20-20 50-20 70 0-20 20-50 20-70 0zM560 500l-18-14v28z"/>
+  <path data-part="little fish" d="M230 540c16-16 40-16 56 0-16 16-40 16-56 0zM230 540l-14-11v22z"/>
+  <circle class="ink" cx="616" cy="496" r="3"/><circle class="ink" cx="275" cy="537" r="2.5"/>
+  <g class="hero">
+    <path data-part="water spout" d="M422 208c-4-34-18-54-40-64 16-12 32-2 44 12 0-26 8-46 20-56 10 16 8 36 2 56 14-16 32-20 46-12-20 10-36 28-44 64z"/>
+    <path data-part="tail" d="M200 362c-46-8-74-50-82-100l24-6c8 42 30 68 66 76z"/>
+    <path data-part="tail" d="M124 266c-30-10-58-32-70-62 32 2 54 14 70 28 0-30 10-52 34-68 6 30 2 62-14 102z"/>
+    <path data-part="body" d="M170 330c20-90 130-130 250-125 140 5 230 65 230 145 0 70-70 105-180 105-120 0-220-25-270-55-20-15-32-40-30-70z"/>
+    <path data-part="belly" d="M236 410c84-8 184-4 264-5 70 0 120-12 148-36-8 50-68 86-178 86-110 0-190-18-234-45z"/>
+    <path class="deco" d="M300 428q100 14 200 10M380 444q60 6 120 2"/>
+    <path data-part="flipper" d="M400 410c-10 40-40 70-70 80 40 5 80-10 100-50z"/>
+    <ellipse data-part="cheek" cx="576" cy="366" rx="15" ry="9"/>
+    <ellipse class="ink" cx="566" cy="328" rx="11" ry="13"/><circle class="shine" cx="570" cy="323" r="4"/>
+    <path class="deco" d="M590 384q30 12 56-6"/>
+  </g>
+</svg></template>
+
+<template id="pic-elephant" data-name="elephant" data-label="Elephant"><svg>
+  <rect data-part="sky" x="-10" y="-10" width="820" height="620"/>
+  <g class="deco"><path d="M110 26v-12M110 176v-12M38 100h-12M194 100h-12M58 48l-9-9M162 152l9 9M162 48l9-9M58 152l-9 9"/></g>
+  <circle data-part="sun" cx="110" cy="100" r="46"/>
+  <path data-part="cloud" d="M360 100c-24 0-26-34-2-38 4-24 36-30 48-12 12-22 50-18 54 8 24 0 28 34 4 38z"/>
+  <path class="deco" d="M560 80q12-12 24 0q12-12 24 0M600 120q9-9 18 0q9-9 18 0"/>
+  <path data-part="tree trunk" d="M710 470c4-60 0-110-20-150l18-6c14 20 22 40 24 60 6-24 20-44 40-56l10 14c-30 20-40 60-36 138z"/>
+  <path data-part="treetop" d="M610 320c-20-30 40-60 100-62 60-2 130 20 110 60-30 20-180 24-210 2z"/>
+  <path data-part="grass" d="M-10 466c160-16 300 10 460-8s250-12 360 6v146H-10z"/>
+  <g class="deco"><path d="M40 520l6-12 6 12M240 585l6-12 6 12M560 585l6-12 6 12M740 520l6-12 6 12"/></g>
+  <ellipse data-part="pond" cx="130" cy="545" rx="100" ry="28"/>
+  <path data-part="rock" d="M640 560c-2-26 20-42 42-38 24-4 46 14 46 38z"/>
+  <g class="hero">
+    <path data-part="far legs" d="M240 440h50v84q0 12-12 12h-26q-12 0-12-12z"/>
+    <path data-part="far legs" d="M420 440h50v84q0 12-12 12h-26q-12 0-12-12z"/>
+    <path data-part="tail" d="M214 360c-20 10-30 30-34 56l8 2c4-20 12-36 28-46z"/>
+    <path data-part="tail" d="M176 410c-6 8-6 20 2 26 8-4 12-14 10-24z"/>
+    <ellipse data-part="body" cx="350" cy="380" rx="148" ry="104"/>
+    <path data-part="legs" d="M262 450h56v86q0 12-12 12h-32q-12 0-12-12z"/>
+    <path data-part="legs" d="M402 450h56v86q0 12-12 12h-32q-12 0-12-12z"/>
+    <path class="deco" d="M276 548v-10M290 548v-10M304 548v-10M416 548v-10M430 548v-10M444 548v-10"/>
+    <path data-part="trunk" d="M600 320c26 30 34 70 32 110 0 22 22 30 34 14l14 10c-14 34-70 32-72-18-2-36-8-60-36-84z"/>
+    <circle data-part="head" cx="540" cy="296" r="84"/>
+    <path data-part="tusk" d="M584 352c14 16 32 18 46 10-18-2-30-10-38-20z"/>
+    <path data-part="ear" d="M490 230c-50-20-100 10-100 70s50 100 100 80c30-12 40-50 36-80-4-34-10-60-36-70z"/>
+    <path data-part="inner ear" d="M488 256c-30-10-64 10-64 46s32 62 62 50c18-8 24-32 22-50-2-22-4-40-20-46z"/>
+    <ellipse data-part="cheek" cx="576" cy="320" rx="13" ry="8"/>
+    <ellipse class="ink" cx="572" cy="282" rx="10" ry="12"/><circle class="shine" cx="576" cy="277" r="4"/>
+    <path class="deco" d="M556 340q12 10 26 4"/>
+  </g>
+</svg></template>
+
 <canvas id="confetti" aria-hidden="true"></canvas>
 <p class="sr" id="live" aria-live="polite"></p>
 
@@ -600,6 +792,7 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
     fills = {};
     load();
     for (const [pid, t] of Object.entries(thumbs)) t.b.setAttribute('aria-current', String(pid === P.id));
+    thumbs[P.id].b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     try { localStorage.setItem('color-pic', P.id); } catch {}
     if (location.hash.slice(1) !== P.id) history.replaceState(null, '', '#' + P.id);
     syncFocus();
