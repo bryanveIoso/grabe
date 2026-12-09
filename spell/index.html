@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spelling · Drag the letters</title>
+<meta name="description" content="A drag-the-letters spelling game for little ones: 60 words in six groups, from 5 to 10 letters. Drag a colorful letter onto its outline and hear it said again and again.">
+<meta name="theme-color" content="#e8f1ff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%236c8cff'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%233b55c9'%3ES%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="canonical" href="https://grabe.com/spell/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/spell/">
+<meta property="og:title" content="Spelling · Drag the letters">
+<meta property="og:description" content="Drag colorful letters onto their outlines to spell banana, dolphin, butterfly and 57 more words.">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* Two screens: pick a word (tabs for 5 to 10 letters, ten word cards each), then spell it by
+   dragging colorful letter tiles onto the letter outlines. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #e8f1ff;
+  --rim: #6c8cff;
+  --rim-dark: #3b55c9;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--bg);
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 8% 85%, #ffe3ea 0 10vmin, transparent 10.2vmin),
+    radial-gradient(circle at 95% 20%, #fff1c9 0 8vmin, transparent 8.2vmin),
+    var(--bg);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+.stage {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 16px;
+}
+
+/* Top bar (same as the other games) */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 14px 6px 6px; border-radius: 999px;
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 640px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint { padding-right: 6px; }
+  .hint span { display: none; }
+}
+
+main { min-height: 0; min-width: 0; }
+.stage { grid-template-columns: minmax(0, 1fr); }
+[hidden] { display: none !important; }
+
+/* ---------- Word picker ---------- */
+.picker { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: clamp(10px, 2vmin, 20px); }
+.tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(6px, 1.4vmin, 12px); }
+.tab {
+  --c: #ff5a5f; --cd: #c9373c;
+  border: 0; cursor: pointer; padding: .45em .9em .5em; border-radius: 999px;
+  background: var(--face); color: var(--ink);
+  font: 700 clamp(15px, 2.6vmin, 24px)/1 var(--font-display);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--c) 45%, #d8d2e8);
+  transition: transform .12s;
+}
+.tab b { display: inline-grid; place-items: center; min-width: 1.5em; height: 1.5em; margin-right: .3em; border-radius: 50%; background: var(--c); color: #fff; }
+.tab[aria-selected="true"] { background: var(--c); color: #fff; box-shadow: 0 4px 0 var(--cd); transform: translateY(-2px); }
+.tab[aria-selected="true"] b { background: #fff; color: var(--c); }
+.words {
+  --cols: 5;
+  display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr);
+  gap: clamp(8px, 1.8vmin, 18px); min-height: 0; max-width: 1200px; width: 100%; margin: 0 auto;
+}
+.card {
+  --c: #ff5a5f;
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4%;
+  min-height: 0; padding: 6px; border: 0; border-radius: clamp(14px, 3vmin, 28px); cursor: pointer;
+  background: var(--face); color: var(--ink);
+  box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--c) 35%, transparent), 0 5px 0 color-mix(in srgb, var(--c) 55%, #b9b2cc);
+  animation: pop .45s cubic-bezier(.3, 1.6, .5, 1) both; animation-delay: calc(var(--i) * 35ms);
+  transition: transform .12s;
+}
+.card:hover { transform: translateY(-3px) rotate(-1deg); }
+.card:active { transform: translateY(2px) scale(.97); }
+.card .emo { font: min(9vmin, 11vh, 84px)/1 var(--font-emoji); }
+.card .w { font: 700 clamp(13px, min(2.6vmin, 3.2vh), 30px)/1 var(--font-display); letter-spacing: .04em; text-transform: uppercase; }
+.card.done::after {
+  content: "★"; position: absolute; top: 6%; right: 7%; color: #ffb938; font: 700 clamp(16px, 3vmin, 28px)/1 var(--font-display);
+  text-shadow: 0 2px 0 #e08a00;
+}
+@media (orientation: portrait) { .words { --cols: 2; } }
+
+/* ---------- Spelling board ---------- */
+.board {
+  --n: 5;
+  --gap: clamp(4px, 1vmin, 10px);
+  --s: min(calc((100vw - 36px - (var(--n) - 1) * var(--gap)) / var(--n)), 17vh, 130px);
+  height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; justify-items: center; align-items: center;
+  gap: clamp(10px, 3vh, 36px); padding-bottom: 6px;
+}
+.hero { display: flex; align-items: center; gap: clamp(10px, 4vw, 48px); min-height: 0; height: 100%; }
+.pic {
+  height: min(100%, 34vh, 58vw); aspect-ratio: 1; display: grid; place-items: center; border: 0; padding: 0; cursor: pointer;
+  border-radius: 50%; background: var(--face); box-shadow: 0 6px 0 #c9d6f5;
+  font: min(22vh, 36vw) / 1 var(--font-emoji);
+  animation: bob 3s ease-in-out infinite;
+}
+.pic > span { font-size: 62%; }
+.arrow {
+  width: clamp(44px, 8vmin, 72px); aspect-ratio: 1; border: 0; border-radius: 50%; cursor: pointer;
+  background: var(--face); color: var(--rim-dark); box-shadow: 0 4px 0 #c9d6f5; display: grid; place-items: center;
+}
+.arrow svg { width: 55%; height: 55%; }
+.arrow:active { transform: translateY(2px); }
+.slots, .tray { display: flex; justify-content: center; gap: var(--gap); }
+.tray { flex-wrap: wrap; min-height: var(--s); max-width: 100%; }
+.slot {
+  --c: #ff5a5f;
+  position: relative; width: var(--s); aspect-ratio: 1 / 1.12; border-radius: 18%;
+  display: grid; place-items: center;
+  background: color-mix(in srgb, var(--c) 9%, var(--face));
+  border: max(2px, calc(var(--s) * .035)) dashed color-mix(in srgb, var(--c) 55%, #fff);
+  transition: transform .15s, background-color .15s;
+}
+.slot::before {
+  content: attr(data-l);
+  font: 700 calc(var(--s) * .78)/1 var(--font-display);
+  color: transparent;
+  -webkit-text-stroke: max(2px, calc(var(--s) * .028)) color-mix(in srgb, var(--c) 70%, #fff);
+  transform: translateY(-2%);
+}
+.slot.near { transform: scale(1.08); background: color-mix(in srgb, var(--c) 25%, var(--face)); }
+.slot.full { border-color: transparent; background: transparent; }
+.slot.full::before { opacity: 0; }
+.slot .tile { position: absolute; inset: 0; width: 100%; }
+.tile {
+  --c: #ff5a5f; --cd: #c9373c;
+  position: relative; width: var(--s); aspect-ratio: 1 / 1.12; border-radius: 18%;
+  display: grid; place-items: center; cursor: grab; touch-action: none;
+  background: var(--c); color: #fff;
+  box-shadow: inset 0 calc(var(--s) * -.06) 0 var(--cd), 0 calc(var(--s) * .04) calc(var(--s) * .08) rgba(45, 36, 64, .2);
+  font: 700 calc(var(--s) * .7)/1 var(--font-display);
+  text-shadow: 0 calc(var(--s) * .03) 0 var(--cd);
+  animation: pop .4s cubic-bezier(.3, 1.6, .5, 1) both; animation-delay: calc(var(--i) * 60ms);
+}
+.tile span { transform: translateY(-4%); }
+.tile.dragging { z-index: 10; cursor: grabbing; animation: none; box-shadow: inset 0 calc(var(--s) * -.06) 0 var(--cd), 0 calc(var(--s) * .15) calc(var(--s) * .25) rgba(45, 36, 64, .3); }
+.tile.dragging span { animation: sing .5s ease-in-out infinite; }
+.tile.back { transition: transform .35s cubic-bezier(.3, 1.4, .5, 1); }
+.tile.placed { cursor: default; animation: none; }
+.tile.no { animation: shake .4s; }
+.board.win .slot .tile { animation: hop .5s ease both; animation-delay: calc(var(--k) * 90ms); }
+.next {
+  display: inline-flex; align-items: center; gap: .4em; border: 0; cursor: pointer;
+  padding: .45em 1.1em .5em; border-radius: 999px; background: #2fbf71; color: #fff;
+  font: 700 clamp(20px, 4vmin, 34px)/1 var(--font-display); box-shadow: 0 5px 0 #1f8a52;
+  animation: pop .5s cubic-bezier(.3, 1.6, .5, 1) both, pulse 1.4s 1s ease-in-out infinite;
+}
+.next svg { width: 1em; height: 1em; }
+
+@keyframes pop { from { transform: scale(.4); opacity: 0; } }
+@keyframes bob { 50% { transform: translateY(-4%) rotate(-3deg); } }
+@keyframes sing { 50% { transform: translateY(-4%) scale(1.08); } }
+@keyframes hop { 40% { transform: translateY(-22%) rotate(-6deg); } }
+@keyframes shake { 20%, 60% { translate: -8% 0; } 40%, 80% { translate: 8% 0; } }
+@keyframes pulse { 50% { scale: 1.06; } }
+
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 20; }
+.sr { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) {
+  .card, .tile, .pic, .next, .tile.dragging span, .board.win .slot .tile { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">A</i><span id="hintText">Pick a word to spell</span></p>
+    <div class="controls">
+      <button class="ctrl" id="wordsBtn" type="button" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>
+        <span>Words</span>
+      </button>
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="picker" id="picker">
+      <nav class="tabs" id="tabs" role="tablist" aria-label="Word length"></nav>
+      <div class="words" id="words"></div>
+    </section>
+
+    <section class="board" id="board" hidden>
+      <div class="hero">
+        <button class="arrow" id="prevBtn" type="button" aria-label="Previous word"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button class="pic" id="pic" type="button" aria-label="Say the word"><span id="emo"></span></button>
+        <button class="arrow" id="nextArrow" type="button" aria-label="Next word"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      <div class="slots" id="slots"></div>
+      <div class="tray" id="tray"></div>
+    </section>
+  </main>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+<p class="sr" id="live" aria-live="polite"></p>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+
+  // Ten words for each length. [word, picture]
+  const GROUPS = {
+    5: [['apple', '🍎'], ['tiger', '🐯'], ['horse', '🐴'], ['zebra', '🦓'], ['train', '🚂'],
+        ['mouse', '🐭'], ['snake', '🐍'], ['whale', '🐳'], ['pizza', '🍕'], ['sheep', '🐑']],
+    6: [['banana', '🍌'], ['rabbit', '🐰'], ['turtle', '🐢'], ['monkey', '🐵'], ['orange', '🍊'],
+        ['flower', '🌸'], ['rocket', '🚀'], ['cookie', '🍪'], ['kitten', '🐱'], ['carrot', '🥕']],
+    7: [['dolphin', '🐬'], ['giraffe', '🦒'], ['chicken', '🐔'], ['penguin', '🐧'], ['rainbow', '🌈'],
+        ['octopus', '🐙'], ['unicorn', '🦄'], ['pumpkin', '🎃'], ['balloon', '🎈'], ['popcorn', '🍿']],
+    8: [['elephant', '🐘'], ['dinosaur', '🦕'], ['airplane', '✈️'], ['flamingo', '🦩'], ['kangaroo', '🦘'],
+        ['hedgehog', '🦔'], ['umbrella', '☂️'], ['mushroom', '🍄'], ['sandwich', '🥪'], ['broccoli', '🥦']],
+    9: [['butterfly', '🦋'], ['crocodile', '🐊'], ['pineapple', '🍍'], ['snowflake', '❄️'], ['hamburger', '🍔'],
+        ['chocolate', '🍫'], ['telephone', '☎️'], ['sunflower', '🌻'], ['jellyfish', '🪼'], ['astronaut', '🧑‍🚀']],
+    10: [['strawberry', '🍓'], ['watermelon', '🍉'], ['motorcycle', '🏍️'], ['skateboard', '🛹'], ['helicopter', '🚁'],
+         ['toothbrush', '🪥'], ['basketball', '🏀'], ['microphone', '🎤'], ['television', '📺'], ['sunglasses', '🕶️']],
+  };
+  const LENGTHS = Object.keys(GROUPS).map(Number);
+
+  // Bright tile colors: [face, shadow]
+  const COLORS = [
+    ['#ff5a5f', '#c9373c'], ['#ff9f43', '#d4741a'], ['#f5c518', '#c79a00'], ['#2fbf71', '#1f8a52'],
+    ['#3bb8f0', '#1c88bd'], ['#6c8cff', '#3b55c9'], ['#9b6bff', '#6c3fd1'], ['#ff6fb5', '#d1428a'],
+  ];
+  // How each letter's name is spoken (a single "A" is often read as "uh").
+  const NAMES = {
+    a: 'ay', b: 'bee', c: 'see', d: 'dee', e: 'ee', f: 'eff', g: 'gee', h: 'aitch', i: 'eye', j: 'jay',
+    k: 'kay', l: 'ell', m: 'em', n: 'en', o: 'oh', p: 'pee', q: 'cue', r: 'are', s: 'ess', t: 'tee',
+    u: 'you', v: 'vee', w: 'double you', x: 'ex', y: 'why', z: 'zee',
+  };
+
+  const picker = $('picker'), board = $('board'), tabs = $('tabs'), words = $('words');
+  const slotsEl = $('slots'), tray = $('tray'), emo = $('emo'), hintText = $('hintText'), live = $('live');
+  const wordsBtn = $('wordsBtn'), soundBtn = $('soundBtn'), fsBtn = $('fsBtn');
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let len = 5, idx = 0, slots = [], won = false, nextBtn = null;
+  let done = new Set();
+  try { done = new Set(JSON.parse(localStorage.getItem('spell-done') || '[]')); } catch {}
+  try { const l = +localStorage.getItem('spell-len'); if (GROUPS[l]) len = l; } catch {}
+
+  // ---------- Word picker ----------
+
+  LENGTHS.forEach((n, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tab';
+    b.setAttribute('role', 'tab');
+    b.dataset.len = n;
+    b.style.setProperty('--c', COLORS[i][0]);
+    b.style.setProperty('--cd', COLORS[i][1]);
+    b.innerHTML = `<b>${n}</b>letters`;
+    b.addEventListener('click', () => { wake(); setLen(n); say(n + ' letter words'); });
+    tabs.appendChild(b);
+  });
+
+  function setLen(n) {
+    len = n;
+    try { localStorage.setItem('spell-len', n); } catch {}
+    tabs.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(+t.dataset.len === n)));
+    words.textContent = '';
+    GROUPS[n].forEach(([w, e], i) => {
+      const c = document.createElement('button');
+      c.type = 'button';
+      c.className = 'card' + (done.has(w) ? ' done' : '');
+      c.style.setProperty('--i', i);
+      c.style.setProperty('--c', COLORS[i % COLORS.length][0]);
+      c.innerHTML = `<span class="emo" aria-hidden="true">${e}</span><span class="w">${w}</span>`;
+      c.setAttribute('aria-label', w);
+      c.addEventListener('click', () => { wake(); location.hash = n + '-' + w; });
+      words.appendChild(c);
+    });
+  }
+
+  function showPicker() {
+    stopDrag();
+    board.hidden = true;
+    picker.hidden = false;
+    wordsBtn.hidden = true;
+    hintText.textContent = 'Pick a word to spell';
+    setLen(len);
+  }
+
+  // ---------- Spelling board ----------
+
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+
+  function showWord(n, i) {
+    stopDrag();
+    len = n; idx = i; won = false;
+    const [word, pic] = GROUPS[n][i];
+    picker.hidden = true;
+    board.hidden = false;
+    board.classList.remove('win');
+    wordsBtn.hidden = false;
+    hintText.textContent = 'Drag each letter onto its shape';
+    emo.textContent = pic;
+    $('pic').setAttribute('aria-label', 'Say ' + word);
+    board.style.setProperty('--n', word.length);
+    if (nextBtn) { nextBtn.remove(); nextBtn = null; }
+    tray.hidden = false;
+
+    slotsEl.textContent = '';
+    slots = [...word].map((ch, k) => {
+      const s = document.createElement('div');
+      s.className = 'slot';
+      s.dataset.l = ch.toUpperCase();
+      s.style.setProperty('--c', COLORS[k % COLORS.length][0]);
+      slotsEl.appendChild(s);
+      return { el: s, ch, k, tile: null };
+    });
+
+    tray.textContent = '';
+    // Keep the shuffle from being the word itself.
+    let order = shuffle([...word].map((ch, k) => ({ ch, k })));
+    if (word.length > 1 && order.every((o, j) => o.ch === word[j])) order.push(order.shift());
+    order.forEach((o, j) => {
+      const t = document.createElement('div');
+      t.className = 'tile';
+      t.dataset.ch = o.ch;
+      t.style.setProperty('--c', COLORS[o.k % COLORS.length][0]);
+      t.style.setProperty('--cd', COLORS[o.k % COLORS.length][1]);
+      t.style.setProperty('--i', j);
+      t.innerHTML = `<span>${o.ch.toUpperCase()}</span>`;
+      t.setAttribute('aria-label', 'Letter ' + o.ch.toUpperCase());
+      t.addEventListener('pointerdown', grab);
+      tray.appendChild(t);
+    });
+    try { localStorage.setItem('spell-len', n); } catch {}
+    say(word);
+  }
+
+  function route() {
+    const m = /^(\d+)-([a-z]+)$/.exec(location.hash.slice(1));
+    const i = m && GROUPS[m[1]] ? GROUPS[m[1]].findIndex(([w]) => w === m[2]) : -1;
+    if (i >= 0) showWord(+m[1], i); else showPicker();
+  }
+  function go(n, i) { location.hash = n + '-' + GROUPS[n][i][0]; }
+  function step(d) {
+    let n = len, i = idx + d;
+    if (i >= GROUPS[n].length) { const L = LENGTHS[(LENGTHS.indexOf(n) + 1) % LENGTHS.length]; n = L; i = 0; }
+    if (i < 0) { const L = LENGTHS[(LENGTHS.indexOf(n) - 1 + LENGTHS.length) % LENGTHS.length]; n = L; i = GROUPS[n].length - 1; }
+    go(n, i);
+  }
+  $('prevBtn').addEventListener('click', () => { wake(); step(-1); });
+  $('nextArrow').addEventListener('click', () => { wake(); step(1); });
+  $('pic').addEventListener('click', () => { wake(); say(GROUPS[len][idx][0]); });
+  wordsBtn.addEventListener('click', () => { wake(); location.hash = ''; });
+
+  // ---------- Dragging ----------
+  // The tile follows the finger. While it's held, its letter is said again and again.
+
+  let drag = null;
+
+  function grab(e) {
+    const t = e.currentTarget;
+    if (drag || t.classList.contains('placed') || won) return;
+    e.preventDefault();
+    wake();
+    try { t.setPointerCapture(e.pointerId); } catch {}
+    t.classList.remove('back', 'no');
+    t.classList.add('dragging');
+    drag = { t, id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
+    startLetterLoop(t.dataset.ch);
+    t.addEventListener('pointermove', move);
+    t.addEventListener('pointerup', drop);
+    t.addEventListener('pointercancel', drop);
+    move(e);
+  }
+
+  function move(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag.dx = e.clientX - drag.x;
+    drag.dy = e.clientY - drag.y;
+    drag.t.style.transform = `translate(${drag.dx}px, ${drag.dy}px) scale(1.15) rotate(-4deg)`;
+    const s = target(drag.t);
+    slots.forEach(o => o.el.classList.toggle('near', o === s));
+  }
+
+  // The closest empty outline near the tile's middle.
+  function target(t) {
+    const r = t.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    let best = null, bd = Infinity;
+    for (const o of slots) {
+      if (o.tile) continue;
+      const q = o.el.getBoundingClientRect();
+      const d = Math.hypot(q.left + q.width / 2 - cx, q.top + q.height / 2 - cy);
+      if (d < q.width * .85 && d < bd) { best = o; bd = d; }
+    }
+    return best;
+  }
+
+  function drop(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const t = drag.t;
+    const s = target(t);
+    stopDrag();
+    // Same letter on an empty outline (a word like "apple" has two P's: either one works).
+    let ok = s && s.ch === t.dataset.ch ? s : null;
+    if (!ok && s) {
+      // Dropped next to its own shape? Be kind and let it in.
+      ok = slots.filter(o => !o.tile && o.ch === t.dataset.ch)
+        .find(o => Math.abs(o.k - s.k) <= 1) || null;
+    }
+    if (ok) place(t, ok);
+    else sendBack(t, !!s);
+  }
+
+  function stopDrag() {
+    stopLetterLoop();
+    slots.forEach(o => o.el.classList.remove('near'));
+    if (!drag) return;
+    const t = drag.t;
+    t.classList.remove('dragging');
+    t.removeEventListener('pointermove', move);
+    t.removeEventListener('pointerup', drop);
+    t.removeEventListener('pointercancel', drop);
+    drag = null;
+  }
+
+  function sendBack(t, wrong) {
+    t.classList.add('back');
+    t.style.transform = '';
+    if (wrong) { boing(); setTimeout(() => t.classList.add('no'), 300); }
+    setTimeout(() => t.classList.remove('back', 'no'), 800);
+  }
+
+  function place(t, o) {
+    const from = t.getBoundingClientRect();
+    o.tile = t;
+    t.classList.add('placed');
+    t.style.setProperty('--k', o.k);
+    t.removeAttribute('aria-label');
+    o.el.classList.add('full');
+    o.el.appendChild(t);
+    t.style.transform = '';
+    const to = t.getBoundingClientRect();
+    if (!reduceMotion) {
+      t.style.transition = 'none';
+      t.style.transform = `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})`;
+      t.offsetWidth;
+      t.style.transition = 'transform .25s cubic-bezier(.3, 1.4, .5, 1)';
+      t.style.transform = '';
+      setTimeout(() => { t.style.transition = ''; }, 300);
+    }
+    chime(o.k);
+    if (slots.every(s => s.tile)) win();
+    else sayLetter(t.dataset.ch);
+  }
+
+  function win() {
+    won = true;
+    const word = GROUPS[len][idx][0];
+    done.add(word);
+    try { localStorage.setItem('spell-done', JSON.stringify([...done])); } catch {}
+    board.classList.add('win');
+    tray.hidden = true;
+    hintText.textContent = 'You spelled ' + word + '!';
+    live.textContent = 'You spelled ' + word + '!';
+    fanfare();
+    setTimeout(() => say([...word].map(c => NAMES[c]).join(', ') + '. ' + word + '! Hooray!', .85), 450);
+    if (!reduceMotion) confetti();
+    nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.className = 'next';
+    nextBtn.innerHTML = 'Next word <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
+    nextBtn.addEventListener('click', () => { wake(); step(1); });
+    board.appendChild(nextBtn);
+  }
+
+  // Keyboard: type a letter of the word and it hops into the next empty outline for it.
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || board.hidden || drag) return;
+    wake();
+    const k = e.key.toLowerCase();
+    if (won && (k === 'enter' || k === ' ' || k === 'arrowright')) { e.preventDefault(); step(1); return; }
+    if (k === 'arrowright') { step(1); return; }
+    if (k === 'arrowleft') { step(-1); return; }
+    if (!/^[a-z]$/.test(k) || e.repeat || won) return;
+    const o = slots.find(s => !s.tile && s.ch === k);
+    const t = o && [...tray.children].find(x => x.dataset.ch === k);
+    if (t) place(t, o); else sayLetter(k);
+  });
+
+  // ---------- Sound ----------
+
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('spell-sound') !== 'off'; } catch {}
+  let actx = null;
+
+  function tone(f, at = 0, dur = .5, vol = .18) {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at;
+      const g = actx.createGain();
+      g.gain.setValueAtTime(.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+      g.connect(actx.destination);
+      for (const [m, type, lv] of [[1, 'triangle', 1], [2, 'sine', .3]]) {
+        const o = actx.createOscillator(), og = actx.createGain();
+        o.type = type; o.frequency.value = f * m; og.gain.value = lv;
+        o.connect(og).connect(g);
+        o.start(t); o.stop(t + dur + .05);
+      }
+    } catch {}
+  }
+  const note = i => 392 * Math.pow(2, ([0, 2, 4, 7, 9][i % 5] + 12 * Math.floor(i / 5)) / 12);
+  const chime = i => tone(note(i));
+  const fanfare = () => [0, 2, 4, 7].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .12, .6));
+  function boing() {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(300, t);
+      o.frequency.exponentialRampToValueAtTime(140, t + .3);
+      g.gain.setValueAtTime(.2, t);
+      g.gain.exponentialRampToValueAtTime(.0001, t + .35);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + .4);
+    } catch {}
+  }
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+
+  function say(text, rate = .85) {
+    if (!soundOn || !canSpeak) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = rate;
+      u.pitch = 1.15;
+      speechSynthesis.speak(u);
+    } catch {}
+  }
+  const sayLetter = ch => say(NAMES[ch] || ch, .9);
+
+  // Repeat the letter about once a second for as long as the tile is held, with a little
+  // "boop" in its own pitch each time (so there's a sound even where speech is missing).
+  let loop = 0;
+  function startLetterLoop(ch) {
+    stopLetterLoop();
+    const pitch = 330 + (ch.charCodeAt(0) - 97) * 14;
+    const once = () => { sayLetter(ch); tone(pitch, 0, .18, .08); };
+    once();
+    loop = setInterval(once, 1100);
+  }
+  function stopLetterLoop() {
+    clearInterval(loop);
+    loop = 0;
+  }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on && canSpeak) { try { speechSynthesis.cancel(); } catch {} }
+    try { localStorage.setItem('spell-sound', on ? 'on' : 'off'); } catch {}
+  }
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); });
+  setSound(soundOn);
+
+  function wake() {
+    if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch {} }
+    if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
+  }
+
+  // ---------- Confetti ----------
+
+  const cv = $('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (let i = 0; i < 160; i++) {
+      bits.push({
+        x: innerWidth / 2 + (Math.random() - .5) * innerWidth * .3, y: innerHeight * .45,
+        vx: (Math.random() - .5) * 18, vy: -Math.random() * 16 - 6,
+        r: Math.random() * Math.PI, vr: (Math.random() - .5) * .3, w: 8 + Math.random() * 8,
+        c: COLORS[i % COLORS.length][0],
+      });
+    }
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.vy += .45; b.vx *= .99; b.x += b.vx; b.y += b.vy; b.r += b.vr;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r);
+        cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.w / 4, b.w, b.w / 2);
+        cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+  addEventListener('blur', stopDrag);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopDrag(); });
+
+  addEventListener('hashchange', route);
+  route();
+  window.__spell = { GROUPS };
+})();
+</script>
+</body>
+</html>
