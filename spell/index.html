@@ -146,7 +146,7 @@ main { min-height: 0; min-width: 0; }
   --n: 5;
   --gap: clamp(4px, 1vmin, 10px);
   --s: min(calc((100vw - 36px - (var(--n) - 1) * var(--gap)) / var(--n)), 17vh, 130px);
-  height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; justify-items: center; align-items: center;
+  height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto minmax(calc(var(--s) * 1.3), .7fr); justify-items: center; align-items: center;
   gap: clamp(10px, 3vh, 36px); padding-bottom: 6px;
 }
 .hero { display: flex; align-items: center; gap: clamp(10px, 4vw, 48px); min-height: 0; height: 100%; }
@@ -163,8 +163,11 @@ main { min-height: 0; min-width: 0; }
 }
 .arrow svg { width: 55%; height: 55%; }
 .arrow:active { transform: translateY(2px); }
-.slots, .tray { display: flex; justify-content: center; gap: var(--gap); }
-.tray { flex-wrap: wrap; min-height: var(--s); max-width: 100%; }
+.slots { display: flex; justify-content: center; gap: var(--gap); }
+/* The loose letters lie scattered all over the screen, on a layer above everything. */
+.tray { position: fixed; inset: 0; z-index: 8; pointer-events: none; }
+.tray .tile { position: absolute; pointer-events: auto; transform: rotate(var(--rot, 0deg)); }
+.tray:not(.ready) .tile { visibility: hidden; }
 .slot {
   --c: #ff5a5f;
   position: relative; width: var(--s); aspect-ratio: 1 / 1.12; border-radius: 18%;
@@ -381,6 +384,7 @@ main { min-height: 0; min-width: 0; }
     board.style.setProperty('--n', word.length);
     if (nextBtn) { nextBtn.remove(); nextBtn = null; }
     tray.hidden = false;
+    tray.classList.remove('ready');
 
     slotsEl.textContent = '';
     slots = [...word].map((ch, k) => {
@@ -409,8 +413,46 @@ main { min-height: 0; min-width: 0; }
       tray.appendChild(t);
     });
     try { localStorage.setItem('spell-len', n); } catch {}
+    requestAnimationFrame(() => requestAnimationFrame(scatter));
     say(word);
   }
+
+  // Throw the loose tiles anywhere on screen (edges too), keeping clear of the top bar, the
+  // picture, the outlines and each other.
+  function scatter() {
+    const tiles = [...tray.children];
+    if (!tiles.length || board.hidden) return;
+    const W = innerWidth, H = innerHeight;
+    const box = el => { const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
+    const grow = (q, m) => ({ l: q.l - m, t: q.t - m, r: q.r + m, b: q.b + m });
+    const hit = (a, b) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
+    const top = document.querySelector('.top').getBoundingClientRect().bottom + 4;
+    const tw = tiles[0].offsetWidth, th = tiles[0].offsetHeight;
+    const m = Math.max(8, tw * .12), pad = Math.max(6, tw * .14);
+    const ui = [$('pic'), $('prevBtn'), $('nextArrow'), slotsEl].map(el => grow(box(el), m));
+    const taken = [];
+    for (const t of tiles) {
+      let spot = null;
+      for (let pass = 0; pass < 3 && !spot; pass++) {
+        for (let k = 0; k < 600; k++) {
+          const l = pad + Math.random() * Math.max(0, W - tw - pad * 2);
+          const tp = top + Math.random() * Math.max(0, H - th - pad - top);
+          const q = { l, t: tp, r: l + tw, b: tp + th };
+          if (ui.some(u => hit(q, u))) continue;
+          if (pass < 2 && taken.some(u => hit(q, grow(u, pass ? 2 : m)))) continue;
+          spot = q; break;
+        }
+      }
+      if (!spot) { const l = pad + Math.random() * (W - tw - pad * 2); spot = { l, t: H - th - pad, r: l + tw, b: H - pad }; }
+      taken.push(spot);
+      t.style.left = spot.l + 'px';
+      t.style.top = spot.t + 'px';
+      t.style.setProperty('--rot', (Math.random() * 36 - 18).toFixed(1) + 'deg');
+    }
+    tray.classList.add('ready');
+  }
+  let rsz = 0;
+  addEventListener('resize', () => { clearTimeout(rsz); rsz = setTimeout(() => { if (!drag) scatter(); }, 150); });
 
   function route() {
     const m = /^(\d+)-([a-z]+)$/.exec(location.hash.slice(1));
@@ -516,6 +558,7 @@ main { min-height: 0; min-width: 0; }
     t.removeAttribute('aria-label');
     o.el.classList.add('full');
     o.el.appendChild(t);
+    t.style.left = t.style.top = '';
     t.style.transform = '';
     const to = t.getBoundingClientRect();
     if (!reduceMotion) {
