@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bubble Pop · Colors and shapes</title>
+<meta name="description" content="Pop the bubbles! Each one says its color and shape, like Blue circle! or Pink heart! Sometimes a turtle floats by. A first game for babies and toddlers.">
+<meta name="theme-color" content="#d9f2ff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='27' fill='%23d9f2ff' stroke='%234aa8e8' stroke-width='5'/%3E%3Cpath d='M32 18l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z' fill='%23ffc93c'/%3E%3Cellipse cx='22' cy='20' rx='5' ry='3' fill='%23fff' transform='rotate(-35 22 20)'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/bubbles/apple-touch-icon.png">
+<link rel="manifest" href="/bubbles/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Bubble Pop">
+<meta name="application-name" content="Bubble Pop">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/bubbles/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/bubbles/">
+<meta property="og:title" content="Bubble Pop · Colors and shapes">
+<meta property="og:description" content="Pop the bubbles and hear each color and shape. Sometimes a turtle floats by!">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&display=swap">
+<style>
+/* Bubbles float up the screen. Tap one (or press any key) and it pops, says its color and
+   shape ("Blue circle!") and plays a happy pop. Every so often a turtle floats by in a bubble.
+   Nothing can go wrong: bubbles that float away just float away. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #d9f2ff;
+  --rim: #4aa8e8;
+  --rim-dark: #2479b8;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  background: var(--bg);
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: linear-gradient(#bfe8ff, #e6f7ff 70%, #f2fbff);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+
+/* Scenery: soft clouds, a sun and a grassy hill */
+.scene { position: fixed; inset: 0; pointer-events: none; }
+.sun { position: absolute; top: 9vmin; left: 6vmin; width: 15vmin; height: 15vmin; border-radius: 50%; background: #ffe066; box-shadow: 0 0 0 2.4vmin #fff1a8; animation: glow 5s ease-in-out infinite; }
+.cloud { position: absolute; width: 22vmin; height: 7vmin; border-radius: 99px; background: #fff; opacity: .9; animation: drift 60s linear infinite; }
+.cloud::before, .cloud::after { content: ""; position: absolute; border-radius: 50%; background: inherit; }
+.cloud::before { width: 10vmin; height: 10vmin; left: 3.5vmin; top: -5vmin; }
+.cloud::after { width: 8vmin; height: 8vmin; left: 10.5vmin; top: -3.5vmin; }
+.cloud.c1 { top: 22vh; left: 30vw; }
+.cloud.c2 { top: 12vh; left: 72vw; transform: scale(.8); animation-duration: 80s; animation-delay: -30s; }
+.hill { position: absolute; left: -10vw; right: -10vw; bottom: -14vh; height: 30vh; border-radius: 50% 50% 0 0; background: #9be38a; }
+.hill.back { left: 40vw; right: -30vw; bottom: -10vh; background: #b7ef9f; }
+.flower { position: absolute; bottom: 5vh; font-size: 0; width: 3.4vmin; height: 3.4vmin; border-radius: 50%; background: #ffd43b; box-shadow: 0 -2.2vmin 0 #ff8fab, 0 2.2vmin 0 #ff8fab, -2.2vmin 0 0 #ff8fab, 2.2vmin 0 0 #ff8fab; }
+@keyframes glow { 50% { box-shadow: 0 0 0 3.4vmin #fff1a8; } }
+@keyframes drift { from { translate: 0 0; } 50% { translate: 8vw 0; } to { translate: 0 0; } }
+
+/* Top bar (same as the other games) */
+.top {
+  position: relative; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px;
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  pointer-events: none;
+}
+.top > * { pointer-events: auto; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 14px 6px 6px; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 640px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint { padding-right: 6px; }
+  .hint span { display: none; }
+}
+
+/* ---------- Bubbles ---------- */
+#sky { position: fixed; inset: 0; z-index: 5; }
+.bubble {
+  position: absolute; left: 0; top: 0;
+  width: var(--d); height: var(--d);
+  margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2);
+  border-radius: 50%;
+  cursor: pointer;
+  will-change: transform;
+}
+/* The see-through soap film: a pale tint, a rainbow-ish rim and a shine */
+.bubble .film {
+  position: absolute; inset: 0; border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255,255,255,.95) 0 7%, rgba(255,255,255,0) 7.5%),
+    radial-gradient(circle at 70% 76%, rgba(255,255,255,.6) 0 4%, rgba(255,255,255,0) 4.5%),
+    radial-gradient(circle at 50% 50%, rgba(255,255,255,.08) 55%, rgba(170,225,255,.35) 72%, rgba(255,255,255,.75) 100%);
+  box-shadow: inset 0 0 0 calc(var(--d) * .018) rgba(255,255,255,.85), inset calc(var(--d) * -.05) calc(var(--d) * -.04) calc(var(--d) * .1) rgba(255,160,220,.35), inset calc(var(--d) * .05) calc(var(--d) * .05) calc(var(--d) * .1) rgba(120,210,255,.4);
+  animation: wobble 2.6s ease-in-out infinite;
+  animation-delay: var(--wd);
+}
+.bubble .thing {
+  position: absolute; inset: 17%;
+  display: block; width: 66%; height: 66%;
+  filter: drop-shadow(0 calc(var(--d) * .015) 0 rgba(45, 36, 64, .15));
+  animation: sway 3.2s ease-in-out infinite;
+  animation-delay: var(--wd);
+}
+.bubble.turtle .thing { inset: 12%; width: 76%; height: 76%; }
+@keyframes wobble { 25% { scale: 1.04 .97; } 50% { scale: .98 1.03; } 75% { scale: 1.02 .99; } }
+@keyframes sway { 50% { rotate: 7deg; translate: 0 -3%; } }
+
+/* Popping: the film bursts, the shape jumps up and fades */
+.bubble.popped { pointer-events: none; }
+.bubble.popped .film { animation: burst .28s ease-out forwards; }
+.bubble.popped .thing { animation: cheer .9s cubic-bezier(.3, 1.6, .5, 1) forwards; }
+@keyframes burst { to { scale: 1.35; opacity: 0; } }
+@keyframes cheer { 0% { scale: 1; } 30% { scale: 1.35; translate: 0 -10%; } 70% { scale: 1.25; opacity: 1; } 100% { scale: .6; opacity: 0; translate: 0 -25%; } }
+/* The turtle doesn't vanish: it waves and swims off the side of the screen */
+.bubble.popped.turtle .thing { animation: swim 2.4s ease-in forwards; }
+@keyframes swim { 0% { scale: 1; } 20% { scale: 1.25; translate: 0 -8%; rotate: -8deg; } 35% { scale: 1.2; rotate: 6deg; } 100% { scale: 1.2; translate: var(--away) -30%; rotate: -4deg; } }
+
+.drop {
+  position: absolute; left: 0; top: 0; width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+  border-radius: 50%; background: var(--c); pointer-events: none;
+  animation: fly .7s cubic-bezier(.2, .7, .4, 1) forwards;
+}
+@keyframes fly { to { translate: var(--dx) var(--dy); scale: .2; opacity: 0; } }
+
+/* What was popped, in big friendly letters */
+.word {
+  position: fixed; left: 50%; bottom: calc(9vh + env(safe-area-inset-bottom, 0px)); z-index: 8;
+  translate: -50% 0;
+  padding: .18em .6em .22em; border-radius: 999px; background: var(--face);
+  box-shadow: 0 .12em 0 color-mix(in srgb, var(--c, #4aa8e8) 60%, #8c86a0);
+  font: 700 clamp(30px, 7vmin, 72px)/1 var(--font-display); color: var(--c, #4aa8e8);
+  white-space: nowrap; pointer-events: none;
+  opacity: 0;
+}
+.word.show { animation: say 1.6s cubic-bezier(.3, 1.6, .5, 1) forwards; }
+@keyframes say { 0% { opacity: 0; scale: .5; } 12% { opacity: 1; scale: 1; } 80% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: .9; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble .film, .bubble .thing, .cloud, .sun { animation: none; }
+}
+</style>
+</head>
+<body>
+<div class="scene" aria-hidden="true">
+  <div class="sun"></div>
+  <div class="cloud c1"></div>
+  <div class="cloud c2"></div>
+  <div class="hill back"></div>
+  <div class="hill"></div>
+  <div class="flower" style="left:12vw"></div>
+  <div class="flower" style="left:80vw; bottom:3vh"></div>
+</div>
+
+<header class="top">
+  <p class="hint"><i aria-hidden="true">●</i><span>Pop the bubbles!</span></p>
+  <div class="controls">
+    <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+      <span>All games</span>
+    </a>
+    <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+        <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+      </svg>
+      <span>Sound on</span>
+    </button>
+    <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+        <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+      </svg>
+      <span>Full screen</span>
+    </button>
+  </div>
+</header>
+
+<div id="sky" role="application" aria-label="Bubbles floating up. Tap a bubble or press any key to pop one."></div>
+<div class="word" id="word" aria-live="polite"></div>
+
+<template id="turtleArt">
+  <svg viewBox="170 290 520 250" aria-hidden="true">
+    <g stroke="#2b2340" stroke-width="9" stroke-linejoin="round">
+      <path fill="#5fd3b0" d="M240 452 196 448q-8 4 0 10l46 16z"/>
+      <path fill="#46b996" d="M268 462c-34 4-66 24-84 46-8 12 4 22 18 16 30-12 62-28 86-46z"/>
+      <path fill="#46b996" d="M500 460c30-4 62 6 88 26 10 8 2 20-10 16-30-8-58-18-82-30z"/>
+      <path fill="#5fd3b0" d="M478 456c14-24 32-46 48-60-10-50 24-98 76-96 52 2 78 52 68 92-8 34-40 56-74 58-22 2-40-4-56-14-14 10-30 20-44 30z"/>
+      <path fill="#ffe28a" d="M222 446q153 52 306 0q14 22-6 32q-147 46-294 0q-20-10-6-32z"/>
+      <path fill="#ff9f43" d="M222 446c0-140 306-140 306 0q-153 40-306 0z"/>
+      <path fill="#ffd43b" d="M338 340h76l32 46-28 46h-84l-28-46z"/>
+      <path fill="#ffd43b" d="M296 356 324 386 300 434q-28-2-56-10c2-30 22-56 52-68z"/>
+      <path fill="#ffd43b" d="M454 356 426 386 450 434q28-2 56-10c-2-30-22-56-52-68z"/>
+      <path fill="#5fd3b0" d="M452 466c40-10 96 14 126 50 10 12-2 24-16 18-36-12-76-24-108-40z"/>
+      <ellipse fill="#ff8fab" stroke="none" cx="600" cy="398" rx="17" ry="10"/>
+      <ellipse fill="#2b2340" stroke="none" cx="626" cy="362" rx="14" ry="17"/>
+      <circle fill="#fff" stroke="none" cx="631" cy="355" r="5.5"/>
+      <circle fill="#fff" stroke="none" cx="622" cy="370" r="2.5"/>
+      <path fill="none" stroke-width="6" stroke-linecap="round" d="M636 398q14 12 28-2"/>
+      <circle fill="#2b2340" stroke="none" cx="664" cy="368" r="2.6"/>
+    </g>
+  </svg>
+</template>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const sky = $('sky'), wordEl = $('word'), soundBtn = $('soundBtn'), fsBtn = $('fsBtn');
+
+  // ---------- What can be inside a bubble ----------
+
+  // [name, fill, outline]
+  const COLORS = [
+    ['red', '#ff5a5f', '#c9373c'],
+    ['orange', '#ff9f43', '#d9741a'],
+    ['yellow', '#ffd43b', '#d6a800'],
+    ['green', '#51cf66', '#2b9a43'],
+    ['blue', '#4aa8e8', '#2479b8'],
+    ['purple', '#a77bf3', '#7a4fcc'],
+    ['pink', '#ff8fc8', '#e0569b'],
+  ];
+
+  function starPath(cx, cy, R, r) {
+    let d = '';
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 5, rad = i % 2 ? r : R;
+      d += (i ? 'L' : 'M') + (cx + rad * Math.cos(a)).toFixed(1) + ' ' + (cy + rad * Math.sin(a)).toFixed(1);
+    }
+    return d + 'Z';
+  }
+  // Each shape in a 100x100 box, plus where its little face goes (eyes y, mouth y)
+  const SHAPES = {
+    circle:   { d: 'M50 14a36 36 0 1 0 0.01 0Z', face: 48 },
+    square:   { d: 'M24 18h52q8 0 8 8v52q0 8-8 8H24q-8 0-8-8V26q0-8 8-8Z', face: 50 },
+    triangle: { d: 'M50 12q4 0 6 4l33 60q3 7-5 8H16q-8-1-5-8l33-60q2-4 6-4Z', face: 60 },
+    star:     { d: starPath(50, 53, 42, 18), face: 54 },
+    heart:    { d: 'M50 88C24 70 10 54 10 36 10 22 21 13 32 13c8 0 14 4 18 11 4-7 10-11 18-11 11 0 22 9 22 23 0 18-14 34-40 52Z', face: 42 },
+  };
+
+  function shapeSvg(shape, color) {
+    const s = SHAPES[shape], y = s.face;
+    return `<svg class="thing" viewBox="0 0 100 100" aria-hidden="true">
+      <path d="${s.d}" fill="${color[1]}" stroke="${color[2]}" stroke-width="4" stroke-linejoin="round"/>
+      <circle cx="${41}" cy="${y}" r="4" fill="#2d2440"/><circle cx="${59}" cy="${y}" r="4" fill="#2d2440"/>
+      <circle cx="${42.4}" cy="${y - 1.4}" r="1.4" fill="#fff"/><circle cx="${60.4}" cy="${y - 1.4}" r="1.4" fill="#fff"/>
+      <ellipse cx="${35}" cy="${y + 7}" rx="4" ry="2.4" fill="#ff7aa8" opacity=".55"/><ellipse cx="${65}" cy="${y + 7}" rx="4" ry="2.4" fill="#ff7aa8" opacity=".55"/>
+      <path d="M44 ${y + 6}q6 6 12 0" fill="none" stroke="#2d2440" stroke-width="3" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  // ---------- Sound ----------
+
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('bubbles-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch {} }
+    if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
+  }
+  function tone(freq, at, dur, vol, type = 'sine', slideTo) {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .01);
+      g.gain.exponentialRampToValueAtTime(.001, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  // A bubbly "bloop" that rises in pitch, then a tiny sparkle
+  function popSound(i) {
+    const base = [392, 440, 494, 523, 587, 659, 698][i % 7];
+    tone(base * .6, 0, .12, .25, 'sine', base * 1.6);
+    tone(base * 2, .07, .18, .08, 'triangle');
+    tone(base * 3, .13, .22, .05, 'triangle');
+  }
+  function turtleSong() {
+    [523, 659, 784, 1047].forEach((f, k) => tone(f, k * .11, .3, .14, 'triangle'));
+  }
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  function say(text, rate = .9) {
+    if (!soundOn || !canSpeak) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = rate;
+      u.pitch = 1.2;
+      speechSynthesis.speak(u);
+    } catch {}
+  }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on && canSpeak) { try { speechSynthesis.cancel(); } catch {} }
+    try { localStorage.setItem('bubbles-sound', on ? 'on' : 'off'); } catch {}
+  }
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); });
+  setSound(soundOn);
+
+  // ---------- Bubbles ----------
+
+  const bubbles = [];
+  let W = innerWidth, H = innerHeight;
+  addEventListener('resize', () => { W = innerWidth; H = innerHeight; });
+
+  const cap = s => s[0].toUpperCase() + s.slice(1);
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  let lastKey = '', sinceTurtle = 0;
+
+  function makeBubble(opts = {}) {
+    const min = Math.min(W, H);
+    const turtle = opts.turtle ?? (sinceTurtle >= 9 && Math.random() < .35);
+    let color, shape, key;
+    if (turtle) sinceTurtle = 0;
+    else {
+      sinceTurtle++;
+      do { color = pick(COLORS); shape = pick(Object.keys(SHAPES)); key = color[0] + shape; } while (key === lastKey);
+      lastKey = key;
+    }
+    // Big enough for little fingers: about a quarter of the short side of the screen
+    const d = Math.round(Math.max(110, Math.min(260, min * (turtle ? .36 : .23 + Math.random() * .08))));
+    const el = document.createElement('div');
+    el.className = 'bubble' + (turtle ? ' turtle' : '');
+    el.style.setProperty('--d', d + 'px');
+    el.style.setProperty('--wd', (-Math.random() * 3).toFixed(2) + 's');
+    el.innerHTML = '<div class="film"></div>' + (turtle ? $('turtleArt').innerHTML.replace('<svg', '<svg class="thing"') : shapeSvg(shape, color));
+    el.setAttribute('aria-label', turtle ? 'A turtle in a bubble' : cap(color[0]) + ' ' + shape);
+
+    // Spread the bubbles across the screen, avoiding the ones that just started
+    let x;
+    for (let tries = 0; tries < 8; tries++) {
+      x = d / 2 + 8 + Math.random() * Math.max(1, W - d - 16);
+      if (!bubbles.some(b => !b.popped && b.y > H - b.d * 1.2 && Math.abs(b.x - x) < (b.d + d) / 2)) break;
+    }
+    const b = {
+      el, d, x, x0: x, y: H + d / 2 + 4,
+      speed: (turtle ? .055 : .07 + Math.random() * .04) * Math.max(500, H), // px per second
+      swayAmp: 10 + Math.random() * 22, swayHz: .25 + Math.random() * .25, phase: Math.random() * 6.28,
+      turtle, color, shape, popped: false, born: performance.now(),
+    };
+    if (turtle) { // the turtle drifts sideways too, across the screen
+      b.x0 = b.x = Math.random() < .5 ? d * .7 : W - d * .7;
+      b.vx = (b.x0 < W / 2 ? 1 : -1) * W * .05;
+    }
+    el.addEventListener('pointerdown', e => { e.preventDefault(); wake(); pop(b); });
+    sky.appendChild(el);
+    bubbles.push(b);
+    place(b);
+    return b;
+  }
+
+  function place(b) {
+    b.el.style.transform = `translate3d(${b.x.toFixed(1)}px, ${b.y.toFixed(1)}px, 0)`;
+  }
+
+  let wordTimer = 0;
+  function showWord(text, color) {
+    wordEl.textContent = text;
+    wordEl.style.setProperty('--c', color);
+    wordEl.classList.remove('show');
+    void wordEl.offsetWidth;
+    wordEl.classList.add('show');
+    clearTimeout(wordTimer);
+    wordTimer = setTimeout(() => wordEl.classList.remove('show'), 1700);
+  }
+
+  let pops = 0;
+  function pop(b) {
+    if (b.popped) return;
+    b.popped = true;
+    pops++;
+    b.el.classList.add('popped');
+    splash(b);
+    if (b.turtle) {
+      b.el.style.setProperty('--away', (b.x < W / 2 ? -1 : 1) * W + 'px');
+      turtleSong();
+      say(pick(['Turtle! Hi, turtle!', 'A turtle! Bye bye, turtle!', 'Turtle! Swim, swim, swim!']), .85);
+      showWord('Turtle!', '#1f9e76');
+      setTimeout(() => remove(b), 2500);
+    } else {
+      popSound(COLORS.indexOf(b.color));
+      const text = cap(b.color[0]) + ' ' + b.shape + '!';
+      say(text);
+      showWord(text, b.color[2]);
+      setTimeout(() => remove(b), 950);
+    }
+  }
+
+  function splash(b) {
+    const n = 12, c = b.turtle ? ['#5fd3b0', '#ffd43b', '#ff9f43'] : [b.color[1], '#ffffff', '#bfe8ff'];
+    for (let i = 0; i < n; i++) {
+      const s = document.createElement('div');
+      const a = i / n * 6.283 + Math.random() * .4, r = b.d * (.55 + Math.random() * .35);
+      s.className = 'drop';
+      s.style.cssText = `--s:${Math.round(b.d * (.06 + Math.random() * .05))}px; --c:${c[i % c.length]}; --dx:${(Math.cos(a) * r).toFixed(0)}px; --dy:${(Math.sin(a) * r).toFixed(0)}px; left:${b.x.toFixed(0)}px; top:${b.y.toFixed(0)}px`;
+      sky.appendChild(s);
+      setTimeout(() => s.remove(), 750);
+    }
+  }
+
+  function remove(b) {
+    const i = bubbles.indexOf(b);
+    if (i >= 0) bubbles.splice(i, 1);
+    b.el.remove();
+  }
+
+  // ---------- The loop ----------
+
+  let last = performance.now(), nextSpawn = 0, running = true;
+  function maxBubbles() { return W * H < 500000 ? 5 : 7; }
+  function frame(now) {
+    const dt = Math.min(.05, (now - last) / 1000);
+    last = now;
+    if (running) {
+      nextSpawn -= dt;
+      const live = bubbles.filter(b => !b.popped).length;
+      if (nextSpawn <= 0 && live < maxBubbles()) {
+        makeBubble();
+        nextSpawn = .9 + Math.random() * .9;
+      }
+      for (const b of bubbles.slice()) {
+        if (b.popped) continue;
+        b.y -= b.speed * dt;
+        if (b.vx) b.x0 += b.vx * dt;
+        b.x = b.x0 + Math.sin((now - b.born) / 1000 * b.swayHz * 6.283 + b.phase) * b.swayAmp;
+        place(b);
+        if (b.y < -b.d / 2 - 10 || b.x < -b.d || b.x > W + b.d) remove(b); // floated away: no harm done
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  document.addEventListener('visibilitychange', () => { running = !document.hidden; last = performance.now(); });
+
+  // A few bubbles straight away so there's something to pop
+  for (let i = 0; i < 3; i++) {
+    const b = makeBubble();
+    b.y = H * (.55 + i * .17);
+    place(b);
+  }
+
+  // ---------- Keyboard: any key pops a bubble (the one closest to floating away) ----------
+
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Tab' || e.key === 'Escape') return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('.ctrl')) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    wake();
+    const live = bubbles.filter(b => !b.popped && b.y < H - 10 && b.y > 50);
+    if (!live.length) { nextSpawn = 0; return; }
+    live.sort((a, b) => a.y - b.y);
+    pop(live[0]);
+  });
+
+  // ---------- Full screen ----------
+
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+  window.__bubbles = { makeBubble, pop, bubbles };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
