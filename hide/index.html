@@ -544,7 +544,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
         el.setAttribute('aria-label', spot.friend.label);
         pop();
         setTimeout(() => giggle(), 160);
-        setTimeout(() => say('Peekaboo! ' + spot.friend.label + '!'), 700);
+        setTimeout(() => say('You found the ' + spot.friend.label.toLowerCase() + '!'), 700);
         const k = hiders.indexOf(spot.friend);
         const b = foundEl.children[k];
         b.className = 'got';
