@@ -334,23 +334,69 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
     } catch {}
   }
   if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-  function say(text, rate = .9) {
+  // Saying the names reliably, so Hue hears every one clearly:
+  // - Phones only allow speech (and sound) once a tap has *finished* (touchend/pointerup/click),
+  //   not when a finger first lands. Bubbles pop the moment they're touched, so the name waits
+  //   for the finger to lift (or a moment later, whichever comes first).
+  // - A name is never cut off halfway. If Hue pops faster than the voice can talk, it finishes
+  //   the current name and then says the most recent bubble's name.
+  let pending = null, pendingTimer = 0, speaking = false, queued = null, watchdog = 0, unlocked = false;
+  function speakNow(text, rate) {
     if (!soundOn || !canSpeak) return;
     try {
-      speechSynthesis.cancel();
+      if (speechSynthesis.paused) speechSynthesis.resume();
       const u = new SpeechSynthesisUtterance(text);
       if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
       u.rate = rate;
-      u.pitch = 1.2;
+      u.pitch = 1.15;
+      u.volume = 1;
+      speaking = true;
+      const done = () => {
+        if (u._done) return;
+        u._done = true;
+        speaking = false;
+        clearTimeout(watchdog);
+        if (queued) { const q = queued; queued = null; speakNow(q.text, q.rate); }
+      };
+      u.onend = done; u.onerror = done;
+      clearTimeout(watchdog);
+      watchdog = setTimeout(done, 1200 + text.length * 120); // some phones forget to say "done"
       speechSynthesis.speak(u);
-    } catch {}
+    } catch { speaking = false; }
   }
+  function say(text, rate = .8) {
+    if (speaking) queued = { text, rate };
+    else speakNow(text, rate);
+  }
+  // Called from a finished tap or key press: a moment the phone allows sound.
+  function unlock() {
+    wake();
+    if (!unlocked && canSpeak) {
+      unlocked = true;
+      try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch {}
+    }
+    flush();
+  }
+  function later(text, rate, sound) {
+    pending = { text, rate, sound };
+    clearTimeout(pendingTimer);
+    pendingTimer = setTimeout(flush, 350);
+  }
+  function flush() {
+    clearTimeout(pendingTimer);
+    if (!pending) return;
+    const p = pending; pending = null;
+    wake();
+    p.sound();
+    say(p.text, p.rate);
+  }
+  ['pointerup', 'touchend', 'click', 'keydown'].forEach(t => addEventListener(t, unlock, { capture: true, passive: true }));
 
   function setSound(on) {
     soundOn = on;
     soundBtn.setAttribute('aria-pressed', String(on));
     soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
-    if (!on && canSpeak) { try { speechSynthesis.cancel(); } catch {} }
+    if (!on && canSpeak) { queued = null; pending = null; try { speechSynthesis.cancel(); } catch {} }
     try { localStorage.setItem('bubbles-sound', on ? 'on' : 'off'); } catch {}
   }
   soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); });
@@ -432,14 +478,13 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
     splash(b);
     if (b.turtle) {
       b.el.style.setProperty('--away', (b.x < W / 2 ? -1 : 1) * W + 'px');
-      turtleSong();
-      say(pick(['Turtle! Hi, turtle!', 'A turtle! Bye bye, turtle!', 'Turtle! Swim, swim, swim!']), .85);
+      later(pick(['Turtle! Hi, turtle!', 'A turtle! Bye bye, turtle!', 'Turtle! Swim, swim, swim!']), .8, turtleSong);
       showWord('Turtle!', '#1f9e76');
       setTimeout(() => remove(b), 2500);
     } else {
-      popSound(COLORS.indexOf(b.color));
       const text = cap(b.color[0]) + ' ' + b.shape + '!';
-      say(text);
+      const ci = COLORS.indexOf(b.color);
+      later(text, .8, () => popSound(ci));
       showWord(text, b.color[2]);
       setTimeout(() => remove(b), 950);
     }
@@ -511,6 +556,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
     if (!live.length) { nextSpawn = 0; return; }
     live.sort((a, b) => a.y - b.y);
     pop(live[0]);
+    flush(); // a key press is a moment the browser allows sound, so say it right away
   });
 
   // ---------- Full screen ----------
