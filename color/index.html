@@ -274,6 +274,7 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .blob.rainbow { background: conic-gradient(#ff5a5f, #ff9f43, #ffd93d, #2fbf71, #6fd3ff, #3b82f6, #9b6bff, #ff8fc7, #ff5a5f); }
 .tools { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
 .tools .ctrl { background: var(--face); box-shadow: 0 3px 0 rgba(45, 36, 64, .15); }
+.tools .ctrl.armed { background: var(--ink); color: var(--face); }
 
 @media (orientation: portrait), (max-aspect-ratio: 5/4) {
   .play { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
