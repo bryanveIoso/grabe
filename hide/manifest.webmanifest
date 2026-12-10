@@ -1,0 +1,38 @@
+{
+  "name": "Hide and Seek",
+  "short_name": "Hide & Seek",
+  "description": "Find Hue's friends hiding behind bushes, rocks and waves.",
+  "id": "/hide/",
+  "start_url": "/hide/",
+  "scope": "/hide/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#bfeaff",
+  "theme_color": "#bfeaff",
+  "icons": [
+    {
+      "src": "/hide/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/hide/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/hide/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/hide/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

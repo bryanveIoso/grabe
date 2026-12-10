@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hide and Seek · Find the hiding friends</title>
+<meta name="description" content="A peekaboo game for little ones: tap the bushes, rocks and waves to find the brachiosaurus, baby turtle and friends hiding behind them.">
+<meta name="theme-color" content="#bfeaff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%23a07cf0'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%237350c9'%3EH%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/hide/apple-touch-icon.png">
+<link rel="manifest" href="/hide/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Hide and Seek">
+<meta name="application-name" content="Hide and Seek">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/hide/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/hide/">
+<meta property="og:title" content="Hide and Seek · Find the hiding friends">
+<meta property="og:description" content="Tap the bushes, rocks and waves to find the brachiosaurus, baby turtle and friends. Peekaboo!">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* Six hiding places (bushes, rocks, a wave, a log...). Three friends hide behind them.
+   Tap a hiding place: a friend pops out, giggles and says its name, or a little critter
+   flutters out. Find all three and everyone dances, then they hide again. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #bfeaff;
+  --rim: #a07cf0;
+  --rim-dark: #7350c9;
+  --grass: #9be48a;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--grass);
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* The scene behind everything: sky, sun, clouds, hills, grass */
+.scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: linear-gradient(#7fd3fb, #d3f3ff 34%); }
+.scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cloud { animation: drift 40s linear infinite; }
+.cloud.b { animation-duration: 55s; animation-delay: -20s; }
+@keyframes drift { from { transform: translateX(-30%); } to { transform: translateX(130%); } }
+
+.stage {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 6px;
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 10px;
+}
+
+/* Top bar (same as the other games) */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+/* Who is still hiding: a "?" bubble per friend that turns into the friend once found */
+.found { display: flex; gap: 6px; }
+.found b {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  background: #fff; box-shadow: inset 0 0 0 2.5px color-mix(in srgb, var(--rim) 55%, transparent);
+  font: 700 18px/1 var(--font-display); color: var(--rim);
+}
+.found b svg { width: 30px; height: 30px; }
+.found b.got { background: #fff7c2; box-shadow: inset 0 0 0 2.5px #ffc94d; animation: got .5s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes got { from { transform: scale(.3); } }
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+}
+[hidden] { display: none !important; }
+
+/* The field: 3 x 2 hiding places (2 x 3 on a phone held upright) */
+.field {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 0 2vw;
+  padding-top: 4vh;
+}
+@media (orientation: portrait) {
+  .field { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); padding-top: 5vh; }
+}
+
+.spot {
+  position: relative;
+  min-width: 0; min-height: 0;
+  margin: 0; padding: 0; border: 0; background: none;
+  cursor: pointer;
+  font: inherit; color: inherit;
+}
+.spot:focus-visible { outline: 3px dashed var(--ink); outline-offset: -6px; border-radius: 24px; }
+
+/* The hiding place, standing on the ground at the bottom of its cell */
+.cover {
+  position: absolute; left: 50%; bottom: 4%;
+  width: min(92%, calc(var(--h, 1) * 100%)); height: 60%;
+  transform: translateX(-50%);
+  transform-origin: 50% 100%;
+  z-index: 2;
+  pointer-events: none;
+}
+.cover svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.spot.in .cover { animation: popIn .55s cubic-bezier(.3, 1.6, .5, 1) both; animation-delay: calc(var(--i) * .09s); }
+.spot.out .cover { animation: popOut .35s ease-in both; animation-delay: calc(var(--i) * .05s); }
+.spot.shake .cover { animation: rustle .5s ease-in-out; }
+.spot.peek .cover { animation: rustle .7s ease-in-out 2; }
+@keyframes popIn { from { transform: translateX(-50%) scale(.2); opacity: 0; } }
+@keyframes popOut { to { transform: translateX(-50%) scale(.2); opacity: 0; } }
+@keyframes rustle {
+  0%, 100% { transform: translateX(-50%); }
+  20% { transform: translateX(-50%) rotate(-4deg) scaleY(1.04); }
+  45% { transform: translateX(-50%) rotate(3.5deg) scaleY(.97); }
+  70% { transform: translateX(-50%) rotate(-2deg); }
+}
+.shadow {
+  position: absolute; left: 50%; bottom: 1%; width: 78%; height: 9%;
+  transform: translateX(-50%); border-radius: 50%;
+  background: rgba(45, 36, 64, .12);
+  pointer-events: none;
+}
+
+/* The friend hides in a window that ends half way down the hiding place, so sliding it
+   down tucks it out of sight behind the cover. */
+.hole {
+  position: absolute; left: -22%; right: -22%; top: -30%; bottom: 30%;
+  overflow: hidden;
+  z-index: 1;
+  pointer-events: none;
+}
+.friend {
+  position: absolute; left: 14%; right: 14%; bottom: 0; height: 76%;
+  transform: translateY(105%);
+  transition: transform .45s ease-in;
+}
+.friend svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.spot.peek .friend { transform: translateY(72%); transition: transform .35s ease-out; }
+.spot.got .friend { transform: none; transition: transform .55s cubic-bezier(.3, 1.7, .45, 1); }
+.spot.got .friend svg { transform-origin: 50% 100%; animation: hello 1s ease-in-out .35s; }
+.spot.again .friend svg { animation: hop .6s ease; }
+.party .spot.got .friend svg { animation: dance .7s ease-in-out infinite alternate; }
+.party .spot.got:nth-child(2n) .friend svg { animation-delay: -.35s; }
+@keyframes hello { 30% { transform: rotate(-6deg) scale(1.05); } 65% { transform: rotate(5deg); } }
+@keyframes hop { 40% { transform: translateY(-12%) scale(1.06, .96); } }
+@keyframes dance { from { transform: rotate(-7deg) translateY(0); } to { transform: rotate(7deg) translateY(-8%); } }
+
+/* Name bubble over a found friend */
+.name {
+  position: absolute; left: 50%; bottom: 0; z-index: 3;
+  transform: translateX(-50%) scale(0);
+  padding: .2em .6em; border-radius: 999px;
+  background: #fff; box-shadow: 0 3px 0 rgba(45, 36, 64, .15);
+  font: 700 clamp(15px, 3.2vmin, 30px)/1.1 var(--font-display); color: var(--ink);
+  white-space: nowrap;
+  transition: transform .3s ease;
+  pointer-events: none;
+}
+.spot.got .name { transform: translateX(-50%) scale(1); transition: transform .4s cubic-bezier(.3, 1.7, .45, 1) .3s; }
+
+/* A little critter that flutters out of an empty hiding place */
+.critter {
+  position: absolute; left: 50%; top: 40%; z-index: 4;
+  font: clamp(34px, 9vmin, 80px)/1 var(--font-emoji);
+  pointer-events: none;
+  animation: flutter 1.6s ease-out forwards;
+}
+@keyframes flutter {
+  0% { transform: translate(-50%, 30%) scale(.2); opacity: 0; }
+  20% { transform: translate(-50%, -40%) scale(1.15); opacity: 1; }
+  45% { transform: translate(calc(-50% + var(--dx) * .4), -90%) rotate(-10deg) scale(1); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx)), -230%) rotate(10deg) scale(.8); opacity: 0; }
+}
+
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cloud, .spot .cover, .friend svg, .critter, .found b.got { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="scene" aria-hidden="true">
+  <svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice">
+    <g stroke="#2d2440" stroke-width="3" stroke-linecap="round" fill="none" opacity=".5">
+      <path d="M880 18v-14M880 150v-14M814 84h-14M960 84h-14M833 37l-10-10M927 131l10 10M927 37l10-10M833 131l-10 10"/>
+    </g>
+    <circle cx="880" cy="84" r="44" fill="#ffd93b" stroke="#2d2440" stroke-width="4"/>
+    <g class="cloud"><path d="M140 110c-22 0-24-32-2-35 3-22 34-28 45-11 11-21 47-17 50 7 22 0 26 32 3 36z" fill="#fff" stroke="#2d2440" stroke-width="4" stroke-linejoin="round"/></g>
+    <g class="cloud b"><path d="M420 70c-16 0-18-24-1-26 3-16 25-20 33-8 8-14 34-12 36 6 16 0 19 24 3 28z" fill="#fff" stroke="#2d2440" stroke-width="4" stroke-linejoin="round"/></g>
+    <path d="M-20 250C120 190 260 200 380 240c120-50 300-70 640-10V620H-20z" fill="#b9ecaa"/>
+    <path d="M-20 300c200-30 380 10 560-6s320-14 480 6V620H-20z" fill="#9be48a"/>
+    <g stroke="#5fae55" stroke-width="3" stroke-linecap="round" fill="none">
+      <path d="M60 420l6-12 6 12M240 540l6-12 6 12M540 470l6-12 6 12M800 560l6-12 6 12M920 400l6-12 6 12M380 360l6-12 6 12"/>
+    </g>
+  </svg>
+</div>
+
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">?</i><span class="say" id="hintText">Who's hiding?</span><span class="found" id="found" aria-label="Friends found"></span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+  <main class="field" id="field" aria-label="Hiding places"></main>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- The friends ----------
+  // Drawn like the Coloring pictures (same shapes), already colored in.
+  // water: true means the friend only hides in the wave.
+  const FRIENDS = [
+    {"id":"turtle","label":"Baby turtle","vb":"171 290 511 256","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#5fd3b0\" d=\"M240 452 196 448q-8 4 0 10l46 16z\"/><path fill=\"#46b996\" d=\"M268 462c-34 4-66 24-84 46-8 12 4 22 18 16 30-12 62-28 86-46z\"/><path fill=\"#46b996\" d=\"M500 460c30-4 62 6 88 26 10 8 2 20-10 16-30-8-58-18-82-30z\"/><path fill=\"#5fd3b0\" d=\"M478 456c14-24 32-46 48-60-10-50 24-98 76-96 52 2 78 52 68 92-8 34-40 56-74 58-22 2-40-4-56-14-14 10-30 20-44 30z\"/><path fill=\"#ffe28a\" d=\"M222 446q153 52 306 0q14 22-6 32q-147 46-294 0q-20-10-6-32z\"/><path fill=\"#ff9f43\" d=\"M222 446c0-140 306-140 306 0q-153 40-306 0z\"/><path fill=\"#ffd43b\" d=\"M338 340h76l32 46-28 46h-84l-28-46z\"/><path fill=\"#ffd43b\" d=\"M296 356 324 386 300 434q-28-2-56-10c2-30 22-56 52-68z\"/><path fill=\"#ffd43b\" d=\"M454 356 426 386 450 434q28-2 56-10c-2-30-22-56-52-68z\"/><path fill=\"#5fd3b0\" d=\"M452 466c40-10 96 14 126 50 10 12-2 24-16 18-36-12-76-24-108-40z\"/><ellipse fill=\"#ff8fab\" cx=\"600\" cy=\"398\" rx=\"17\" ry=\"10\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"626\" cy=\"362\" rx=\"14\" ry=\"17\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"631\" cy=\"355\" r=\"5.5\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"622\" cy=\"370\" r=\"2.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M636 398q14 12 28-2\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"664\" cy=\"368\" r=\"2.6\"/></g>","sea":true},
+    {"id":"brachiosaurus","label":"Brachiosaurus","vb":"55 90 618 468","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#58b86a\" d=\"M282 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#58b86a\" d=\"M452 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M436 372c34-60 66-136 80-206h58c-6 86-36 172-80 252z\"/><path fill=\"#7ed957\" d=\"M505 160c-5-40 25-60 60-56 20-8 45-4 55 8 30 4 48 24 42 44-6 20-42 28-82 26-35 0-68-2-75-22z\"/><path fill=\"#7ed957\" d=\"M262 398c-70 10-122 40-192 72-10 6-4 18 8 14 72-14 142-24 202-34z\"/><ellipse fill=\"#7ed957\" cx=\"380\" cy=\"410\" rx=\"136\" ry=\"82\"/><path fill=\"#7ed957\" d=\"M300 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M440 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M314 548v-10M325 548v-10M336 548v-10M454 548v-10M465 548v-10M476 548v-10\"/><circle fill=\"#4fae4a\" cx=\"342\" cy=\"368\" r=\"17\"/><circle fill=\"#4fae4a\" cx=\"396\" cy=\"352\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"296\" cy=\"398\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"430\" cy=\"384\" r=\"10\"/><ellipse fill=\"#ff8fab\" cx=\"594\" cy=\"160\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"604\" cy=\"132\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"608\" cy=\"127\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M622 160q12 8 24-4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"650\" cy=\"134\" r=\"2.6\"/></g>"},
+    {"id":"triceratops","label":"Triceratops","vb":"79 209 589 349","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e88f2e\" d=\"M286 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#e88f2e\" d=\"M466 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M252 398c-70 12-120 40-160 70-8 8 2 18 12 12 46-16 106-26 166-36z\"/><ellipse fill=\"#ffab4c\" cx=\"372\" cy=\"402\" rx=\"146\" ry=\"88\"/><path fill=\"#b48cf2\" d=\"M620 330A21 21 0 0 1 609 373A21 21 0 0 1 580 406A21 21 0 0 1 539 421A21 21 0 0 1 495 416A21 21 0 0 1 459 391A21 21 0 0 1 439 352A21 21 0 0 1 439 308A21 21 0 0 1 459 269A21 21 0 0 1 495 244A21 21 0 0 1 539 239A21 21 0 0 1 580 254A21 21 0 0 1 609 287A21 21 0 0 1 620 330z\"/><circle fill=\"#ffd84d\" cx=\"464\" cy=\"320\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"480\" cy=\"284\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"512\" cy=\"264\" r=\"11\"/><path fill=\"#fff6dc\" d=\"M506 318c4-30 18-56 42-78-2 30-6 56-14 82z\"/><path fill=\"#fff6dc\" d=\"M538 322c10-32 28-60 54-82-4 30-12 60-24 88z\"/><path fill=\"#ffab4c\" d=\"M480 330c20-30 80-30 110 0 25 20 50 45 65 70 10 20-5 40-30 38-35-2-85-8-115-28-25-18-40-55-30-80z\"/><path fill=\"#fff6dc\" d=\"M620 372c4-18 12-30 26-40 0 18-2 32-8 46z\"/><path fill=\"#ffab4c\" d=\"M304 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M464 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M318 548v-10M330 548v-10M342 548v-10M478 548v-10M490 548v-10M502 548v-10\"/><circle fill=\"#e07b12\" cx=\"330\" cy=\"356\" r=\"16\"/><circle fill=\"#e07b12\" cx=\"384\" cy=\"342\" r=\"11\"/><circle fill=\"#e07b12\" cx=\"280\" cy=\"392\" r=\"12\"/><circle fill=\"#e07b12\" cx=\"400\" cy=\"384\" r=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"574\" cy=\"398\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"362\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"357\" r=\"4.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M600 412q14 9 28 0\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"644\" cy=\"398\" r=\"2.6\"/></g>"},
+    {"id":"stegosaurus","label":"Stegosaurus","vb":"49 235 634 323","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#ffb3c4\" d=\"M252 381 231 365 201 374 208 405 232 415z\"/><path fill=\"#ff7a9c\" d=\"M289 342 272 312 233 305 227 344 249 370z\"/><path fill=\"#ffb3c4\" d=\"M348 321 345 280 307 253 281 291 293 331z\"/><path fill=\"#ff7a9c\" d=\"M417 323 429 283 403 245 365 272 362 313z\"/><path fill=\"#ffb3c4\" d=\"M476 349 497 322 488 284 450 293 435 323z\"/><path fill=\"#ff7a9c\" d=\"M520 393 543 381 547 349 517 343 497 360z\"/><path fill=\"#fff6dc\" d=\"M96 404 76 360l40 34z\"/><path fill=\"#fff6dc\" d=\"M132 412l-8-50 32 42z\"/><path fill=\"#5f9ae6\" d=\"M262 430h44v96q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#5f9ae6\" d=\"M488 430h44v96q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#7fb7ff\" d=\"M232 418c-60 0-110-8-162-24-12-4-16 12-4 18 54 28 114 42 176 46z\"/><path fill=\"#7fb7ff\" d=\"M520 398c40 0 70 10 92 22l-12 36c-20-4-40-6-70-4z\"/><path fill=\"#7fb7ff\" d=\"M210 460c-10-130 120-160 210-145 80 15 140 65 140 145z\"/><path fill=\"#7fb7ff\" d=\"M585 405c25-15 65-10 83 10 12 15 0 35-20 37-28 4-53-2-63-12-10-10-10-25 0-35z\"/><path fill=\"#7fb7ff\" d=\"M282 446h52v90q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"#7fb7ff\" d=\"M470 446h52v90q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M296 548v-10M308 548v-10M320 548v-10M484 548v-10M496 548v-10M508 548v-10\"/><circle fill=\"#4f8ee8\" cx=\"330\" cy=\"380\" r=\"15\"/><circle fill=\"#4f8ee8\" cx=\"400\" cy=\"360\" r=\"11\"/><circle fill=\"#4f8ee8\" cx=\"460\" cy=\"400\" r=\"13\"/><circle fill=\"#4f8ee8\" cx=\"270\" cy=\"420\" r=\"10\"/><ellipse fill=\"#ff8fab\" cx=\"630\" cy=\"438\" rx=\"10\" ry=\"6\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"628\" cy=\"418\" rx=\"7\" ry=\"9\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"631\" cy=\"414\" r=\"3\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M646 440q8 6 16-2\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"662\" cy=\"420\" r=\"2.2\"/></g>"},
+    {"id":"dolphin","label":"Dolphin","vb":"216 86 502 370","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#5aa9e6\" d=\"M378 198c7-33 22-53 50-64 0 21 4 38 18 50z\"/><path fill=\"#7fc4f5\" d=\"M296 366c-36 2-60 18-70 40 24-10 46-10 62-16-2 20 2 40 14 56 8-24 10-48 4-76z\"/><path fill=\"#7fc4f5\" d=\"M640 236c-14-8-32-10-50-10-10-8-20-14-30-16-20-40-90-50-140-30-70 30-120 100-140 180l20 10c20-60 70-100 130-108 50-6 90-4 130-10 30-2 60-4 80-16z\"/><path fill=\"#e6f6ff\" d=\"M290 366C318 292 370 238 434 228c54-8 110 2 162 4l4 15c-40 5-120 9-170 15-60 8-110 48-130 108z\"/><path fill=\"#5aa9e6\" d=\"M432 260c8 27 0 47-18 60 36-6 54-28 54-62z\"/><ellipse fill=\"#ff8fab\" cx=\"528\" cy=\"222\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"550\" cy=\"200\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"554\" cy=\"195\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M570 234q30 8 62 2\"/><circle fill=\"#ff6b6b\" cx=\"664\" cy=\"140\" r=\"44\"/><path fill=\"#fff\" d=\"M664 96q-28 44 0 88q28-44 0-88z\"/></g><g transform=\"translate(26 -14)\"><path fill=\"#bfeaff\" d=\"M176 472c4-26 16-30 22-14 4-30 22-34 26-6 8-30 28-30 32 0 8-22 26-18 26 8 10-12 24-6 22 12z\"/><circle fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" cx=\"170\" cy=\"430\" r=\"5\"/><circle fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" cx=\"300\" cy=\"426\" r=\"6\"/><circle fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" cx=\"212\" cy=\"410\" r=\"4\"/></g>","water":true},
+    {"id":"monkey","label":"Monkey","vb":"252 117 306 472","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#b9824f\" d=\"M466 436c70 0 94-50 76-90-12-26-46-24-48 0-1 12 14 16 18 6 2-8 14-6 16 6 10 34-14 62-62 62z\"/><ellipse fill=\"#b9824f\" cx=\"400\" cy=\"400\" rx=\"82\" ry=\"90\"/><ellipse fill=\"#f6d7b0\" cx=\"400\" cy=\"416\" rx=\"50\" ry=\"58\"/><path fill=\"#b9824f\" d=\"M344 470c-6 40-8 70-4 90h44c0-24 2-50 8-80zM456 470c6 40 8 70 4 90h-44c0-24-2-50-8-80z\"/><ellipse fill=\"#f6d7b0\" cx=\"352\" cy=\"562\" rx=\"30\" ry=\"16\"/><ellipse fill=\"#f6d7b0\" cx=\"448\" cy=\"562\" rx=\"30\" ry=\"16\"/><path fill=\"#b9824f\" d=\"M334 352c-34 30-46 80-42 122h30c-2-34 6-70 30-96zM466 352c34 30 46 80 42 122h-30c2-34-6-70-30-96z\"/><circle fill=\"#f6d7b0\" cx=\"307\" cy=\"480\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"493\" cy=\"480\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"300\" cy=\"226\" r=\"38\"/><circle fill=\"#b9824f\" cx=\"500\" cy=\"226\" r=\"38\"/><circle fill=\"#f6d7b0\" cx=\"300\" cy=\"226\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"500\" cy=\"226\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"400\" cy=\"236\" r=\"96\"/><path fill=\"#f6d7b0\" d=\"M400 196c36-34 84-14 72 30 20 34 2 84-72 86-74-2-92-52-72-86-12-44 36-64 72-30z\"/><ellipse fill=\"#ff8fab\" cx=\"350\" cy=\"276\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#ff8fab\" cx=\"450\" cy=\"276\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"372\" cy=\"234\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"376\" cy=\"229\" r=\"4\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"428\" cy=\"234\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"432\" cy=\"229\" r=\"4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"392\" cy=\"262\" r=\"3\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"408\" cy=\"262\" r=\"3\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M376 280q24 20 48 0\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M392 140q8-18 22-12\"/></g>"},
+    {"id":"bear","label":"Bear","vb":"233 120 333 450","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><ellipse fill=\"#c48a5a\" cx=\"400\" cy=\"430\" rx=\"112\" ry=\"106\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"450\" rx=\"66\" ry=\"66\"/><ellipse fill=\"#c48a5a\" cx=\"298\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(24 298 420)\"/><ellipse fill=\"#c48a5a\" cx=\"502\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(-24 502 420)\"/><path fill=\"#ffb938\" d=\"M352 444c0-16 96-16 96 0 18 20 20 70-6 92-24 14-60 14-84 0-26-22-24-72-6-92z\"/><path fill=\"#ffd84d\" d=\"M352 444c0-16 96-16 96 0l-2 14c-8 6-12 2-14 14-4 10-14 8-14-2-2-8-12-8-16 0-4 14-16 14-18 2-2-10-10-12-18-6-8 4-12-6-14-22z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M372 508h56\"/><ellipse fill=\"#c48a5a\" cx=\"326\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#c48a5a\" cx=\"474\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#f3d2a8\" cx=\"326\" cy=\"532\" rx=\"22\" ry=\"15\"/><ellipse fill=\"#f3d2a8\" cx=\"474\" cy=\"532\" rx=\"22\" ry=\"15\"/><circle fill=\"#c48a5a\" cx=\"318\" cy=\"168\" r=\"38\"/><circle fill=\"#c48a5a\" cx=\"482\" cy=\"168\" r=\"38\"/><circle fill=\"#f3d2a8\" cx=\"318\" cy=\"168\" r=\"19\"/><circle fill=\"#f3d2a8\" cx=\"482\" cy=\"168\" r=\"19\"/><circle fill=\"#c48a5a\" cx=\"400\" cy=\"240\" r=\"100\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"282\" rx=\"50\" ry=\"38\"/><ellipse fill=\"#2d2440\" cx=\"400\" cy=\"266\" rx=\"18\" ry=\"12\"/><ellipse fill=\"#ff8fab\" cx=\"334\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"466\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"362\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"366\" cy=\"221\" r=\"4\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"438\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"442\" cy=\"221\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M400 278v12M380 296q20 16 40 0\"/></g>"},
+    {"id":"parasaurolophus","label":"Parasaurolophus","vb":"45 166 605 384","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e8b84d\" d=\"M300 430h40v96q0 12-12 12h-18q-12 0-10-12z\"/><path fill=\"#e8b84d\" d=\"M476 420c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z\"/><path fill=\"#ffd166\" d=\"M250 380c-70 0-130 20-190 60-10 8-2 20 10 16 60-16 130-26 190-26z\"/><path fill=\"#ffd166\" d=\"M440 380c30-40 50-80 60-110l50 10c-10 50-30 100-60 140z\"/><path fill=\"#ff7a9c\" d=\"M504 238c-30-36-70-56-112-62-16-2-20 18-6 22 44 4 84 26 112 62z\"/><path fill=\"#ffd166\" d=\"M490 270c-5-35 25-55 55-50 25 5 45 20 65 30 30 10 40 32 22 42-22 8-62 8-92 6-30-2-48-8-50-28z\"/><ellipse fill=\"#ffd166\" cx=\"360\" cy=\"400\" rx=\"136\" ry=\"82\"/><path fill=\"#f4a23c\" d=\"M300 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#f4a23c\" d=\"M360 318c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#f4a23c\" d=\"M420 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#ffd166\" d=\"M276 430h72v98q0 12-12 12h-48q-12 0-12-12z\"/><path fill=\"#ffd166\" d=\"M456 436c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M294 540v-10M312 540v-10M330 540v-10\"/><ellipse fill=\"#ff8fab\" cx=\"568\" cy=\"276\" rx=\"12\" ry=\"7\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"560\" cy=\"246\" rx=\"9\" ry=\"11\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"563\" cy=\"242\" r=\"3.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M596 284q16 6 30-4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"632\" cy=\"268\" r=\"2.6\"/></g>"},
+    {"id":"whale","label":"Whale","vb":"44 90 616 411","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#bfeaff\" d=\"M422 208c-4-34-18-54-40-64 16-12 32-2 44 12 0-26 8-46 20-56 10 16 8 36 2 56 14-16 32-20 46-12-20 10-36 28-44 64z\"/><path fill=\"#6c8cff\" d=\"M200 362c-46-8-74-50-82-100l24-6c8 42 30 68 66 76z\"/><path fill=\"#6c8cff\" d=\"M124 266c-30-10-58-32-70-62 32 2 54 14 70 28 0-30 10-52 34-68 6 30 2 62-14 102z\"/><path fill=\"#6c8cff\" d=\"M170 330c20-90 130-130 250-125 140 5 230 65 230 145 0 70-70 105-180 105-120 0-220-25-270-55-20-15-32-40-30-70z\"/><path fill=\"#dfe7ff\" d=\"M236 410c84-8 184-4 264-5 70 0 120-12 148-36-8 50-68 86-178 86-110 0-190-18-234-45z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M300 428q100 14 200 10M380 444q60 6 120 2\"/><path fill=\"#5470e0\" d=\"M400 410c-10 40-40 70-70 80 40 5 80-10 100-50z\"/><ellipse fill=\"#ff8fab\" cx=\"576\" cy=\"366\" rx=\"15\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"566\" cy=\"328\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"570\" cy=\"323\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M590 384q30 12 56-6\"/></g>","water":true},
+    {"id":"elephant","label":"Elephant","vb":"162 202 528 356","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#9aa6c2\" d=\"M240 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#9aa6c2\" d=\"M420 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M214 360c-20 10-30 30-34 56l8 2c4-20 12-36 28-46z\"/><path fill=\"#b8c2d9\" d=\"M176 410c-6 8-6 20 2 26 8-4 12-14 10-24z\"/><ellipse fill=\"#b8c2d9\" cx=\"350\" cy=\"380\" rx=\"148\" ry=\"104\"/><path fill=\"#b8c2d9\" d=\"M262 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M402 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M276 548v-10M290 548v-10M304 548v-10M416 548v-10M430 548v-10M444 548v-10\"/><path fill=\"#b8c2d9\" d=\"M600 320c26 30 34 70 32 110 0 22 22 30 34 14l14 10c-14 34-70 32-72-18-2-36-8-60-36-84z\"/><circle fill=\"#b8c2d9\" cx=\"540\" cy=\"296\" r=\"84\"/><path fill=\"#fffaf0\" d=\"M584 352c14 16 32 18 46 10-18-2-30-10-38-20z\"/><path fill=\"#b8c2d9\" d=\"M490 230c-50-20-100 10-100 70s50 100 100 80c30-12 40-50 36-80-4-34-10-60-36-70z\"/><path fill=\"#ffc4d0\" d=\"M488 256c-30-10-64 10-64 46s32 62 62 50c18-8 24-32 22-50-2-22-4-40-20-46z\"/><ellipse fill=\"#ff8fab\" cx=\"576\" cy=\"320\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"282\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"277\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M556 340q12 10 26 4\"/></g>"}
+  ];
+
+  // ---------- Hiding places ----------
+  // Each is drawn in a 240 x 160 box standing on its bottom edge. water: friends from the sea hide here.
+  const INK = '#2d2440';
+  const S = `stroke="${INK}" stroke-width="5" stroke-linejoin="round"`;
+  const D = `fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"`;
+  const COVERS = {
+    bush: { name: 'bush', svg: `
+      <path ${S} fill="#5cc46a" d="M26 156c-26 0-30-40-2-46-8-34 30-58 58-40 8-36 66-46 84-10 30-12 62 14 52 46 28 8 26 50-4 50z"/>
+      <path ${D} d="M70 112q14-12 28 0M136 96q14-12 28 0M110 134q12-10 24 0M176 128q12-10 24 0"/>
+      <g ${S} fill="#ff6b8b" stroke-width="3.5"><circle cx="60" cy="130" r="8"/><circle cx="160" cy="70" r="7"/><circle cx="196" cy="110" r="8"/><circle cx="100" cy="84" r="7"/></g>` },
+    rock: { name: 'rock', svg: `
+      <path ${S} fill="#b9b3c9" d="M20 156c-10-50 14-92 60-104 30-30 92-28 116 6 30 14 40 56 28 98z"/>
+      <path fill="#d6d1e3" d="M70 70c18-14 48-16 66-8-20 2-44 10-58 22z"/>
+      <path ${S} fill="#8fd47a" stroke-width="4" d="M120 46c22-8 56-4 76 12-10 6-22 4-30-2-10 10-26 8-30 0-8 4-14 0-16-10z"/>
+      <path ${D} d="M150 110l12 14-6 16M60 120l14 8"/>` },
+    wave: { name: 'wave', water: true, svg: `
+      <path ${S} fill="#4cb8f0" d="M0 156V96c24-24 48-30 74-20 18-48 84-66 120-30 16 18 10 42-8 46-18 4-30-12-18-22-18-14-48-4-52 24 40 0 84 6 124 0v62z"/>
+      <path fill="#86d6ff" d="M10 150v-44c18-14 36-18 56-10 4 20 0 38-12 54z"/>
+      <path ${D} stroke="#fff" stroke-width="5" d="M30 120q12-10 24 0M150 130q12-10 24 0M90 140q12-10 24 0"/>
+      <g fill="#fff" ${S} stroke-width="3.5"><circle cx="196" cy="40" r="9"/><circle cx="214" cy="58" r="6"/><circle cx="176" cy="26" r="5"/></g>` },
+    log: { name: 'log', svg: `
+      <path ${S} fill="#c98b52" d="M34 156V86q0-20 20-20h150v90z"/>
+      <path ${D} stroke-width="3.5" d="M80 96h60M100 120h80M64 140h50"/>
+      <ellipse ${S} fill="#f2c98f" cx="204" cy="111" rx="30" ry="45"/>
+      <ellipse ${D} cx="204" cy="111" rx="17" ry="27"/>
+      <ellipse ${D} cx="204" cy="111" rx="6" ry="10"/>
+      <path ${S} fill="#8fd47a" stroke-width="4" d="M60 66c0-18 14-30 24-26 2 10-6 22-16 28zM86 66c6-14 22-20 30-14-2 10-14 16-26 16z"/>` },
+    grass: { name: 'tall grass', svg: `
+      <path ${S} fill="#6fd06a" d="M14 156c-4-40 2-80 14-108 8 30 12 50 14 70 2-40 12-80 30-104 2 40 0 70 2 96 6-36 22-74 46-96-2 40-6 70-6 100 10-30 30-60 56-78-8 36-14 60-14 86 12-24 34-44 60-54-14 30-20 56-20 88z"/>
+      <path ${D} d="M40 150v-30M110 150v-34M170 150v-30"/>
+      <g ${S} stroke-width="3.5"><circle cx="54" cy="56" r="12" fill="#ffd93b"/><circle cx="150" cy="40" r="12" fill="#ff8fab"/><circle cx="214" cy="80" r="11" fill="#ffd93b"/></g>` },
+    castle: { name: 'sandcastle', svg: `
+      <path ${S} fill="#ffd98a" d="M10 156c4-20 20-26 40-26h140c20 0 36 6 40 26z"/>
+      <path ${S} fill="#ffcf6e" d="M50 132V70h-8V50h20v10h14V50h20v10h14V50h20v10h14V50h20v20h-8v62z"/>
+      <path ${S} fill="#ffcf6e" d="M90 70V40h-8V22h14v8h14v-8h14v8h14v-8h14v18h-8v30z"/>
+      <path ${S} fill="#c98b52" d="M106 132v-24a14 14 0 0 1 28 0v24z"/>
+      <path ${D} d="M120 22V0"/><path ${S} fill="#ff6b8b" stroke-width="3.5" d="M120 0l24 7-24 8z"/>
+      <path ${D} stroke-width="3.5" d="M66 96h12M162 96h12M70 116h10"/>` },
+  };
+
+  // Little critters for empty hiding places, so every tap finds something.
+  const CRITTERS = {
+    land: [['🦋', 'A butterfly!'], ['🐞', 'A ladybug!'], ['🐦', 'A little bird!'], ['🐸', 'A froggy!'], ['🐌', 'A snail!'], ['🐝', 'A bumblebee!'], ['🐰', 'A bunny!'], ['🐿️', 'A squirrel!']],
+    water: [['🐟', 'A fishy!'], ['🦀', 'A crab!'], ['🐠', 'A fishy!'], ['🐙', 'An octopus!']],
+  };
+
+  const field = document.getElementById('field');
+  const foundEl = document.getElementById('found');
+  const hintText = document.getElementById('hintText');
+  const soundBtn = document.getElementById('soundBtn');
+  const fsBtn = document.getElementById('fsBtn');
+
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = a => a[Math.random() * a.length | 0];
+  const friendSvg = f => `<svg viewBox="${f.vb}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${f.svg}</svg>`;
+  const faceSvg = f => `<svg viewBox="${f.face || f.vb}" aria-hidden="true">${f.svg}</svg>`;
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('hide-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine') {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  // "Hee-hee-hee": quick wobbly notes stepping down.
+  function giggle(base = 880) {
+    if (!soundOn || !actx) return;
+    try {
+      [0, .13, .26, .39].forEach((at, k) => {
+        const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+        const lfo = actx.createOscillator(), lg = actx.createGain();
+        o.type = 'triangle';
+        const f = base * Math.pow(.92, k);
+        o.frequency.setValueAtTime(f * 1.12, t);
+        o.frequency.exponentialRampToValueAtTime(f, t + .09);
+        lfo.frequency.value = 28; lg.gain.value = f * .04;
+        lfo.connect(lg).connect(o.frequency);
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(.16, t + .012);
+        g.gain.exponentialRampToValueAtTime(.001, t + .11);
+        o.connect(g).connect(actx.destination);
+        o.start(t); o.stop(t + .13); lfo.start(t); lfo.stop(t + .13);
+      });
+    } catch {}
+  }
+  // The pop as a friend jumps out: a quick slide up.
+  function pop() {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(260, t);
+      o.frequency.exponentialRampToValueAtTime(900, t + .14);
+      g.gain.setValueAtTime(.22, t);
+      g.gain.exponentialRampToValueAtTime(.001, t + .2);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + .22);
+    } catch {}
+  }
+  // Leaves rustling: a short burst of soft noise.
+  function rustle() {
+    if (!soundOn || !actx) return;
+    try {
+      const len = actx.sampleRate * .3, buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) * (.6 + .4 * Math.sin(i / 900));
+      const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+      src.buffer = buf; f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = .7; g.gain.value = .35;
+      src.connect(f).connect(g).connect(actx.destination);
+      src.start();
+    } catch {}
+  }
+  const twinkle = () => [1046.5, 1318.5, 1568].forEach((f, k) => tone(f, k * .07, .25, .09));
+  const fanfare = () => [0, 4, 7, 12, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .13, .5, .14));
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  function say(text, rate = .85) {
+    if (!soundOn || !canSpeak) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = rate;
+      u.pitch = 1.2;
+      speechSynthesis.speak(u);
+    } catch {}
+  }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on && canSpeak) { try { speechSynthesis.cancel(); } catch {} }
+    try { localStorage.setItem('hide-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) twinkle(); });
+
+  // ---------- A round ----------
+  const HIDERS = 3;
+  let spots = [];      // { el, cover, friend }
+  let hiders = [];     // friends hiding this round, in tracker order
+  let busy = false;    // true while everyone is dancing or hiding again
+  let lastFriends = [];
+
+  function newRound(first) {
+    busy = false;
+    document.body.classList.remove('party');
+    const kinds = shuffle(Object.keys(COVERS));
+    // Pick three friends, not the same three as last time, at most one from the sea
+    // (only the wave can hide a dolphin or a whale).
+    let pool = shuffle(FRIENDS.filter(f => !lastFriends.includes(f.id)));
+    if (pool.length < HIDERS) pool = shuffle(FRIENDS.slice());
+    const chosen = [];
+    for (const f of pool) {
+      if (chosen.length === HIDERS) break;
+      if (f.water && chosen.some(c => c.water)) continue;
+      chosen.push(f);
+    }
+    lastFriends = chosen.map(f => f.id);
+    hiders = chosen;
+
+    // Put the sea friend (if any) in the wave, the rest anywhere else.
+    const slots = kinds.map(k => ({ kind: k, friend: null }));
+    const free = slots.filter(s => !COVERS[s.kind].water);
+    for (const f of chosen) {
+      if (f.water) slots.find(s => COVERS[s.kind].water).friend = f;
+      else shuffle(free).pop().friend = f;
+    }
+    // A land-and-sea friend (the baby turtle) may hide in the wave too.
+    const wave = slots.find(s => COVERS[s.kind].water);
+    if (!wave.friend && Math.random() < .5) {
+      const swap = slots.find(s => s.friend && s.friend.sea);
+      if (swap) { wave.friend = swap.friend; swap.friend = null; }
+    }
+
+    field.innerHTML = '';
+    spots = slots.map((s, i) => {
+      const c = COVERS[s.kind];
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'spot in';
+      el.style.setProperty('--i', i);
+      el.setAttribute('aria-label', 'Look behind the ' + c.name);
+      el.innerHTML =
+        `<span class="shadow"></span>` +
+        (s.friend ? `<span class="hole"><span class="friend">${friendSvg(s.friend)}</span></span><span class="name">${s.friend.label}</span>` : '') +
+        `<span class="cover"><svg viewBox="0 0 240 160" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${c.svg}</svg></span>`;
+      const spot = { el, kind: s.kind, friend: s.friend, got: false };
+      el.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); look(spot); });
+      el.addEventListener('click', e => { if (e.detail === 0) look(spot); }); // keyboard Enter/Space
+      field.appendChild(el);
+      return spot;
+    });
+    setTimeout(() => spots.forEach(s => s.el.classList.remove('in')), 1200);
+
+    foundEl.innerHTML = hiders.map(() => '<b>?</b>').join('');
+    hintText.textContent = "Who's hiding?";
+    idle();
+    if (!first) say("Ready or not! Who's hiding now?");
+  }
+
+  function look(spot) {
+    wake();
+    idle();
+    if (busy) return;
+    const el = spot.el;
+    if (spot.got) {
+      // Tap a friend you already found: a hop and its name again.
+      el.classList.remove('again'); void el.offsetWidth; el.classList.add('again');
+      giggle(760 + Math.random() * 300);
+      say(spot.friend.label + '!');
+      return;
+    }
+    el.classList.remove('shake', 'peek'); void el.offsetWidth; el.classList.add('shake');
+    rustle();
+    if (spot.friend) {
+      spot.got = true;
+      setTimeout(() => {
+        el.classList.add('got');
+        el.setAttribute('aria-label', spot.friend.label);
+        pop();
+        setTimeout(() => giggle(), 160);
+        setTimeout(() => say('Peekaboo! ' + spot.friend.label + '!'), 700);
+        const k = hiders.indexOf(spot.friend);
+        const b = foundEl.children[k];
+        b.className = 'got';
+        b.innerHTML = faceSvg(spot.friend);
+        const left = spots.filter(s => s.friend && !s.got).length;
+        hintText.textContent = left ? (left === 1 ? 'One more friend!' : left + ' more friends!') : 'You found everyone!';
+        if (!left) celebrate();
+      }, 220);
+    } else {
+      const [emo, words] = pick(CRITTERS[COVERS[spot.kind].water ? 'water' : 'land']);
+      const c = document.createElement('span');
+      c.className = 'critter';
+      c.textContent = emo;
+      c.style.setProperty('--dx', (Math.random() < .5 ? -1 : 1) * (30 + Math.random() * 60) + 'px');
+      el.appendChild(c);
+      c.addEventListener('animationend', () => c.remove());
+      setTimeout(twinkle, 120);
+      say(words);
+    }
+  }
+
+  function celebrate() {
+    busy = true;
+    setTimeout(() => {
+      document.body.classList.add('party');
+      fanfare();
+      confetti();
+      say('You found everyone! Hooray!');
+    }, 1900);
+    setTimeout(() => {
+      // Everybody ducks back down, the hiding places shuffle, and they hide again.
+      document.body.classList.remove('party');
+      spots.forEach(s => s.el.classList.remove('got'));
+      setTimeout(() => spots.forEach(s => s.el.classList.add('out')), 500);
+      setTimeout(() => newRound(false), 1100);
+    }, 6400);
+  }
+
+  // ---------- A little help ----------
+  // If nobody taps for a while, a hiding friend wiggles its hiding place and peeks out.
+  let idleT = 0;
+  function idle() {
+    clearTimeout(idleT);
+    idleT = setTimeout(() => {
+      const hidden = spots.filter(s => s.friend && !s.got);
+      if (!busy && hidden.length && !document.hidden) {
+        const s = pick(hidden);
+        s.el.classList.remove('shake', 'peek'); void s.el.offsetWidth; s.el.classList.add('peek');
+        setTimeout(() => giggle(1200), 250);
+        setTimeout(() => s.el.classList.remove('peek'), 1500);
+      }
+      idle();
+    }, 7000);
+  }
+
+  // ---------- Keyboard: any key looks in a hiding place ----------
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('button, a')) return;
+    if (e.key === 'Tab' || e.key === 'Escape' || /^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    if (busy) return;
+    const unseen = spots.filter(s => !s.got);
+    const s = pick(unseen.length ? unseen : spots);
+    if (s) look(s);
+  });
+
+  // ---------- Confetti ----------
+  const cv = document.getElementById('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 120; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+  newRound(true);
+  window.__hide = { FRIENDS, spots: () => spots, look: i => look(spots[i]) };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
