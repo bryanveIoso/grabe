@@ -1,0 +1,38 @@
+{
+  "name": "A is for Apple",
+  "short_name": "A is for Apple",
+  "description": "Letters and numbers: press any key to see and hear it.",
+  "id": "/apple/",
+  "start_url": "/apple/",
+  "scope": "/apple/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffe3ea",
+  "theme_color": "#ffe3ea",
+  "icons": [
+    {
+      "src": "/apple/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/apple/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/apple/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/apple/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

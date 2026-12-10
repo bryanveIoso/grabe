@@ -1,0 +1,38 @@
+{
+  "name": "Spelling",
+  "short_name": "Spelling",
+  "description": "Drag the letters to spell the word.",
+  "id": "/spell/",
+  "start_url": "/spell/",
+  "scope": "/spell/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#e8f1ff",
+  "theme_color": "#e8f1ff",
+  "icons": [
+    {
+      "src": "/spell/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/spell/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/spell/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/spell/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

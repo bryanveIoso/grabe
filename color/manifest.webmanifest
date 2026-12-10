@@ -1,0 +1,38 @@
+{
+  "name": "Coloring",
+  "short_name": "Coloring",
+  "description": "Color Hue's favorite animals.",
+  "id": "/color/",
+  "start_url": "/color/",
+  "scope": "/color/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fdeedd",
+  "theme_color": "#fdeedd",
+  "icons": [
+    {
+      "src": "/color/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/color/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/color/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/color/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

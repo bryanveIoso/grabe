@@ -1,0 +1,38 @@
+{
+  "name": "Dino ABC",
+  "short_name": "Dino ABC",
+  "description": "A dinosaur for every letter.",
+  "id": "/dino/",
+  "start_url": "/dino/",
+  "scope": "/dino/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#d7f5e7",
+  "theme_color": "#d7f5e7",
+  "icons": [
+    {
+      "src": "/dino/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/dino/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/dino/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/dino/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

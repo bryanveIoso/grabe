@@ -3,23 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Grabe · Games for little ones</title>
+<title>Games for Hue</title>
 <meta name="description" content="Pick a game: A is for Apple, Dino ABC, Ocean ABC, Coloring (animals and dinosaurs) or Spelling. First games for babies and toddlers.">
 <meta name="theme-color" content="#fff4d6">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%23ffb938'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%23b86a00'%3EG%3C/text%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Games for Hue">
+<meta name="application-name" content="Games for Hue">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <!-- Link previews. If the site moves away from https://grabe.com/, change these URLs. -->
 <link rel="canonical" href="https://grabe.com/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://grabe.com/">
-<meta property="og:title" content="Grabe · ABC games for babies and toddlers">
+<meta property="og:title" content="Games for Hue · ABC games for babies and toddlers">
 <meta property="og:description" content="Pick a game: A is for Apple, Dino ABC, Ocean ABC, Coloring (animals and dinosaurs) or Spelling. Big buttons, friendly voices, no ads.">
 <meta property="og:image" content="https://grabe.com/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Four big game buttons: an apple, a dinosaur, an octopus and a paint palette">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Grabe · ABC games for babies and toddlers">
+<meta name="twitter:title" content="Games for Hue · ABC games for babies and toddlers">
 <meta name="twitter:description" content="Pick a game: A is for Apple, Dino ABC, Ocean ABC, Coloring (animals and dinosaurs) or Spelling. Big buttons, friendly voices, no ads.">
 <meta name="twitter:image" content="https://grabe.com/og-image.png">
 <meta name="twitter:image:alt" content="Four big game buttons: an apple, a dinosaur, an octopus and a paint palette">
@@ -271,5 +276,6 @@ h1 span:nth-child(3) { animation-delay: .3s; }
   });
 })();
 </script>
+<script>sessionStorage.setItem('fromHome', '1'); /* lets the games show their "All games" button inside the installed app */</script>
 </body>
 </html>

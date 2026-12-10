@@ -8,7 +8,12 @@
 <meta name="description" content="A first ABC game for babies and toddlers. Press any key and a letter pops up on a toy block, with a picture and a friendly voice. A is for Apple!">
 <meta name="theme-color" content="#ffe3ea">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%23ff7a9c'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%23c2255c'%3EA%3C/text%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" href="/apple/apple-touch-icon.png">
+<link rel="manifest" href="/apple/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="A is for Apple">
+<meta name="application-name" content="A is for Apple">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <!-- Link previews. If the game moves away from https://grabe.com/, change these URLs. -->
 <link rel="canonical" href="https://grabe.com/apple/">
 <meta property="og:type" content="website">
@@ -875,6 +880,12 @@ a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 
   showLetter('A', false, entries.A[0]);
 })();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
 </script>
 </body>
 </html>
