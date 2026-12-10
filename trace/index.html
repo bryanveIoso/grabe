@@ -568,7 +568,9 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
       word.classList.add('show');
       const [w, , line] = WORDS[letter];
       const cheer = CHEERS[Math.floor(Math.random() * CHEERS.length)];
-      say(line ? `${line} ${cheer}` : `${NAMES[letter]}! ${NAMES[letter]} is for ${w}! ${cheer}`, .85);
+      // Say the letter on its own first, loud and clear, then the word and a cheer.
+      say(`${NAMES[letter]}!`, .75);
+      say(line ? `${line} ${cheer}` : `${NAMES[letter]} is for ${w}! ${cheer}`, .85, true);
       setHint(`You traced ${letter}! ${cheer}`);
       doneRow.hidden = false;
     }, 250);
@@ -651,10 +653,10 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
   }
   if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 
-  function say(text, rate = .85) {
+  function say(text, rate = .85, queue = false) {
     if (!soundOn || !canSpeak) return;
     try {
-      speechSynthesis.cancel();
+      if (!queue && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
       u.rate = rate;
@@ -679,7 +681,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
     if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch {} }
     if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
     // The very first touch: say which letter we're tracing (speech needs a tap first).
-    if (!greeted) { greeted = true; setTimeout(() => { if (!won) say(`Let's trace ${NAMES[letter]}!`); }, 50); }
+    // Spoken right inside the tap, so phones (iPhone especially) allow speech for the rest of the game.
+    if (!greeted) { greeted = true; if (!won) say(`Let's trace ${NAMES[letter]}!`); }
   }
 
   // ---------- Confetti ----------
