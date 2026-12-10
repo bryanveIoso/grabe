@@ -1,0 +1,38 @@
+{
+  "name": "Tracing",
+  "short_name": "Tracing",
+  "description": "Trace the big letters A to Z.",
+  "id": "/trace/",
+  "start_url": "/trace/",
+  "scope": "/trace/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f3e9ff",
+  "theme_color": "#f3e9ff",
+  "icons": [
+    {
+      "src": "/trace/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/trace/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/trace/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/trace/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

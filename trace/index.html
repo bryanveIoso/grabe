@@ -1,0 +1,747 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tracing · Trace the letters</title>
+<meta name="description" content="A letter tracing game for little ones: trace a big A to Z with a finger or mouse, follow the green dot and the arrows, leave a rainbow trail and hear the letter cheered.">
+<meta name="theme-color" content="#f3e9ff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%239b6bff'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%236c3fd1'%3ET%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/trace/apple-touch-icon.png">
+<link rel="manifest" href="/trace/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Tracing">
+<meta name="application-name" content="Tracing">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/trace/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/trace/">
+<meta property="og:title" content="Tracing · Trace the letters">
+<meta property="og:description" content="Trace a big letter from A to Z with your finger, leave a rainbow trail and hear it cheered.">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* One big letter with a dotted guide. A green dot shows where to start each line and a glowing
+   ball shows which way to go. Tracing leaves a rainbow trail and fills the letter with color. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #f3e9ff;
+  --rim: #9b6bff;
+  --rim-dark: #6c3fd1;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--bg);
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 7% 82%, #ffe3ea 0 10vmin, transparent 10.2vmin),
+    radial-gradient(circle at 94% 18%, #d7f5e7 0 8vmin, transparent 8.2vmin),
+    var(--bg);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+.stage {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 14px;
+}
+
+/* Top bar (same as the other games) */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 14px 6px 6px; border-radius: 999px;
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 640px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint { padding-right: 6px; }
+  .hint span { display: none; }
+}
+[hidden] { display: none !important; }
+
+/* ---------- Board: arrows either side of the big letter ---------- */
+.board {
+  position: relative; min-height: 0;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+  gap: clamp(6px, 2vw, 28px);
+}
+.arrow {
+  width: clamp(44px, 8vmin, 72px); aspect-ratio: 1; border: 0; border-radius: 50%; cursor: pointer;
+  background: var(--face); color: var(--rim-dark); box-shadow: 0 4px 0 #dccaf7; display: grid; place-items: center;
+}
+.arrow svg { width: 55%; height: 55%; }
+.arrow:active { transform: translateY(2px); }
+.paper {
+  position: relative; height: 100%; min-height: 0;
+  display: grid; place-items: center;
+}
+#pad {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible;
+  cursor: crosshair; touch-action: none;
+}
+.card-bg { fill: var(--face); stroke: #e6d8fb; stroke-width: 1.4; }
+.tube-rim { fill: none; stroke: var(--sc-soft, #dccaf7); stroke-width: 27; stroke-linecap: round; stroke-linejoin: round; }
+.tube { fill: none; stroke: #fff; stroke-width: 21; stroke-linecap: round; stroke-linejoin: round; }
+.dots { fill: none; stroke: #b9a3e3; stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 0 6.5; }
+.ink { fill: none; stroke-width: 19; stroke-linecap: round; stroke-linejoin: round; }
+.trail line { stroke-width: 4.5; stroke-linecap: round; animation: fade 1.6s ease-in forwards; }
+.head { transition: transform .08s linear; }
+.head circle.dot { fill: #2fbf71; stroke: #fff; stroke-width: 2.4; }
+.head text { fill: #fff; font: 700 10px/1 var(--font-display); text-anchor: middle; dominant-baseline: central; }
+.head.pulse circle.dot { animation: big .5s ease 2; transform-box: fill-box; transform-origin: center; }
+.head .ring { fill: none; stroke: #2fbf71; stroke-width: 2; opacity: .6; animation: ring 1.4s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.ghost { fill: #ffd43b; stroke: #fff; stroke-width: 1.6; filter: drop-shadow(0 0 3px #ffb938); }
+.chev { fill: #2fbf71; stroke: #2fbf71; stroke-width: 1; stroke-linejoin: round; opacity: .7; }
+.drawing .ghost, .drawing .chev { opacity: 0; transition: opacity .2s; }
+.spark { animation: spark .7s ease-out forwards; transform-box: fill-box; transform-origin: center; }
+#pad.win .letter { animation: wiggle .7s ease both; transform-box: fill-box; transform-origin: center bottom; }
+
+/* The picture for the letter, top corner of the board */
+.word {
+  position: absolute; top: 2%; right: 0; z-index: 2;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 10px 14px 8px; border: 0; border-radius: 24px; cursor: pointer;
+  background: var(--face); color: var(--ink); box-shadow: 0 5px 0 #dccaf7;
+  font: 700 clamp(14px, 2.4vmin, 22px)/1 var(--font-display);
+  transition: transform .3s cubic-bezier(.3, 1.6, .5, 1);
+}
+.word .emo { font: clamp(34px, 8vmin, 72px)/1.1 var(--font-emoji); }
+.word.show { transform: scale(1.25) rotate(-4deg); }
+.again-row {
+  position: absolute; right: 0; bottom: 2%; z-index: 3;
+  display: flex; gap: 12px;
+}
+.big {
+  display: inline-flex; align-items: center; gap: .4em; border: 0; cursor: pointer;
+  padding: .45em 1.1em .5em; border-radius: 999px; background: #2fbf71; color: #fff;
+  font: 700 clamp(20px, 4vmin, 34px)/1 var(--font-display); box-shadow: 0 5px 0 #1f8a52;
+  animation: pop .5s cubic-bezier(.3, 1.6, .5, 1) both;
+}
+.big.next { animation: pop .5s cubic-bezier(.3, 1.6, .5, 1) both, pulse 1.4s 1s ease-in-out infinite; }
+.big.redo { background: var(--face); color: var(--rim-dark); box-shadow: 0 5px 0 #dccaf7; }
+.big svg { width: 1em; height: 1em; }
+
+/* ---------- Alphabet strip ---------- */
+.strip {
+  display: flex; gap: clamp(4px, .8vmin, 8px); overflow-x: auto; overscroll-behavior-x: contain;
+  padding: 4px 4px 8px; scrollbar-width: none; touch-action: pan-x;
+  justify-content: safe center;
+}
+.strip::-webkit-scrollbar { display: none; }
+.chip {
+  --c: #ff5a5f; --cd: #c9373c;
+  position: relative; flex: none; width: clamp(36px, min(calc((100vw - 40px - 27 * 7px) / 27), 7vh), 52px); aspect-ratio: 1 / 1.1; border: 0; border-radius: 30%;
+  display: grid; place-items: center; cursor: pointer; padding: 0;
+  background: var(--face); color: var(--c);
+  font: 700 clamp(18px, min(2.2vw, 4.4vh), 30px)/1 var(--font-display);
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--c) 35%, transparent), 0 4px 0 color-mix(in srgb, var(--c) 45%, #d8d2e8);
+  transition: transform .12s;
+}
+.chip.dice { color: var(--rim-dark); --c: #9b6bff; font: 1.2em/1 var(--font-emoji); }
+.chip[aria-current="true"] { background: var(--c); color: #fff; box-shadow: 0 4px 0 var(--cd); transform: translateY(-3px); }
+.chip.done::after {
+  content: "★"; position: absolute; top: -6px; right: -4px; color: #ffb938;
+  font: 700 15px/1 var(--font-display); text-shadow: 0 1px 0 #e08a00;
+}
+
+@keyframes pop { from { transform: scale(.4); opacity: 0; } }
+@keyframes pulse { 50% { scale: 1.06; } }
+@keyframes fade { to { opacity: 0; } }
+@keyframes big { 50% { transform: scale(1.6); } }
+@keyframes ring { from { transform: scale(1); opacity: .7; } to { transform: scale(2.4); opacity: 0; } }
+@keyframes spark { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
+@keyframes wiggle { 30% { transform: translateY(-6%) rotate(-4deg); } 60% { transform: translateY(-2%) rotate(3deg); } }
+
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 20; }
+.sr { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (orientation: portrait) {
+  .board { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .paper { grid-column: 1; grid-row: 1; }
+  #prevBtn, #nextBtn { grid-row: 2; position: absolute; bottom: 0; }
+  #prevBtn { left: 0; } #nextBtn { right: 0; }
+  .word { top: 0; }
+  .again-row { bottom: 0; right: 50%; translate: 50% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .big, .head .ring, #pad.win .letter, .head.pulse circle.dot { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true" id="hintLetter">A</i><span id="hintText">Start at the green dot</span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="board" id="board">
+    <button class="arrow" id="prevBtn" type="button" aria-label="Previous letter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="paper">
+      <svg id="pad" viewBox="-16 -8 132 136" aria-label="Trace the letter" role="img">
+        <rect class="card-bg" x="-12" y="-4" width="124" height="128" rx="16"/>
+        <g class="letter">
+          <g id="gRim"></g>
+          <g id="gTube"></g>
+          <g id="gDots"></g>
+          <g id="gInk"></g>
+        </g>
+        <g id="gHint"></g>
+        <g id="gTrail" class="trail"></g>
+        <g id="gFx"></g>
+      </svg>
+      <button class="word" id="word" type="button" aria-label="Say the word"><span class="emo" id="wordEmo">🍎</span><span id="wordText">Apple</span></button>
+      <div class="again-row" id="doneRow" hidden>
+        <button class="big redo" id="redoBtn" type="button" aria-label="Trace it again"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg></button>
+        <button class="big next" id="goBtn" type="button">Next <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+    </div>
+    <button class="arrow" id="nextBtn" type="button" aria-label="Next letter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+  </main>
+
+  <nav class="strip" id="strip" aria-label="Pick a letter"></nav>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+<p class="sr" id="live" aria-live="polite"></p>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const NS = 'http://www.w3.org/2000/svg';
+
+  // Each letter is drawn in a box 100 wide and 120 tall (top y=10, bottom y=110), one path per
+  // stroke, in the order and direction children are taught to write it.
+  const STROKES = {
+    A: ['M50 10 L15 110', 'M50 10 L85 110', 'M29 74 H71'],
+    B: ['M22 10 V110', 'M22 10 H52 C80 10 80 58 52 58 H22 M52 58 C86 58 86 110 52 110 H22'],
+    C: ['M80 27 A36 50 0 1 0 80 93'],
+    D: ['M22 10 V110', 'M22 10 H42 C92 10 92 110 42 110 H22'],
+    E: ['M24 10 V110', 'M24 10 H78', 'M24 60 H70', 'M24 110 H78'],
+    F: ['M24 10 V110', 'M24 10 H78', 'M24 60 H70'],
+    G: ['M80 27 A36 50 0 1 0 86 68 H58'],
+    H: ['M20 10 V110', 'M80 10 V110', 'M20 60 H80'],
+    I: ['M50 10 V110', 'M30 10 H70', 'M30 110 H70'],
+    J: ['M66 10 V80 A23 28 0 0 1 20 82'],
+    K: ['M24 10 V110', 'M78 10 L24 72', 'M42 52 L80 110'],
+    L: ['M26 10 V110 H78'],
+    M: ['M16 110 V10', 'M16 10 L50 74 L84 10 V110'],
+    N: ['M20 110 V10', 'M20 10 L80 110 V10'],
+    O: ['M50 10 A36 50 0 0 0 50 110 A36 50 0 0 0 50 10'],
+    P: ['M24 10 V110', 'M24 10 H54 C84 10 84 62 54 62 H24'],
+    Q: ['M50 10 A36 50 0 0 0 50 110 A36 50 0 0 0 50 10', 'M58 82 L86 114'],
+    R: ['M24 10 V110', 'M24 10 H54 C84 10 84 62 54 62 H24', 'M50 62 L82 110'],
+    S: ['M78 26 C70 6 24 4 24 34 C24 58 76 56 77 84 C78 116 28 116 20 92'],
+    T: ['M14 10 H86', 'M50 10 V110'],
+    U: ['M20 10 V74 C20 118 80 118 80 74 V10'],
+    V: ['M14 10 L50 110 L86 10'],
+    W: ['M6 10 L27 110 L50 36 L73 110 L94 10'],
+    X: ['M18 10 L82 110', 'M82 10 L18 110'],
+    Y: ['M16 10 L50 60', 'M84 10 L50 60 V110'],
+    Z: ['M18 10 H82 L18 110 H82'],
+  };
+  const LETTERS = Object.keys(STROKES);
+  // A picture for each letter. [word, emoji, what to say when done]
+  const WORDS = {
+    A: ['Apple', '🍎'], B: ['Balloon', '🎈'], C: ['Cat', '🐱'], D: ['Dinosaur', '🦕'], E: ['Elephant', '🐘'],
+    F: ['Fish', '🐟'], G: ['Giraffe', '🦒'], H: ['Horse', '🐴'], I: ['Ice cream', '🍦'], J: ['Jellyfish', '🪼'],
+    K: ['Kite', '🪁'], L: ['Lion', '🦁'], M: ['Monkey', '🐵'], N: ['Nose', '👃'], O: ['Octopus', '🐙'],
+    P: ['Penguin', '🐧'], Q: ['Queen', '👑'], R: ['Rainbow', '🌈'], S: ['Star', '⭐'], T: ['Turtle', '🐢'],
+    U: ['Umbrella', '☂️'], V: ['Violin', '🎻'], W: ['Whale', '🐳'], X: ['Fox', '🦊', 'X! Fox ends with X!'],
+    Y: ['Yo-yo', '🪀'], Z: ['Zebra', '🦓'],
+  };
+  // How each letter's name is spoken (a single "A" is often read as "uh").
+  const NAMES = {
+    A: 'ay', B: 'bee', C: 'see', D: 'dee', E: 'ee', F: 'eff', G: 'gee', H: 'aitch', I: 'eye', J: 'jay',
+    K: 'kay', L: 'ell', M: 'em', N: 'en', O: 'oh', P: 'pee', Q: 'cue', R: 'are', S: 'ess', T: 'tee',
+    U: 'you', V: 'vee', W: 'double you', X: 'ex', Y: 'why', Z: 'zee',
+  };
+  const COLORS = [
+    ['#ff5a5f', '#c9373c'], ['#ff9f43', '#d4741a'], ['#f5c518', '#c79a00'], ['#2fbf71', '#1f8a52'],
+    ['#3bb8f0', '#1c88bd'], ['#6c8cff', '#3b55c9'], ['#9b6bff', '#6c3fd1'], ['#ff6fb5', '#d1428a'],
+  ];
+  const CHEERS = ['Great job!', 'You did it!', 'Hooray!', 'Wow!', 'Super!', 'Yay!'];
+
+  const R = 18;        // how far from the line a finger may wander and still count
+  const R_START = 24;  // how close to the green dot a new touch must begin
+  const STEP = 2;      // spacing of the points the path is sampled into
+  const LOOK = 13;     // how many points ahead a finger can skip (stops shortcuts across a letter)
+
+  const pad = $('pad'), gRim = $('gRim'), gTube = $('gTube'), gDots = $('gDots'), gInk = $('gInk');
+  const gHint = $('gHint'), gTrail = $('gTrail'), gFx = $('gFx'), strip = $('strip');
+  const soundBtn = $('soundBtn'), fsBtn = $('fsBtn'), doneRow = $('doneRow'), word = $('word');
+
+  let done = new Set();
+  try { done = new Set(JSON.parse(localStorage.getItem('trace-done') || '[]')); } catch {}
+
+  const el = (name, attrs, parent) => {
+    const n = document.createElementNS(NS, name);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  };
+
+  // ---------- Alphabet strip ----------
+
+  const chips = {};
+  const dice = document.createElement('button');
+  dice.type = 'button'; dice.className = 'chip dice'; dice.textContent = '🎲'; dice.setAttribute('aria-label', 'Surprise letter');
+  dice.addEventListener('click', () => { wake(); randomLetter(); });
+  strip.appendChild(dice);
+  LETTERS.forEach((L, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip'; b.textContent = L;
+    b.style.setProperty('--c', COLORS[i % COLORS.length][0]);
+    b.style.setProperty('--cd', COLORS[i % COLORS.length][1]);
+    b.classList.toggle('done', done.has(L));
+    b.addEventListener('click', () => { wake(); go(L); });
+    strip.appendChild(b);
+    chips[L] = b;
+  });
+
+  // ---------- Building a letter ----------
+
+  let letter = 'A', strokes = [], cur = 0, won = false;
+  let head, headText, ghost, chevs;
+
+  function show(L) {
+    letter = L; won = false; cur = 0;
+    for (const g of [gRim, gTube, gDots, gInk, gHint, gTrail, gFx]) g.textContent = '';
+    pad.classList.remove('win', 'drawing');
+    doneRow.hidden = true;
+    word.classList.remove('show');
+    const li = LETTERS.indexOf(L);
+    const [c] = COLORS[li % COLORS.length];
+    pad.style.setProperty('--sc-soft', `color-mix(in srgb, ${c} 30%, #fff)`);
+    $('hintLetter').textContent = L;
+    $('hintLetter').style.background = c;
+    $('wordEmo').textContent = WORDS[L][1];
+    $('wordText').textContent = WORDS[L][0];
+
+    strokes = STROKES[L].map((d, si) => {
+      el('path', { d, class: 'tube-rim' }, gRim);
+      el('path', { d, class: 'tube' }, gTube);
+      el('path', { d, class: 'dots' }, gDots);
+      const color = COLORS[(li + si * 3) % COLORS.length][0];
+      const ink = el('path', { d, class: 'ink', stroke: color }, gInk);
+      const len = ink.getTotalLength();
+      ink.style.strokeDasharray = `${len} ${len + 40}`;
+      ink.style.strokeDashoffset = len;
+      ink.style.visibility = 'hidden';
+      const n = Math.max(2, Math.ceil(len / STEP));
+      const pts = [];
+      for (let k = 0; k <= n; k++) { const p = ink.getPointAtLength(len * k / n); pts.push([p.x, p.y]); }
+      return { d, ink, len, pts, k: 0 };
+    });
+
+    // The guide for the current stroke: green dot (numbered), arrows and a glowing ball that shows the way.
+    head = el('g', { class: 'head' }, null);
+    el('circle', { class: 'ring', r: 9 }, head);
+    el('circle', { class: 'dot', r: 9 }, head);
+    headText = el('text', { y: .5 }, head);
+    chevs = el('g', {}, gHint);
+    ghost = el('circle', { class: 'ghost', r: 4.5 }, gHint);
+    gHint.appendChild(head);
+    guide();
+
+    Object.values(chips).forEach(b => b.setAttribute('aria-current', 'false'));
+    chips[L].setAttribute('aria-current', 'true');
+    chips[L].scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+    setHint(strokes.length > 1 ? 'Start at the green dot, number 1' : 'Start at the green dot');
+    $('live').textContent = `Trace the letter ${L}`;
+  }
+
+  // Put the dot, arrows and ball on the current stroke.
+  function guide() {
+    const s = strokes[cur];
+    chevs.textContent = '';
+    const old = ghost.querySelector('animateMotion'); if (old) old.remove();
+    if (!s) { head.style.display = 'none'; ghost.style.display = 'none'; return; }
+    head.style.display = ''; ghost.style.display = '';
+    moveHead();
+    headText.textContent = s.k === 0 ? String(cur + 1) : '';
+    // Little arrows along the line, pointing the way to go.
+    const every = 26;
+    for (let at = 16; at < s.len - 8; at += every) {
+      const a = s.ink.getPointAtLength(at), b = s.ink.getPointAtLength(Math.min(s.len, at + 1));
+      const ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+      el('path', { class: 'chev', d: 'M-2.4 -3.2 L3 0 L-2.4 3.2 Z', transform: `translate(${a.x} ${a.y}) rotate(${ang})` }, chevs);
+    }
+    const am = el('animateMotion', { dur: Math.max(1.4, s.len / 60) + 's', repeatCount: 'indefinite', path: s.d }, ghost);
+    try { am.beginElement(); } catch {}
+  }
+  function moveHead() {
+    const s = strokes[cur]; if (!s) return;
+    const [x, y] = s.pts[s.k];
+    head.setAttribute('transform', `translate(${x} ${y})`);
+  }
+  function paintInk(s) {
+    s.ink.style.visibility = s.k > 0 ? 'visible' : 'hidden';
+    s.ink.style.strokeDashoffset = s.len * (1 - s.k / (s.pts.length - 1));
+  }
+
+  // ---------- Tracing ----------
+
+  let drawing = false, engaged = false, last = null, hue = 0, nudgeAt = 0;
+
+  function toPad(e) {
+    const m = pad.getScreenCTM();
+    if (!m) return null;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    return [p.x, p.y];
+  }
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+  function advance(p) {
+    const s = strokes[cur];
+    if (!s || won) return;
+    if (!engaged) {
+      if (dist(p, s.pts[s.k]) > R_START) return;
+      engaged = true;
+      setHint('Follow the line');
+    }
+    let best = s.k;
+    const end = Math.min(s.k + LOOK, s.pts.length - 1);
+    for (let j = s.k + 1; j <= end; j++) if (dist(p, s.pts[j]) < R) best = j;
+    if (best > s.k) {
+      const before = Math.floor(s.k / 12);
+      s.k = best;
+      paintInk(s);
+      moveHead();
+      headText.textContent = '';
+      if (Math.floor(s.k / 12) > before) tone(330 + s.k * 6 % 500, 0, .12, .05);
+    }
+    if (s.k >= s.pts.length - 3) finishStroke();
+  }
+
+  function finishStroke() {
+    const s = strokes[cur];
+    s.k = s.pts.length - 1;
+    paintInk(s);
+    burst(s.pts[s.k]);
+    chime(cur);
+    cur++;
+    engaged = false;
+    if (cur >= strokes.length) { win(); return; }
+    guide();
+    setHint(`Now number ${cur + 1}, at the green dot`);
+  }
+
+  function addTrail(a, b) {
+    hue = (hue + 7) % 360;
+    el('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: `hsl(${hue} 90% 58%)` }, gTrail);
+    while (gTrail.childNodes.length > 400) gTrail.firstChild.remove();
+  }
+
+  function down(e) {
+    if (e.button > 0) return;
+    wake();
+    const p = toPad(e); if (!p) return;
+    e.preventDefault();
+    try { pad.setPointerCapture(e.pointerId); } catch {}
+    drawing = true; last = p; engaged = false;
+    pad.classList.add('drawing');
+    addTrail(p, [p[0] + .01, p[1]]);
+    advance(p);
+    const s = strokes[cur];
+    if (!engaged && s && !won) nudge();
+  }
+  function move(e) {
+    if (!drawing) return;
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    for (const ev of (evs.length ? evs : [e])) {
+      const p = toPad(ev); if (!p) continue;
+      // Fill in fast moves in small steps so no part of the line gets skipped.
+      const n = Math.max(1, Math.ceil(dist(last, p) / 2.5));
+      for (let i = 1; i <= n; i++) {
+        const q = [last[0] + (p[0] - last[0]) * i / n, last[1] + (p[1] - last[1]) * i / n];
+        advance(q);
+      }
+      addTrail(last, p);
+      last = p;
+    }
+  }
+  function up() {
+    if (!drawing) return;
+    drawing = false; engaged = false;
+    pad.classList.remove('drawing');
+    const s = strokes[cur];
+    if (s && s.k > 0 && !won) setHint('Keep going from the green dot');
+  }
+  pad.addEventListener('pointerdown', down);
+  pad.addEventListener('pointermove', move);
+  pad.addEventListener('pointerup', up);
+  pad.addEventListener('pointercancel', up);
+  pad.addEventListener('lostpointercapture', up);
+
+  // Touched away from the dot: make the dot bounce (and say so now and then).
+  function nudge() {
+    head.classList.remove('pulse'); void head.getBBox(); head.classList.add('pulse');
+    const now = Date.now();
+    if (now - nudgeAt > 7000) { nudgeAt = now; say('Start at the green dot!'); }
+  }
+
+  function burst([x, y]) {
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2;
+      const c = el('circle', { class: 'spark', cx: x + Math.cos(a) * 9, cy: y + Math.sin(a) * 9, r: 2.6, fill: COLORS[i][0] }, gFx);
+      setTimeout(() => c.remove(), 800);
+    }
+  }
+
+  function win() {
+    won = true;
+    guide();
+    pad.classList.add('win');
+    done.add(letter);
+    chips[letter].classList.add('done');
+    try { localStorage.setItem('trace-done', JSON.stringify([...done])); } catch {}
+    setTimeout(() => {
+      fanfare();
+      confetti();
+      word.classList.add('show');
+      const [w, , line] = WORDS[letter];
+      const cheer = CHEERS[Math.floor(Math.random() * CHEERS.length)];
+      say(line ? `${line} ${cheer}` : `${NAMES[letter]}! ${NAMES[letter]} is for ${w}! ${cheer}`, .85);
+      setHint(`You traced ${letter}! ${cheer}`);
+      doneRow.hidden = false;
+    }, 250);
+  }
+
+  // ---------- Moving between letters ----------
+
+  function go(L) { if (location.hash === '#' + L) { show(L); sayLetter(L); } else location.hash = L; }
+  function step(d) { go(LETTERS[(LETTERS.indexOf(letter) + d + 26) % 26]); }
+  function randomLetter() {
+    let L; do { L = LETTERS[Math.floor(Math.random() * 26)]; } while (L === letter);
+    go(L);
+  }
+  let routed = false;
+  function route() {
+    const L = (location.hash.slice(1) || 'A').toUpperCase();
+    show(STROKES[L] ? L : 'A');
+    if (routed) sayLetter(letter);
+    routed = true;
+  }
+
+  $('prevBtn').addEventListener('click', () => { wake(); step(-1); });
+  $('nextBtn').addEventListener('click', () => { wake(); step(1); });
+  $('goBtn').addEventListener('click', () => { wake(); step(1); });
+  $('redoBtn').addEventListener('click', () => { wake(); show(letter); sayLetter(letter); });
+  word.addEventListener('click', () => {
+    wake();
+    const [w, , line] = WORDS[letter];
+    say(line || `${NAMES[letter]} is for ${w}!`);
+  });
+
+  // Keyboard: a letter key opens that letter, arrows step, Enter or space after a win goes on.
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    wake();
+    const k = e.key.toUpperCase();
+    if (won && (k === 'ENTER' || k === ' ')) { e.preventDefault(); step(1); return; }
+    if (k === 'ARROWRIGHT') { step(1); return; }
+    if (k === 'ARROWLEFT') { step(-1); return; }
+    if (/^[A-Z]$/.test(k)) go(k);
+  });
+
+  function setHint(t) { $('hintText').textContent = t; }
+
+  // ---------- Sound ----------
+
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('trace-sound') !== 'off'; } catch {}
+  let actx = null;
+
+  function tone(f, at = 0, dur = .5, vol = .18) {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at;
+      const g = actx.createGain();
+      g.gain.setValueAtTime(.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+      g.connect(actx.destination);
+      for (const [m, type, lv] of [[1, 'triangle', 1], [2, 'sine', .3]]) {
+        const o = actx.createOscillator(), og = actx.createGain();
+        o.type = type; o.frequency.value = f * m; og.gain.value = lv;
+        o.connect(og).connect(g);
+        o.start(t); o.stop(t + dur + .05);
+      }
+    } catch {}
+  }
+  const note = i => 392 * Math.pow(2, ([0, 2, 4, 7, 9][i % 5] + 12 * Math.floor(i / 5)) / 12);
+  const chime = i => { tone(note(i + 2)); tone(note(i + 4), .1); };
+  const fanfare = () => [0, 2, 4, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .12, .6));
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+
+  function say(text, rate = .85) {
+    if (!soundOn || !canSpeak) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = rate;
+      u.pitch = 1.15;
+      speechSynthesis.speak(u);
+    } catch {}
+  }
+  const sayLetter = L => say(NAMES[L] || L, .9);
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on && canSpeak) { try { speechSynthesis.cancel(); } catch {} }
+    try { localStorage.setItem('trace-sound', on ? 'on' : 'off'); } catch {}
+  }
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); });
+  setSound(soundOn);
+
+  let greeted = false;
+  function wake() {
+    if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch {} }
+    if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
+    // The very first touch: say which letter we're tracing (speech needs a tap first).
+    if (!greeted) { greeted = true; setTimeout(() => { if (!won) say(`Let's trace ${NAMES[letter]}!`); }, 50); }
+  }
+
+  // ---------- Confetti ----------
+
+  const cv = $('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (let i = 0; i < 160; i++) {
+      bits.push({
+        x: innerWidth / 2 + (Math.random() - .5) * innerWidth * .3, y: innerHeight * .45,
+        vx: (Math.random() - .5) * 18, vy: -Math.random() * 16 - 6,
+        r: Math.random() * Math.PI, vr: (Math.random() - .5) * .3, w: 8 + Math.random() * 8,
+        c: COLORS[i % COLORS.length][0],
+      });
+    }
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.vy += .45; b.vx *= .99; b.x += b.vx; b.y += b.vy; b.r += b.vr;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r);
+        cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.w / 4, b.w, b.w / 2);
+        cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+  addEventListener('blur', up);
+
+  addEventListener('hashchange', route);
+  route();
+  window.__trace = { STROKES, strokes: () => strokes, cur: () => cur };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
