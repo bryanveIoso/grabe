@@ -1,0 +1,779 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bath Time · Wash the muddy animals</title>
+<meta name="description" content="A bath time game for little ones: scrub the muddy elephant with bubbles, rinse the bubbles off, then dry with a fluffy towel. Hear the name of every body part.">
+<meta name="theme-color" content="#c9f1f7">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%235cc8e8'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%232c98ba'%3EB%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/bath/apple-touch-icon.png">
+<link rel="manifest" href="/bath/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Bath Time">
+<meta name="application-name" content="Bath Time">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/bath/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/bath/">
+<meta property="og:title" content="Bath Time · Wash the muddy animals">
+<meta property="og:description" content="Scrub the muddy elephant with bubbles, rinse, then dry with a fluffy towel. Squeaky clean!">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&display=swap">
+<style>
+/* A muddy animal stands in the tub. Rub it with the sponge (mud turns to foam), then the
+   shower (foam washes off, leaving drops), then the towel (dry and sparkly). The tool jumps
+   to the finger by itself, so rubbing anywhere on the animal works. Each clean body part
+   says its name. Then the next muddy animal climbs in. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --rim: #5cc8e8;
+  --rim-dark: #2c98ba;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+html { box-sizing: border-box; height: 100%; background: #c9f1f7; }
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+#room { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#room:active { cursor: grabbing; }
+
+/* Top bar (same as the other games) */
+.top {
+  position: relative; z-index: 5; pointer-events: none;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px));
+}
+.top > * { pointer-events: auto; }
+.hint {
+  display: inline-flex; align-items: center; gap: 12px; min-width: 0; margin: 0;
+  padding: 5px 16px 5px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 78%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+/* The three steps: sponge, shower, towel */
+.steps { display: flex; gap: 6px; }
+.steps b {
+  position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  background: #fff; box-shadow: inset 0 0 0 2.5px color-mix(in srgb, var(--rim) 60%, transparent);
+  transition: background .3s, transform .3s cubic-bezier(.3, 1.6, .5, 1);
+}
+.steps svg { width: 28px; height: 28px; opacity: .45; }
+.steps b.now { background: #def5fc; box-shadow: inset 0 0 0 3px var(--rim-dark); transform: scale(1.1); }
+.steps b.now svg, .steps b.done svg { opacity: 1; }
+.steps b.done::after {
+  content: ""; position: absolute; right: -3px; bottom: -3px; width: 18px; height: 18px; border-radius: 50%;
+  background: #3cb878 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9.5l3 3 5.5-6.5' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 78%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap; touch-action: manipulation;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint { padding-right: 6px; }
+  .hint .say { display: none; }
+}
+[hidden] { display: none !important; }
+
+/* The animal: hops in, wiggles while it's being washed, dances when it's clean */
+#walk { transition: none; }
+#walk.in { animation: hopIn 1.1s ease-out both; }
+#walk.out { animation: hopOut 1.1s ease-in both; }
+@keyframes hopIn {
+  0% { transform: translate(calc(var(--w) * -1), 0); }
+  25% { transform: translate(calc(var(--w) * -.66), -46px); }
+  45% { transform: translate(calc(var(--w) * -.36), 0); }
+  72% { transform: translate(calc(var(--w) * -.1), -60px); }
+  100% { transform: none; }
+}
+@keyframes hopOut {
+  0% { transform: none; }
+  30% { transform: translate(calc(var(--w) * .15), -60px); }
+  55% { transform: translate(calc(var(--w) * .42), 0); }
+  78% { transform: translate(calc(var(--w) * .72), -46px); }
+  100% { transform: translate(var(--w), 0); }
+}
+#wiggle { transform-box: fill-box; transform-origin: 50% 100%; }
+.tickle #wiggle { animation: tickle .36s ease-in-out infinite alternate; }
+.shake #wiggle { animation: shake .8s ease-in-out; }
+.party #wiggle { animation: dance .5s ease-in-out infinite alternate; }
+@keyframes tickle { from { transform: rotate(-.8deg); } to { transform: rotate(.8deg) scaleY(1.012); } }
+@keyframes shake { 0%, 100% { transform: none; } 15%, 55% { transform: rotate(-4deg); } 35%, 75% { transform: rotate(4deg); } }
+@keyframes dance { from { transform: rotate(-5deg); } to { transform: rotate(5deg) translateY(-22px); } }
+
+#tool .bob { animation: bob 1.5s ease-in-out infinite alternate; }
+#tool.busy .bob { animation: none; }
+#tool .water { opacity: 0; }
+#tool.busy .water { opacity: 1; }
+#tool .water path { stroke-dasharray: 20 15; animation: pour .32s linear infinite; }
+@keyframes bob { from { transform: translateY(-7px) rotate(-3deg); } to { transform: translateY(7px) rotate(3deg); } }
+@keyframes pour { to { stroke-dashoffset: -35; } }
+#duck { cursor: pointer; }
+#duck .d { transform-box: fill-box; transform-origin: 50% 100%; animation: float 2.6s ease-in-out infinite alternate; }
+#duck.quack .d { animation: hop .6s ease; }
+@keyframes float { from { transform: rotate(-4deg); } to { transform: rotate(4deg) translateY(-4px); } }
+@keyframes hop { 35% { transform: translateY(-46px) rotate(-14deg) scale(1.08); } 70% { transform: translateY(0) scaleY(.9); } }
+
+/* Body part names pop up where the animal just got clean */
+.part {
+  position: fixed; z-index: 4; padding: .15em .6em .2em; border-radius: 999px; pointer-events: none;
+  background: #fff; box-shadow: 0 4px 0 rgba(45, 36, 64, .16);
+  font: 700 clamp(26px, 6.4vmin, 56px)/1.1 var(--font-display); white-space: nowrap;
+  transform: translate(-50%, -50%);
+  animation: part 1.7s cubic-bezier(.3, 1.6, .5, 1) both;
+}
+@keyframes part {
+  0% { transform: translate(-50%, -20%) scale(.2); opacity: 0; }
+  22% { transform: translate(-50%, -60%) scale(1); opacity: 1; }
+  80% { transform: translate(-50%, -75%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -110%) scale(.9); opacity: 0; }
+}
+#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+
+@media (prefers-reduced-motion: reduce) {
+  #walk, #wiggle, #tool .bob, #duck .d { animation-duration: .01s !important; animation-iteration-count: 1 !important; }
+}
+</style>
+</head>
+<body>
+<svg id="room" role="img" aria-label="A muddy animal in the bathtub. Rub it to wash it." preserveAspectRatio="none">
+  <defs>
+    <pattern id="tiles" width="75" height="75" patternUnits="userSpaceOnUse">
+      <rect width="75" height="75" fill="#c9f1f7"/>
+      <rect x="4" y="4" width="67" height="67" rx="9" fill="#d9f7fb"/>
+    </pattern>
+    <pattern id="floor" width="120" height="60" patternUnits="userSpaceOnUse">
+      <rect width="120" height="60" fill="#ffe9b8"/><path d="M0 0h60v30H0zM60 30h60v30H60z" fill="#ffdf9a"/>
+    </pattern>
+  </defs>
+  <g id="wall"></g>
+  <g id="tubBack"></g>
+  <g id="walk"><g id="wiggle"><g id="animal"></g></g></g>
+  <g id="tubFront"></g>
+  <g id="duck"></g>
+  <g id="tool"></g>
+</svg>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<header class="top">
+  <p class="hint">
+    <span class="steps" id="steps" aria-hidden="true"></span>
+    <span class="say" id="hintText" aria-live="polite">Scrub the mud!</span>
+  </p>
+  <div class="controls">
+    <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+      <span>All games</span>
+    </a>
+    <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+        <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+      </svg>
+      <span>Sound on</span>
+    </button>
+    <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+        <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+      </svg>
+      <span>Full screen</span>
+    </button>
+  </div>
+</header>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- The animals ----------
+  // Drawn like the Coloring pictures (same shapes), already colored in.
+  // parts: body part -> where its mud sits, [x, y] in the drawing's own coordinates (eyes stay clear).
+  const FRIENDS = [
+    {"id":"elephant","label":"Elephant","vb":[162,202,528,356],"mud":0.95,"parts":{"ears":[[435,275],[438,335]],"head":[[535,240]],"trunk":[[638,375],[655,440]],"back":[[300,315]],"tummy":[[330,420],[395,410]],"legs":[[290,505],[430,505]],"tail":[[188,400]]},"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#9aa6c2\" d=\"M240 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#9aa6c2\" d=\"M420 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M214 360c-20 10-30 30-34 56l8 2c4-20 12-36 28-46z\"/><path fill=\"#b8c2d9\" d=\"M176 410c-6 8-6 20 2 26 8-4 12-14 10-24z\"/><ellipse fill=\"#b8c2d9\" cx=\"350\" cy=\"380\" rx=\"148\" ry=\"104\"/><path fill=\"#b8c2d9\" d=\"M262 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M402 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M276 548v-10M290 548v-10M304 548v-10M416 548v-10M430 548v-10M444 548v-10\"/><path fill=\"#b8c2d9\" d=\"M600 320c26 30 34 70 32 110 0 22 22 30 34 14l14 10c-14 34-70 32-72-18-2-36-8-60-36-84z\"/><circle fill=\"#b8c2d9\" cx=\"540\" cy=\"296\" r=\"84\"/><path fill=\"#fffaf0\" d=\"M584 352c14 16 32 18 46 10-18-2-30-10-38-20z\"/><path fill=\"#b8c2d9\" d=\"M490 230c-50-20-100 10-100 70s50 100 100 80c30-12 40-50 36-80-4-34-10-60-36-70z\"/><path fill=\"#ffc4d0\" d=\"M488 256c-30-10-64 10-64 46s32 62 62 50c18-8 24-32 22-50-2-22-4-40-20-46z\"/><ellipse fill=\"#ff8fab\" cx=\"576\" cy=\"320\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"282\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"277\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M556 340q12 10 26 4\"/></g>"},
+    {"id":"bear","label":"Bear","vb":[233,120,333,450],"mud":0.9,"parts":{"ears":[[318,165],[482,165]],"head":[[400,170]],"arms":[[292,420],[508,420]],"tummy":[[372,400],[430,470]],"feet":[[326,530],[474,530]]},"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><ellipse fill=\"#c48a5a\" cx=\"400\" cy=\"430\" rx=\"112\" ry=\"106\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"450\" rx=\"66\" ry=\"66\"/><ellipse fill=\"#c48a5a\" cx=\"298\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(24 298 420)\"/><ellipse fill=\"#c48a5a\" cx=\"502\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(-24 502 420)\"/><path fill=\"#ffb938\" d=\"M352 444c0-16 96-16 96 0 18 20 20 70-6 92-24 14-60 14-84 0-26-22-24-72-6-92z\"/><path fill=\"#ffd84d\" d=\"M352 444c0-16 96-16 96 0l-2 14c-8 6-12 2-14 14-4 10-14 8-14-2-2-8-12-8-16 0-4 14-16 14-18 2-2-10-10-12-18-6-8 4-12-6-14-22z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M372 508h56\"/><ellipse fill=\"#c48a5a\" cx=\"326\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#c48a5a\" cx=\"474\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#f3d2a8\" cx=\"326\" cy=\"532\" rx=\"22\" ry=\"15\"/><ellipse fill=\"#f3d2a8\" cx=\"474\" cy=\"532\" rx=\"22\" ry=\"15\"/><circle fill=\"#c48a5a\" cx=\"318\" cy=\"168\" r=\"38\"/><circle fill=\"#c48a5a\" cx=\"482\" cy=\"168\" r=\"38\"/><circle fill=\"#f3d2a8\" cx=\"318\" cy=\"168\" r=\"19\"/><circle fill=\"#f3d2a8\" cx=\"482\" cy=\"168\" r=\"19\"/><circle fill=\"#c48a5a\" cx=\"400\" cy=\"240\" r=\"100\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"282\" rx=\"50\" ry=\"38\"/><ellipse fill=\"#2d2440\" cx=\"400\" cy=\"266\" rx=\"18\" ry=\"12\"/><ellipse fill=\"#ff8fab\" cx=\"334\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"466\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"362\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"366\" cy=\"221\" r=\"4\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"438\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"442\" cy=\"221\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M400 278v12M380 296q20 16 40 0\"/></g>"},
+    {"id":"triceratops","label":"Triceratops","vb":[79,209,589,349],"mud":0.85,"parts":{"horns":[[548,275]],"nose":[[632,410]],"frill":[[478,318],[500,395]],"back":[[320,345],[400,345]],"tummy":[[395,440]],"legs":[[330,505],[490,505]],"tail":[[165,430]]},"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e88f2e\" d=\"M286 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#e88f2e\" d=\"M466 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M252 398c-70 12-120 40-160 70-8 8 2 18 12 12 46-16 106-26 166-36z\"/><ellipse fill=\"#ffab4c\" cx=\"372\" cy=\"402\" rx=\"146\" ry=\"88\"/><path fill=\"#b48cf2\" d=\"M620 330A21 21 0 0 1 609 373A21 21 0 0 1 580 406A21 21 0 0 1 539 421A21 21 0 0 1 495 416A21 21 0 0 1 459 391A21 21 0 0 1 439 352A21 21 0 0 1 439 308A21 21 0 0 1 459 269A21 21 0 0 1 495 244A21 21 0 0 1 539 239A21 21 0 0 1 580 254A21 21 0 0 1 609 287A21 21 0 0 1 620 330z\"/><circle fill=\"#ffd84d\" cx=\"464\" cy=\"320\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"480\" cy=\"284\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"512\" cy=\"264\" r=\"11\"/><path fill=\"#fff6dc\" d=\"M506 318c4-30 18-56 42-78-2 30-6 56-14 82z\"/><path fill=\"#fff6dc\" d=\"M538 322c10-32 28-60 54-82-4 30-12 60-24 88z\"/><path fill=\"#ffab4c\" d=\"M480 330c20-30 80-30 110 0 25 20 50 45 65 70 10 20-5 40-30 38-35-2-85-8-115-28-25-18-40-55-30-80z\"/><path fill=\"#fff6dc\" d=\"M620 372c4-18 12-30 26-40 0 18-2 32-8 46z\"/><path fill=\"#ffab4c\" d=\"M304 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M464 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M318 548v-10M330 548v-10M342 548v-10M478 548v-10M490 548v-10M502 548v-10\"/><circle fill=\"#e07b12\" cx=\"330\" cy=\"356\" r=\"16\"/><circle fill=\"#e07b12\" cx=\"384\" cy=\"342\" r=\"11\"/><circle fill=\"#e07b12\" cx=\"280\" cy=\"392\" r=\"12\"/><circle fill=\"#e07b12\" cx=\"400\" cy=\"384\" r=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"574\" cy=\"398\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"362\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"357\" r=\"4.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M600 412q14 9 28 0\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"644\" cy=\"398\" r=\"2.6\"/></g>"},
+    {"id":"monkey","label":"Monkey","vb":[252,117,306,472],"mud":0.8,"parts":{"ears":[[300,226],[500,226]],"head":[[400,165]],"arms":[[322,410],[478,410]],"tummy":[[400,385],[400,450]],"hands":[[307,480],[493,480]],"feet":[[352,560],[448,560]]},"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#b9824f\" d=\"M466 436c70 0 94-50 76-90-12-26-46-24-48 0-1 12 14 16 18 6 2-8 14-6 16 6 10 34-14 62-62 62z\"/><ellipse fill=\"#b9824f\" cx=\"400\" cy=\"400\" rx=\"82\" ry=\"90\"/><ellipse fill=\"#f6d7b0\" cx=\"400\" cy=\"416\" rx=\"50\" ry=\"58\"/><path fill=\"#b9824f\" d=\"M344 470c-6 40-8 70-4 90h44c0-24 2-50 8-80zM456 470c6 40 8 70 4 90h-44c0-24-2-50-8-80z\"/><ellipse fill=\"#f6d7b0\" cx=\"352\" cy=\"562\" rx=\"30\" ry=\"16\"/><ellipse fill=\"#f6d7b0\" cx=\"448\" cy=\"562\" rx=\"30\" ry=\"16\"/><path fill=\"#b9824f\" d=\"M334 352c-34 30-46 80-42 122h30c-2-34 6-70 30-96zM466 352c34 30 46 80 42 122h-30c2-34-6-70-30-96z\"/><circle fill=\"#f6d7b0\" cx=\"307\" cy=\"480\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"493\" cy=\"480\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"300\" cy=\"226\" r=\"38\"/><circle fill=\"#b9824f\" cx=\"500\" cy=\"226\" r=\"38\"/><circle fill=\"#f6d7b0\" cx=\"300\" cy=\"226\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"500\" cy=\"226\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"400\" cy=\"236\" r=\"96\"/><path fill=\"#f6d7b0\" d=\"M400 196c36-34 84-14 72 30 20 34 2 84-72 86-74-2-92-52-72-86-12-44 36-64 72-30z\"/><ellipse fill=\"#ff8fab\" cx=\"350\" cy=\"276\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#ff8fab\" cx=\"450\" cy=\"276\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"372\" cy=\"234\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"376\" cy=\"229\" r=\"4\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"428\" cy=\"234\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"432\" cy=\"229\" r=\"4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"392\" cy=\"262\" r=\"3\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"408\" cy=\"262\" r=\"3\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M376 280q24 20 48 0\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M392 140q8-18 22-12\"/></g>"},
+    {"id":"turtle","label":"Baby turtle","vb":[171,290,511,256],"mud":0.88,"parts":{"head":[[585,318],[565,392]],"shell":[[376,385],[285,405],[465,405]],"tummy":[[350,468]],"flippers":[[215,495],[540,492]]},"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#5fd3b0\" d=\"M240 452 196 448q-8 4 0 10l46 16z\"/><path fill=\"#46b996\" d=\"M268 462c-34 4-66 24-84 46-8 12 4 22 18 16 30-12 62-28 86-46z\"/><path fill=\"#46b996\" d=\"M500 460c30-4 62 6 88 26 10 8 2 20-10 16-30-8-58-18-82-30z\"/><path fill=\"#5fd3b0\" d=\"M478 456c14-24 32-46 48-60-10-50 24-98 76-96 52 2 78 52 68 92-8 34-40 56-74 58-22 2-40-4-56-14-14 10-30 20-44 30z\"/><path fill=\"#ffe28a\" d=\"M222 446q153 52 306 0q14 22-6 32q-147 46-294 0q-20-10-6-32z\"/><path fill=\"#ff9f43\" d=\"M222 446c0-140 306-140 306 0q-153 40-306 0z\"/><path fill=\"#ffd43b\" d=\"M338 340h76l32 46-28 46h-84l-28-46z\"/><path fill=\"#ffd43b\" d=\"M296 356 324 386 300 434q-28-2-56-10c2-30 22-56 52-68z\"/><path fill=\"#ffd43b\" d=\"M454 356 426 386 450 434q28-2 56-10c-2-30-22-56-52-68z\"/><path fill=\"#5fd3b0\" d=\"M452 466c40-10 96 14 126 50 10 12-2 24-16 18-36-12-76-24-108-40z\"/><ellipse fill=\"#ff8fab\" cx=\"600\" cy=\"398\" rx=\"17\" ry=\"10\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"626\" cy=\"362\" rx=\"14\" ry=\"17\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"631\" cy=\"355\" r=\"5.5\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"622\" cy=\"370\" r=\"2.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M636 398q14 12 28-2\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"664\" cy=\"368\" r=\"2.6\"/></g>"},
+    {"id":"brachiosaurus","label":"Brachiosaurus","vb":[55,90,618,468],"mud":0.8,"parts":{"head":[[540,135]],"neck":[[545,225],[515,305]],"back":[[370,350]],"tummy":[[310,420],[395,430]],"legs":[[325,510],[465,510]],"tail":[[155,448],[232,418]]},"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#58b86a\" d=\"M282 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#58b86a\" d=\"M452 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M436 372c34-60 66-136 80-206h58c-6 86-36 172-80 252z\"/><path fill=\"#7ed957\" d=\"M505 160c-5-40 25-60 60-56 20-8 45-4 55 8 30 4 48 24 42 44-6 20-42 28-82 26-35 0-68-2-75-22z\"/><path fill=\"#7ed957\" d=\"M262 398c-70 10-122 40-192 72-10 6-4 18 8 14 72-14 142-24 202-34z\"/><ellipse fill=\"#7ed957\" cx=\"380\" cy=\"410\" rx=\"136\" ry=\"82\"/><path fill=\"#7ed957\" d=\"M300 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M440 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M314 548v-10M325 548v-10M336 548v-10M454 548v-10M465 548v-10M476 548v-10\"/><circle fill=\"#4fae4a\" cx=\"342\" cy=\"368\" r=\"17\"/><circle fill=\"#4fae4a\" cx=\"396\" cy=\"352\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"296\" cy=\"398\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"430\" cy=\"384\" r=\"10\"/><ellipse fill=\"#ff8fab\" cx=\"594\" cy=\"160\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"604\" cy=\"132\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"608\" cy=\"127\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M622 160q12 8 24-4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"650\" cy=\"134\" r=\"2.6\"/></g>"}
+  ];
+
+  const INK = '#2d2440';
+  const $ = id => document.getElementById(id);
+  const room = $('room'), wall = $('wall'), tubBack = $('tubBack'), tubFront = $('tubFront');
+  const walk = $('walk'), animal = $('animal'), duck = $('duck'), tool = $('tool');
+  const steps = $('steps'), hintText = $('hintText'), soundBtn = $('soundBtn'), fsBtn = $('fsBtn');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pick = a => a[Math.random() * a.length | 0];
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  // ---------- Drawings ----------
+  const LINE = `stroke="${INK}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"`;
+  // Three things to rub with. (0, 0) is the spot under the finger.
+  const TOOLS = [
+    { say: 'Scrub the mud!', verb: 'wash', done: p => `Clean ${p}!`, icon: '-82 -62 164 124', svg: `
+      <g ${LINE}><rect x="-70" y="-48" width="140" height="92" rx="26" fill="#ffd93b"/>
+      <path d="M-70 12h140v6q0 26-26 26h-88q-26 0-26-26z" fill="#ff8fab"/></g>
+      <g fill="#e8ae12"><ellipse cx="-38" cy="-22" rx="11" ry="8"/><ellipse cx="2" cy="-28" rx="8" ry="6"/><ellipse cx="36" cy="-14" rx="12" ry="9"/><ellipse cx="-8" cy="-4" rx="8" ry="6"/></g>` },
+    { say: 'Rinse the bubbles!', verb: 'rinse', done: p => `Splash! ${p}!`, icon: '-80 -262 160 160', svg: `
+      <g class="water" fill="none" stroke="#4cb8f0" stroke-width="8" stroke-linecap="round"><path d="M-42-118L-62 34"/><path d="M-21-114L-30 44"/><path d="M0-112V48"/><path d="M21-114L30 44"/><path d="M42-118L62 34"/></g>
+      <g ${LINE}><path d="M0-190V-900" stroke-width="30"/><path d="M0-190V-900" stroke="#cfd6e6" stroke-width="17"/>
+      <path d="M-24-212h48v28h-48z" fill="#ffc93d"/>
+      <path d="M-66-134c0-38 28-54 66-54s66 16 66 54z" fill="#7fc4f5"/><rect x="-74" y="-140" width="148" height="22" rx="11" fill="#e6f6ff"/></g>
+      <path d="M-44-152c4-14 14-20 26-22" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>` },
+    { say: 'Dry off with the towel!', verb: 'dry', done: p => `Dry ${p}!`, icon: '-88 -78 176 160', svg: `
+      <g ${LINE}><path d="M-74-60q18-12 37 0t37 0 37 0 37 0V48q-18 14-37 0t-37 0-37 0-37 0z" fill="#ff8fab"/></g>
+      <path d="M-70 14q17-12 33 0t37 0 37 0 33 0v18q-17 12-33 0t-37 0-37 0-33 0z" fill="#fff"/>
+      <g fill="#fff"><circle cx="-38" cy="-28" r="8"/><circle cx="4" cy="-34" r="8"/><circle cx="42" cy="-24" r="8"/><circle cx="-16" cy="-8" r="6"/><circle cx="24" cy="-4" r="6"/></g>` },
+  ];
+  steps.innerHTML = TOOLS.map(t => `<b><svg viewBox="${t.icon}">${t.svg}</svg></b>`).join('');
+
+  // A splat of mud: long and short lobes around a middle, plus two loose specks.
+  const splat = seed => {
+    const n = 6, pts = [];
+    for (let i = 0; i < n * 2; i++) {
+      const a = Math.PI * i / n, wob = Math.sin(seed * 7.3 + i * 2.9);
+      const r = i % 2 ? 36 + wob * 3 : 46 + wob * 7;
+      pts.push([Math.cos(a) * r * 1.08, Math.sin(a) * r * .95]);
+    }
+    const mid = (p, q) => ((p[0] + q[0]) / 2).toFixed(1) + ' ' + ((p[1] + q[1]) / 2).toFixed(1);
+    return 'M' + mid(pts[2 * n - 1], pts[0]) + pts.map((p, i) => `Q${p[0].toFixed(1)} ${p[1].toFixed(1)} ${mid(p, pts[(i + 1) % (2 * n)])}`).join('') + 'z';
+  };
+  const mudSvg = i => { const a = i * 2.4, x = Math.cos(a) * 50, y = Math.sin(a) * 46; return `<g fill="#a06a3c" stroke="#6b4423" stroke-width="6" stroke-linejoin="round"><path d="${splat(i)}"/><circle cx="${x}" cy="${y}" r="7"/></g>
+    <g fill="#865428"><ellipse cx="9" cy="9" rx="11" ry="8"/><circle cx="-13" cy="3" r="5"/><circle cx="4" cy="-13" r="4"/></g>`; };
+  const FOAM = [[-26, 8, 22], [24, 12, 23], [0, 20, 22], [-13, -15, 22], [17, -14, 20], [0, 0, 24]];
+  const foamSvg = i => `<g transform="rotate(${i * 67 % 360})"><g fill="#fff" stroke="#8fd0f0" stroke-width="7">${FOAM.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g>
+    <g fill="#fff">${FOAM.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r - 2}"/>`).join('')}</g>
+    <g fill="none" stroke="#bfe6f8" stroke-width="4" stroke-linecap="round"><path d="M-34 4a12 12 0 0 1 9-9M10-20a12 12 0 0 1 10-6M14 10a12 12 0 0 1 10-8M-18-18a10 10 0 0 1 8-7"/></g></g>`;
+  const drop = (x, y, s) => `<path transform="translate(${x} ${y}) scale(${s})" d="M0-20C10-6 15 1 15 8a15 15 0 0 1-30 0C-15 1-10-6 0-20z" fill="#5cc3f7" stroke="#2479b8" stroke-width="5" stroke-linejoin="round"/><circle cx="${x - 4 * s}" cy="${y + 8 * s}" r="${4 * s}" fill="#fff"/>`;
+  const wetSvg = i => i % 2 ? drop(-20, -8, 1) + drop(16, -14, .75) + drop(8, 20, 1.05) : drop(18, -4, 1) + drop(-12, -18, .75) + drop(-14, 18, 1.05);
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('bath-sound') !== 'off'; } catch {}
+  let actx = null, noise = null, hiss = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      if (!noise) {
+        noise = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
+        const d = noise.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        // The shower: noise that is always running, turned up while water pours.
+        const src = actx.createBufferSource(), f = actx.createBiquadFilter();
+        hiss = actx.createGain();
+        src.buffer = noise; src.loop = true;
+        f.type = 'bandpass'; f.frequency.value = 3400; f.Q.value = .4;
+        hiss.gain.value = 0;
+        src.connect(f).connect(hiss).connect(actx.destination);
+        src.start();
+      }
+    } catch {}
+  }
+  function pour(on) { if (hiss) try { hiss.gain.setTargetAtTime(on && soundOn ? .11 : 0, actx.currentTime, .06); } catch {} }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine', to = 0) {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  function swish(freq, dur, vol) {
+    if (!soundOn || !actx || !noise) return;
+    try {
+      const t = actx.currentTime, src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+      src.buffer = noise;
+      f.type = 'bandpass'; f.Q.value = 1.1;
+      f.frequency.setValueAtTime(freq, t);
+      f.frequency.exponentialRampToValueAtTime(freq * 1.7, t + dur);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + dur * .3);
+      g.gain.linearRampToValueAtTime(0, t + dur);
+      src.connect(f).connect(g).connect(actx.destination);
+      src.start(t, Math.random() * .5, dur + .02);
+    } catch {}
+  }
+  let lastRub = 0;
+  function rubSound(now) {
+    if (now - lastRub < 170) return;
+    lastRub = now;
+    if (phase === 0) { swish(1500 + Math.random() * 900, .15, .3); if (Math.random() < .3) tone(700 + Math.random() * 500, 0, .1, .04, 'sine', 1500); }
+    if (phase === 2) swish(600 + Math.random() * 200, .17, .42);
+  }
+  const twinkle = (k = 0) => [1046.5, 1318.5, 1568].forEach((f, i) => tone(f * Math.pow(2, k / 12), i * .07, .25, .09));
+  const fanfare = () => [0, 4, 7, 12, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .13, .5, .14));
+  const quack = () => [0, .17].forEach(at => { tone(520, at, .13, .1, 'sawtooth', 300); tone(780, at, .12, .05, 'square', 480); });
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // As in Bubble Pop: words are never cut off halfway. If a new line comes while the voice is
+  // talking, it finishes and then says only the newest one
+  // (keep: the line that starts a new step isn't pushed out by a body part's name). Phones allow speech only after a
+  // tap has finished, so anything before that waits for the finger to lift.
+  let speaking = false, queued = null, watchdog = 0, unlocked = false;
+  function say(text, rate = .85, keep = false) {
+    if (!soundOn || !canSpeak) return;
+    if (speaking || !unlocked) { if (keep || !queued?.[2]) queued = [text, rate, keep]; return; }
+    try {
+      if (speechSynthesis.paused) speechSynthesis.resume();
+      const u = new SpeechSynthesisUtterance(text);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = rate; u.pitch = 1.2;
+      speaking = true;
+      let over = false;
+      const done = () => {
+        if (over) return;
+        over = true; speaking = false;
+        clearTimeout(watchdog);
+        if (queued) { const q = queued; queued = null; say(...q); }
+      };
+      u.onend = u.onerror = done;
+      clearTimeout(watchdog);
+      watchdog = setTimeout(done, 1500 + text.length * 120); // some phones forget to say "done"
+      speechSynthesis.speak(u);
+    } catch { speaking = false; }
+  }
+  function unlock() {
+    wake();
+    if (unlocked) return;
+    unlocked = true;
+    if (queued) { const q = queued; queued = null; say(...q); }
+  }
+  ['pointerup', 'touchend', 'click', 'keydown'].forEach(t => addEventListener(t, unlock, { capture: true, passive: true }));
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on) { queued = null; pour(false); if (canSpeak) try { speechSynthesis.cancel(); } catch {} }
+    try { localStorage.setItem('bath-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) twinkle(); });
+
+  // ---------- The room ----------
+  // Everything is measured in room units: the short side of the screen is 600 units.
+  let W = 960, H = 600, px = 1;       // px = screen pixels per unit
+  let at = { x: 0, y: 0, s: 1 };      // where the animal's drawing sits: room = at + s * drawing
+  let rest = { x: 0, y: 0 };          // where the tool waits
+  let friend = FRIENDS[0], spots = [], phase = 0, busy = true;
+
+  function layout() {
+    const vw = innerWidth, vh = innerHeight, tall = vh > vw;
+    px = Math.min(vw, vh) / 600;
+    W = vw / px; H = vh / px;
+    room.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    walk.style.setProperty('--w', W + 'px');
+    const [vx, vy, bw, bh] = friend.vb;
+    const topPad = 74 / px;
+    const foot = tall ? Math.min(H - 330, H * .7) : H - 104;
+    const s = Math.min(1.35, (W * (tall ? .86 : .68)) / bw, (foot - topPad) / bh);
+    const cx = tall ? W / 2 : W * .47;
+    at = { s, x: cx - (vx + bw / 2) * s, y: foot + 14 - (vy + bh) * s };
+    animal.setAttribute('transform', `translate(${at.x} ${at.y}) scale(${s})`);
+    spots.forEach(p => { p.rx = at.x + p.x * s; p.ry = at.y + p.y * s; });
+
+    // Wall, window, shelf and floor
+    const floorY = foot - 14;
+    const winX = tall ? W * .2 : W * .12, winY = tall ? H * .17 : 190, r = tall ? 72 : Math.min(72, W * .08);
+    wall.innerHTML = `
+      <rect width="${W}" height="${H}" fill="url(#tiles)"/>
+      <g ${LINE}>
+        <circle cx="${winX}" cy="${winY}" r="${r}" fill="#8fd9ff"/>
+        <circle cx="${winX + r * .3}" cy="${winY - r * .25}" r="${r * .3}" fill="#ffd93b" stroke-width="5"/>
+        <path d="M${winX - r * .97} ${winY + r * .25}q${r * .5}-${r * .45} ${r}-${r * .1}t${r * .94}-${r * .1}A${r} ${r} 0 0 1 ${winX - r * .97} ${winY + r * .25}z" fill="#9be48a" stroke-width="5"/>
+        <path d="M${winX - r} ${winY}h${2 * r}M${winX} ${winY - r}v${2 * r}" stroke="#fff" stroke-width="9"/>
+        <circle cx="${winX}" cy="${winY}" r="${r}" fill="none" stroke-width="16"/><circle cx="${winX}" cy="${winY}" r="${r}" fill="none" stroke="#fff" stroke-width="7"/>
+      </g>
+      <rect y="${floorY}" width="${W}" height="${H - floorY}" fill="url(#floor)"/>
+      <path d="M0 ${floorY}h${W}" stroke="${INK}" stroke-width="22"/><path d="M0 ${floorY}h${W}" stroke="#fff" stroke-width="9"/>`;
+
+    // The tub: far rim and water behind the animal, near side in front of its feet
+    const rx = Math.min(W * (tall ? .47 : .42), bw * s * .5 + 60), ry = 46, dep = 48;
+    const top = foot;
+    tubBack.innerHTML = `
+      <ellipse cx="${cx}" cy="${top + dep + ry + 4}" rx="${rx * .92}" ry="16" fill="${INK}" opacity=".12"/>
+      <ellipse cx="${cx}" cy="${top}" rx="${rx}" ry="${ry}" fill="#fff" ${LINE}/>
+      <ellipse cx="${cx}" cy="${top + 4}" rx="${rx - 20}" ry="${ry - 13}" fill="#7fd3fb" stroke="${INK}" stroke-width="5"/>
+      <g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".85"><path d="M${cx - rx * .75} ${top + 4}q14-9 28 0M${cx + rx * .62} ${top + 6}q14-9 28 0M${cx - 14} ${top - 16}q14-9 28 0"/></g>`;
+    tubFront.innerHTML = `
+      <path d="M${cx - rx} ${top}A${rx} ${ry} 0 0 0 ${cx + rx} ${top}Q${cx + rx - 4} ${top + dep + 14} ${cx + rx * .8} ${top + dep + 26}Q${cx} ${top + dep + ry + 22} ${cx - rx * .8} ${top + dep + 26}Q${cx - rx + 4} ${top + dep + 14} ${cx - rx} ${top}z" fill="#ff9db5" ${LINE}/>
+      <path d="M${cx - rx + 8} ${top + 14}A${rx} ${ry} 0 0 0 ${cx + rx - 8} ${top + 14}" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round"/>
+      <g fill="#ffc4d2">${[-.6, -.3, 0, .3, .6].map(k => `<circle cx="${cx + rx * k}" cy="${top + dep + ry * Math.sqrt(1 - k * k) * .75 - 4}" r="9"/>`).join('')}</g>`;
+
+    // A rubber duck to tap, and the tool waiting beside (or under) the tub
+    const dx = tall ? W * .2 : Math.max(62, cx - rx - 34), dy = tall ? foot + 235 : H - 24;
+    duck.setAttribute('transform', `translate(${dx} ${dy}) scale(${tall ? 1.25 : 1})`);
+    rest = tall ? { x: W * .64, y: foot + 215 } : { x: Math.min(W - 92, cx + rx + 78), y: foot - 120 };
+    if (!hold.size) aim = restFor();
+
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = vw * dpr; cv.height = vh * dpr;
+    cx2.setTransform(dpr * px, 0, 0, dpr * px, 0, 0);
+  }
+  // The shower head hangs above the finger, so it waits lower down to stay in sight.
+  const restFor = () => ({ x: rest.x, y: rest.y + (phase === 1 ? 150 : 0) });
+
+  duck.innerHTML = `<ellipse cx="0" cy="4" rx="46" ry="8" fill="${INK}" opacity=".12"/><circle cx="0" cy="-34" r="62" fill="transparent"/><g class="d" ${LINE} stroke-width="6">
+    <path d="M-48-34c8 4 18 4 28-2h28c26 0 38 12 38 22 0 14-16 18-44 18-34 0-50-10-50-38z" fill="#ffd93b"/>
+    <circle cx="16" cy="-56" r="27" fill="#ffd93b"/><path d="M38-62q22 0 24 10-10 8-26 4z" fill="#ff9f43"/>
+    <path d="M-20-20q16 14 32 0" fill="none"/><circle cx="24" cy="-62" r="4.5" fill="${INK}" stroke="none"/><ellipse cx="14" cy="-48" rx="6" ry="4" fill="#ff8fab" stroke="none"/></g>`;
+  duck.addEventListener('pointerdown', e => {
+    e.stopPropagation(); wake(); nudge();
+    duck.classList.remove('quack'); void duck.getBoundingClientRect(); duck.classList.add('quack');
+    quack(); say('Quack quack!');
+  });
+  duck.addEventListener('animationend', () => duck.classList.remove('quack'));
+
+  // ---------- A bath ----------
+  let queue = [];
+  function nextFriend(first) {
+    if (!queue.length) {
+      queue = shuffle(FRIENDS.filter(f => f !== friend));
+      if (first) {
+        // The elephant goes first, unless the link names another animal (/bath/#bear).
+        const want = FRIENDS.find(f => '#' + f.id === location.hash) || FRIENDS[0];
+        queue = [want, ...queue.filter(f => f !== want), ...(want === FRIENDS[0] ? [] : [FRIENDS[0]])];
+      }
+    }
+    friend = queue.shift();
+    phase = 0; busy = true;
+    document.body.classList.remove('party', 'tickle');
+    let n = 0;
+    spots = Object.entries(friend.parts).flatMap(([part, list]) => list.map(([x, y]) => ({ part, x, y, i: n++, left: 1 })));
+    const k = friend.mud || 1;
+    animal.innerHTML = friend.svg + spots.map(p =>
+      `<g transform="translate(${p.x} ${p.y}) scale(${k})"><g class="wet">${wetSvg(p.i)}</g><g class="foam">${foamSvg(p.i)}</g><g class="mud">${mudSvg(p.i)}</g></g>`).join('');
+    [...animal.querySelectorAll('.mud')].forEach((el, i) => {
+      const p = spots[i], g = el.parentNode;
+      p.layers = [el, g.querySelector('.foam'), g.querySelector('.wet')];
+      show(p);
+    });
+    layout();
+    setPhase(0);
+    walk.classList.remove('out'); walk.classList.add('in');
+    room.setAttribute('aria-label', `A muddy ${friend.label.toLowerCase()} in the bathtub. Rub it to wash it.`);
+    setTimeout(() => {
+      walk.classList.remove('in');
+      busy = false;
+      swish(700, .3, .5);
+      for (let i = 0; i < 16; i++) splash(at.x + (friend.vb[0] + friend.vb[2] * Math.random()) * at.s, H > W ? at.y + (friend.vb[1] + friend.vb[3]) * at.s : H - 96);
+      say(`Uh oh! The ${friend.label.toLowerCase()} is all muddy! Scrub scrub scrub!`, .85, true);
+      nudge();
+    }, calm ? 60 : 1100);
+  }
+
+  // Each spot wears one coat per step: mud, then foam, then drops. As one shrinks the next grows.
+  function show(p) {
+    p.layers.forEach((el, k) => {
+      const v = k === phase ? p.left : k === phase + 1 ? 1 - p.left : 0;
+      el.style.display = v > .01 ? '' : 'none';
+      el.setAttribute('transform', `scale(${(.3 + .7 * v).toFixed(3)})`);
+    });
+  }
+
+  function setPhase(k) {
+    phase = k;
+    spots.forEach(p => { p.left = 1; show(p); });
+    [...steps.children].forEach((b, i) => { b.className = i < k ? 'done' : i === k ? 'now' : ''; });
+    if (k > 2) return;
+    hintText.textContent = TOOLS[k].say;
+    tool.innerHTML = `<g class="bob">${TOOLS[k].svg}</g>`;
+    if (!hold.size) aim = restFor();
+    pour(k === 1 && hold.size > 0);
+  }
+
+  // Rub at a place (room units): every spot close by gets a bit cleaner.
+  function rub(x, y, amount) {
+    if (busy || phase > 2) return;
+    let hit = false;
+    for (const p of spots) {
+      if (p.left <= 0) continue;
+      const d = Math.hypot(p.rx - x, p.ry - y);
+      if (d > 74) continue;
+      hit = true;
+      p.left -= amount * (d < 48 ? 1 : .6);
+      if (p.left < .12) p.left = 0;
+      show(p);
+      if (!p.left) spotDone(p);
+      if (busy) return;
+    }
+    if (hit && Math.random() < .5) puff(x, y);
+  }
+  function puff(x, y) {
+    const r = () => (Math.random() - .5) * 80;
+    if (phase === 0) bubble(x + r(), y + r());
+    if (phase === 1) splash(x + r(), y + r() / 2);
+    if (phase === 2) spark(x + r(), y + r());
+  }
+
+  let run = 0;
+  function spotDone(p) {
+    for (let i = 0; i < 5; i++) puff(p.rx, p.ry);
+    tone([523, 587, 659, 784, 880][run++ % 5], 0, .2, .12, 'triangle');
+    const same = spots.filter(q => q.part === p.part);
+    if (same.some(q => q.left > 0)) return;
+    // A whole body part is finished: show and say its name.
+    twinkle(phase * 2);
+    label(p.part, same.reduce((a, q) => a + q.rx, 0) / same.length, Math.min(...same.map(q => q.ry)) - 30);
+    say(TOOLS[phase].done(p.part));
+    if (spots.every(q => q.left <= 0)) stepDone();
+  }
+  function label(text, x, y) {
+    document.querySelectorAll('.part').forEach(old => old.remove());
+    const el = document.createElement('div');
+    el.className = 'part';
+    el.textContent = text[0].toUpperCase() + text.slice(1);
+    document.body.appendChild(el);
+    const half = el.offsetWidth / 2 + 8;
+    el.style.left = Math.max(half, Math.min(innerWidth - half, x * px)) + 'px';
+    el.style.top = Math.max(110, y * px) + 'px';
+    setTimeout(() => el.remove(), 1700);
+  }
+
+  function stepDone() {
+    busy = true;
+    document.body.classList.remove('tickle');
+    pour(false);
+    const name = friend.label.toLowerCase();
+    if (phase < 2) {
+      setTimeout(() => {
+        const was = phase;
+        setPhase(phase + 1);
+        [0, 4, 7].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .1, .3, .13));
+        say(was === 0 ? 'So many bubbles! Now rinse them off!' : 'Dripping wet! Dry off with the towel!', .85, true);
+        if (was === 1) { document.body.classList.add('shake'); spots.forEach(p => splash(p.rx, p.ry)); setTimeout(() => document.body.classList.remove('shake'), 800); }
+        busy = false;
+        nudge();
+      }, 900);
+      return;
+    }
+    setPhase(3);
+    aim = { x: W + 200, y: rest.y };
+    setTimeout(() => {
+      hintText.textContent = 'All clean!';
+      document.body.classList.add('party');
+      fanfare(); confetti();
+      for (let i = 0; i < 24; i++) setTimeout(() => { const p = pick(spots); spark(p.rx + (Math.random() - .5) * 90, p.ry + (Math.random() - .5) * 90); }, i * 110);
+      say(`All clean! The ${name} says thank you!`, .85, true);
+    }, 900);
+    setTimeout(() => {
+      document.body.classList.remove('party');
+      walk.classList.add('out');
+      setTimeout(() => nextFriend(false), calm ? 60 : 1150);
+    }, 5600);
+  }
+
+  // ---------- Fingers ----------
+  const hold = new Map();              // fingers on the screen: id -> last place
+  let aim = { x: 0, y: 0 }, now = { x: 0, y: 0 };
+  const place = e => ({ x: e.clientX / px, y: e.clientY / px });
+  const near = (x, y) => spots.some(p => Math.hypot(p.rx - x, p.ry - y) < 150);
+  room.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    e.preventDefault();
+    try { room.setPointerCapture(e.pointerId); } catch {}
+    wake();
+    const p = place(e);
+    hold.set(e.pointerId, p);
+    if (phase > 2) return;
+    aim = p;
+    tool.classList.add('busy');
+    pour(phase === 1 && !busy);
+    rubSound(performance.now());
+    rub(p.x, p.y, .34);
+    nudge();
+  });
+  room.addEventListener('pointermove', e => {
+    const last = hold.get(e.pointerId);
+    if (!last) return;
+    // Fast swipes skip across the screen, so rub along the whole line in between.
+    const p = place(e), d = Math.hypot(p.x - last.x, p.y - last.y);
+    const n = Math.max(1, Math.ceil(d / 40));
+    for (let i = 1; i <= n; i++) rub(last.x + (p.x - last.x) * i / n, last.y + (p.y - last.y) * i / n, d / n / 260);
+    hold.set(e.pointerId, p);
+    if (phase > 2) return;
+    aim = p;
+    if (d > 2 && near(p.x, p.y)) { rubSound(performance.now()); document.body.classList.toggle('tickle', !busy); }
+    nudge();
+  });
+  function lift(e) {
+    if (!hold.delete(e.pointerId) || hold.size) return;
+    tool.classList.remove('busy');
+    document.body.classList.remove('tickle');
+    pour(false);
+    if (phase < 3) aim = restFor();
+  }
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => room.addEventListener(t, lift));
+  addEventListener('contextmenu', e => e.preventDefault());
+
+  // Any key washes the next spot, so mashing the keyboard gives a bath too.
+  let keyT = 0;
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('button, a')) return;
+    if (e.key === 'Tab' || e.key === 'Escape' || /^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    const p = spots.find(q => q.left > 0);
+    if (busy || phase > 2 || !p) return;
+    show1(p, 700);
+    pour(phase === 1);
+    rubSound(performance.now());
+    rub(p.rx, p.ry, .51);
+    nudge();
+  });
+  // Send the tool to a spot by itself for a moment.
+  function show1(p, ms) {
+    aim = { x: p.rx, y: p.ry };
+    tool.classList.add('busy');
+    clearTimeout(keyT);
+    keyT = setTimeout(() => { if (hold.size) return; tool.classList.remove('busy'); pour(false); if (phase < 3) aim = restFor(); }, ms);
+  }
+
+  // ---------- A little help ----------
+  // If nobody rubs for a while, the tool shows where and the voice asks for that body part.
+  let idleT = 0;
+  function nudge() {
+    clearTimeout(idleT);
+    idleT = setTimeout(() => {
+      const p = spots.find(q => q.left > 0);
+      if (!busy && phase < 3 && p && !document.hidden && !hold.size) {
+        show1(p, 1600);
+        say(`Can you ${TOOLS[phase].verb} the ${p.part}?`);
+      }
+      nudge();
+    }, 7500);
+  }
+
+  // ---------- Bubbles, drops, sparkles, confetti ----------
+  const cv = $('fx'), cx2 = cv.getContext('2d');
+  let bits = [];
+  const add = b => { if (bits.length < 260) bits.push({ age: 0, r: 0, vr: 0, g: 0, ...b }); };
+  const bubble = (x, y) => add({ k: 'bubble', x, y, vx: (Math.random() - .5) * 50, vy: -40 - Math.random() * 70, s: 7 + Math.random() * 17, life: 1.4 + Math.random() });
+  const splash = (x, y) => add({ k: 'drop', x, y, vx: (Math.random() - .5) * 260, vy: -80 - Math.random() * 190, g: 760, s: 5 + Math.random() * 6, life: .8 });
+  const spark = (x, y) => add({ k: 'spark', x, y, vx: 0, vy: -20, s: 10 + Math.random() * 15, life: .8 });
+  function confetti() {
+    if (calm) return;
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 110; i++) add({ k: 'paper', x: Math.random() * W, y: -20 - Math.random() * H * .5, vx: (Math.random() - .5) * 90, vy: 130 + Math.random() * 160, g: 40, r: Math.random() * 6.3, vr: (Math.random() - .5) * 12, s: 9 + Math.random() * 9, c: pick(colors), life: 6 });
+    for (let i = 0; i < 24; i++) bubble(Math.random() * W, H * (.5 + Math.random() * .5));
+  }
+  function draw(b) {
+    const c = cx2, f = Math.min(1, (b.life - b.age) / .3);
+    c.save(); c.translate(b.x, b.y); c.globalAlpha = Math.max(0, f);
+    if (b.k === 'bubble') {
+      c.beginPath(); c.arc(0, 0, b.s, 0, 6.3); c.fillStyle = 'rgba(255,255,255,.6)'; c.fill();
+      c.lineWidth = 3; c.strokeStyle = '#6cc4ee'; c.stroke();
+      c.beginPath(); c.arc(-b.s * .35, -b.s * .35, b.s * .22, 0, 6.3); c.fillStyle = '#fff'; c.fill();
+    } else if (b.k === 'drop') {
+      c.rotate(Math.atan2(b.vy, b.vx) - Math.PI / 2);
+      c.beginPath(); c.arc(0, 0, b.s, 0, Math.PI); c.lineTo(0, -b.s * 2); c.closePath(); c.fillStyle = '#4cb8f0'; c.fill();
+    } else if (b.k === 'spark') {
+      const s = b.s * Math.sin(Math.PI * b.age / b.life);
+      c.beginPath(); c.moveTo(0, -s * 1.4);
+      for (let i = 1; i <= 4; i++) { const a = -Math.PI / 2 + i * Math.PI / 2; c.quadraticCurveTo(0, 0, Math.cos(a) * s * 1.4, Math.sin(a) * s * 1.4); }
+      c.fillStyle = '#fff'; c.strokeStyle = '#ffb938'; c.lineWidth = 3; c.stroke(); c.fill();
+    } else { c.rotate(b.r); c.fillStyle = b.c; c.fillRect(-b.s / 2, -b.s / 3, b.s, b.s * .66); }
+    c.restore();
+  }
+  let then = performance.now(), dirty = false;
+  function tick(t) {
+    const dt = Math.min(.05, (t - then) / 1000); then = t;
+    const k = 1 - Math.pow(.000001, dt);
+    now.x += (aim.x - now.x) * k; now.y += (aim.y - now.y) * k;
+    tool.setAttribute('transform', `translate(${now.x.toFixed(1)} ${now.y.toFixed(1)})`);
+    // Holding still works too, best of all with the shower.
+    if (hold.size && !busy) for (const p of hold.values()) rub(p.x, p.y, dt * (phase === 1 ? 1.6 : .35));
+    if (phase === 1 && !busy && tool.classList.contains('busy') && Math.random() < dt * 40) splash(now.x + (Math.random() - .5) * 90, now.y + 20);
+    if (bits.length || dirty) {
+      cx2.clearRect(0, 0, W, H);
+      dirty = bits.length > 0;
+      for (const b of bits) {
+        b.age += dt; b.vy += b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.r += b.vr * dt;
+        if (b.age < b.life) draw(b);
+      }
+      bits = bits.filter(b => b.age < b.life && b.y < H + 40);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) { then = performance.now(); if (actx) wake(); return; }
+    hold.clear(); tool.classList.remove('busy'); document.body.classList.remove('tickle'); pour(false);
+    if (phase < 3) aim = restFor();
+  });
+  addEventListener('resize', layout);
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+  nextFriend(true);
+  now = { ...aim };
+  requestAnimationFrame(tick);
+  window.__bath = { FRIENDS, state: () => ({ id: friend.id, phase, busy, px, spots: spots.map(p => ({ part: p.part, x: p.rx * px, y: p.ry * px, left: p.left })) }) };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
