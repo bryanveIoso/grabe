@@ -1,0 +1,38 @@
+{
+  "name": "Pizza Party",
+  "short_name": "Pizza Party",
+  "description": "Add the toppings each animal orders, bake the pizza and share the slices.",
+  "id": "/pizza/",
+  "start_url": "/pizza/",
+  "scope": "/pizza/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffe3b8",
+  "theme_color": "#ffe3b8",
+  "icons": [
+    {
+      "src": "/pizza/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pizza/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pizza/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/pizza/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
