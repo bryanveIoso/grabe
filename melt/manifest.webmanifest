@@ -1,0 +1,38 @@
+{
+  "name": "Melt or Freeze",
+  "short_name": "Melt or Freeze",
+  "description": "Put ice, chocolate, juice and more in the sun or the freezer. Will it melt or freeze?",
+  "id": "/melt/",
+  "start_url": "/melt/",
+  "scope": "/melt/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#dcefff",
+  "theme_color": "#dcefff",
+  "icons": [
+    {
+      "src": "/melt/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/melt/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/melt/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/melt/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
