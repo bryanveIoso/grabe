@@ -1,0 +1,957 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rocket Countdown · Count down and blast off</title>
+<meta name="description" content="A counting game for little ones: count down from 10 to 1, blast off, and fly an animal astronaut to the Moon and the planets.">
+<meta name="theme-color" content="#1b1c4b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%234d6bdb'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Cpath d='M32 13c-8 7-11 17-8 28h16c3-11 0-21-8-28z' fill='%23ff5a5f' stroke='%232d2440' stroke-width='2'/%3E%3Ccircle cx='32' cy='29' r='4.500' fill='%23cfeeff' stroke='%232d2440' stroke-width='2'/%3E%3Cpath d='M28 42l4 9 4-9z' fill='%23ffb938'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/rocket/apple-touch-icon.png">
+<link rel="manifest" href="/rocket/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Rocket Countdown">
+<meta name="application-name" content="Rocket Countdown">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/rocket/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/rocket/">
+<meta property="og:title" content="Rocket Countdown · Count down and blast off">
+<meta property="og:description" content="Count down from 10, blast off, and visit the Moon and the planets with an animal astronaut.">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&display=swap">
+<style>
+/* A rocket waits on the launch pad with an animal at the window. Tap the numbers from 10 down to 1,
+   press the big red button, and it blasts off into space. Pick a planet on the map to visit it.
+   The fuel lasts for three planets, then the rocket flies home and there is a new countdown. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --rim: #4d6bdb;
+  --rim-dark: #2f47a8;
+  --grass: #8fdc7c;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: #1b1c4b;
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+[hidden] { display: none !important; }
+button { color: inherit; font-family: inherit; padding: 0; border: 0; background: none; cursor: pointer; }
+
+.stage { position: relative; height: 100%; overflow: hidden; background: linear-gradient(#7fd3fb, #e2f7ff 75%); }
+
+/* Top bar (same as the other games) */
+.top {
+  position: absolute; inset: 0 0 auto; z-index: 8; pointer-events: none;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px));
+}
+.top > * { pointer-events: auto; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 16px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 82%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border-radius: 999px; background: color-mix(in srgb, var(--face) 82%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 4px solid #ffd43b; outline-offset: 3px; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+}
+
+/* ---------- Sky and space ---------- */
+.space {
+  position: absolute; inset: 0; opacity: 0; transition: opacity 2.6s ease-in-out;
+  background: radial-gradient(circle at 78% 20%, #5a3f9e 0, transparent 42%), radial-gradient(circle at 14% 82%, #2c4f9e 0, transparent 45%), #1b1c4b;
+}
+.in-space .space { opacity: 1; }
+.stars { position: absolute; left: 0; right: 0; top: -100%; height: 200%; }
+.stars i {
+  position: absolute; border-radius: 50%; background: #fff; animation: twinkle 3s ease-in-out infinite;
+}
+.stars i.gold { background: #ffe27a; }
+@keyframes twinkle { 50% { opacity: .35; } }
+.clouds { position: absolute; left: 0; right: 0; top: -100%; height: 200%; transition: opacity 1.6s 1.4s; pointer-events: none; }
+.clouds svg { position: absolute; width: clamp(80px, 20vmin, 190px); overflow: visible; }
+.in-space .clouds { opacity: 0; }
+/* Climbing: clouds, then stars, rush past */
+.climb .clouds { animation: rush 2.4s ease-in; }
+.climb .stars, .cruise .stars { animation: rush 3.4s cubic-bezier(.5, 0, .3, 1); }
+.descend .clouds { animation: rush 2.6s ease-out reverse; transition-delay: 0s; }
+@keyframes rush { to { transform: translateY(50%); } }
+
+/* ---------- The launch pad ---------- */
+.ground {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 2;
+  background: var(--grass); border-top: 4px solid var(--ink);
+  transition: transform 2.2s cubic-bezier(.5, 0, .8, .6);
+}
+.ground.gone { transform: translateY(115vh); }
+.descend .ground { transition: transform 2.2s cubic-bezier(.2, .5, .4, 1); }
+.hills { position: absolute; left: 0; bottom: calc(100% + 3px); width: 100%; height: 22vh; pointer-events: none; }
+.pad-art { position: absolute; bottom: calc(100% - 4px); overflow: visible; pointer-events: none; }
+.panel { position: relative; padding: clamp(14px, 3.4vh, 30px) max(12px, env(safe-area-inset-right, 0px)) clamp(12px, 2.6vh, 24px) max(12px, env(safe-area-inset-left, 0px)); }
+.nums {
+  --b: min(calc((100vw - 24px - 9 * 10px) / 10), 17vh, 116px);
+  display: grid; grid-template-columns: repeat(10, var(--b)); gap: 10px; justify-content: center;
+}
+.num {
+  position: relative; width: var(--b); height: var(--b); border-radius: 28%;
+  background: var(--c); border: 4px solid var(--ink);
+  box-shadow: inset 0 calc(var(--b) * -.09) 0 rgba(45, 36, 64, .2), 0 calc(var(--b) * .06) 0 rgba(45, 36, 64, .25);
+  color: #fff; font: 700 calc(var(--b) * .58)/1 var(--font-display);
+  -webkit-text-stroke: calc(var(--b) * .085) var(--ink); paint-order: stroke fill;
+  transition: transform .15s;
+}
+.num:active { transform: scale(.94); }
+.num.done { pointer-events: none; opacity: .28; transform: scale(.72); background: #6aa95c; box-shadow: none; transition: all .3s; }
+.num.next { animation: call 1s ease-in-out infinite; z-index: 1; }
+.num.no { animation: no .45s ease; }
+@keyframes call { 50% { transform: scale(1.09) translateY(-4%); box-shadow: 0 0 0 7px #fff, inset 0 calc(var(--b) * -.09) 0 rgba(45, 36, 64, .2); } }
+@keyframes no { 25% { transform: translateX(-7%) rotate(-5deg); } 75% { transform: translateX(7%) rotate(5deg); } }
+.go {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: min(88vw, 520px); height: calc(100% - 22px); max-height: 150px; border-radius: 999px;
+  background: #ff4d57; border: 5px solid var(--ink); box-shadow: inset 0 -12px 0 #cf2c3c, 0 6px 0 rgba(45, 36, 64, .25);
+  color: #fff; font: 700 clamp(30px, 8vmin, 60px)/1 var(--font-display); padding-bottom: 8px;
+  animation: pop .5s cubic-bezier(.3, 1.6, .5, 1) both, call-go 1s .5s ease-in-out infinite;
+}
+.go:active { scale: .96; }
+@keyframes pop { from { transform: scale(.2); opacity: 0; } }
+@keyframes call-go { 50% { transform: scale(1.05); } }
+/* The countdown sign: the number that comes next, and that many stars */
+.sign {
+  position: absolute; z-index: 1; bottom: calc(100% - 4px); width: var(--sw); pointer-events: none;
+  display: flex; flex-direction: column; align-items: center;
+}
+.sign .board {
+  width: 100%; aspect-ratio: 1 / 1.16; border-radius: 14%; background: var(--ink); border: 4px solid var(--ink); box-shadow: inset 0 0 0 calc(var(--sw) * .035) #6c8cff;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3%;
+  color: #ffe27a; font: 700 calc(var(--sw) * .56)/.95 var(--font-display);
+}
+.sign .board b { font-weight: 700; display: block; }
+.sign .board b.tick { animation: tick .35s ease; }
+@keyframes tick { from { transform: scale(1.6); } }
+.sign .dots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(var(--sw) * .01); width: 80%; height: calc(var(--sw) * .29); }
+.sign .dots i { font: normal calc(var(--sw) * .13)/1 var(--font-ui); color: #ffd43b; text-align: center; }
+.sign .dots i.out { color: #554c70; }
+.sign::after { content: ""; width: 9%; height: calc(var(--sw) * .3); background: #8a5a3a; border: 4px solid var(--ink); border-bottom: 0; }
+
+/* ---------- The rocket ---------- */
+/* Drawn once at 300px high; the script puts it where it belongs (position, size, tilt). */
+.rocket { position: absolute; left: 0; top: 0; z-index: 4; width: 200px; height: 300px; margin: -150px 0 0 -100px; transition: transform 1s ease-in-out; }
+.rocket svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.shake { width: 100%; height: 100%; }
+.rumble .shake { animation: shake .12s linear infinite; }
+@keyframes shake { 25% { transform: translate(-2px, 1px); } 75% { transform: translate(2px, -1px); } }
+.fire { transform-origin: 100px 262px; transform: scale(0); transition: transform .3s; }
+.burn .fire { transform: none; }
+.burn .fire g { transform-origin: 100px 262px; animation: flicker .16s ease-in-out infinite alternate; }
+@keyframes flicker { from { transform: scale(.92, .84); } to { transform: scale(1.05, 1.12); } }
+.chute { transform-origin: 100px 10px; transform: scale(0); transition: transform .5s cubic-bezier(.3, 1.5, .5, 1); }
+.parachute .chute { transform: none; }
+.rocket .face { transform-box: fill-box; transform-origin: 50% 60%; }
+.pad .rocket .face { animation: peek 2.4s ease-in-out infinite; }
+@keyframes peek { 50% { transform: translateY(4%) rotate(3deg); } }
+.smoke { position: absolute; z-index: 5; border-radius: 50%; background: #fff; border: 4px solid var(--ink); pointer-events: none; }
+
+/* ---------- The space map ---------- */
+.map {
+  position: absolute; inset: calc(66px + env(safe-area-inset-top, 0px)) 8px 10px; z-index: 3;
+  display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr));
+  transition: opacity .4s;
+}
+.map.off { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .4s, visibility 0s .4s; }
+.sun { position: absolute; left: -19vmin; top: calc(30% - 17vmin); width: 34vmin; height: 34vmin; opacity: 0; transition: opacity .6s; z-index: 1; }
+.at-map .sun { opacity: 1; }
+.spot { --d: min(17vw, calc(50vh - 82px), 270px); position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 0; }
+.spot .disc { width: calc(var(--d) * var(--k)); height: calc(var(--d) * var(--k)); animation: float 4s ease-in-out infinite; animation-delay: calc(var(--i) * -.7s); }
+.planet { display: block; width: 100%; height: 100%; overflow: visible; }
+.spot .label { color: #fff; font: 700 clamp(16px, 3.2vmin, 26px)/1.1 var(--font-display); white-space: nowrap; }
+.spot .label i { font-style: normal; color: #ffd43b; }
+.spot:active .disc { scale: .94; }
+.spot.home .label { color: #a9f0c0; }
+.spot.call .disc { animation: call-planet 1s ease-in-out infinite; }
+@keyframes float { 50% { transform: translateY(-5%) rotate(2deg); } }
+@keyframes call-planet { 50% { transform: scale(1.14) rotate(4deg); } }
+
+/* ---------- Visiting a planet ---------- */
+.visit { position: absolute; inset: 0; z-index: 3; --d: min(54vh, 36vw); --x: 50%; --y: 62%; transition: opacity .35s; }
+.world { position: absolute; left: var(--x); top: var(--y); width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); border-radius: 50%; }
+.world .planet { transform-origin: 50% 50%; }
+.world.wob .planet { animation: wob .8s ease; }
+@keyframes wob { 20% { transform: scale(1.06, .95) rotate(-7deg); } 55% { transform: scale(.97, 1.04) rotate(6deg); } 80% { transform: rotate(-2deg); } }
+.pal {
+  position: absolute; left: var(--x); top: calc(var(--y) - var(--d) * .5); z-index: 2;
+  width: calc(var(--d) * .62); height: calc(var(--d) * .42); margin: calc(var(--d) * -.33) 0 0 calc(var(--d) * -.31);
+}
+.pal svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.pal.floaty { top: calc(var(--y) - var(--d) * .6); animation: bob 3.4s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-7%) rotate(5deg); } }
+.card { position: absolute; z-index: 4; left: max(24px, env(safe-area-inset-left, 0px)); top: 50%; width: calc(50% - var(--d) * .5 - 60px); transform: translateY(-50%); color: #fff; }
+.card h2 { margin: 0 0 .15em; font: 700 clamp(34px, 9.5vmin, 88px)/1 var(--font-display); }
+.card p { margin: 0; font: 700 clamp(18px, 4vmin, 34px)/1.25 var(--font-ui); text-wrap: balance; min-height: 3.75em; }
+.onward {
+  position: absolute; z-index: 5; right: 7vw; bottom: 9vh; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  color: #fff; font: 700 clamp(18px, 3.6vmin, 28px)/1 var(--font-display);
+  animation: pop .5s cubic-bezier(.3, 1.6, .5, 1) both;
+}
+.onward .disc { display: grid; place-items: center; width: clamp(84px, 21vmin, 160px); aspect-ratio: 1; border-radius: 50%; background: #ffd43b; border: 5px solid var(--ink); box-shadow: inset 0 -9px 0 #e3a600; }
+.onward svg { width: 68%; height: 68%; overflow: visible; }
+.onward.call .disc { animation: call-planet 1s ease-in-out infinite; }
+
+@media (orientation: portrait) {
+  .nums { --b: min(calc((100vw - 24px - 4 * 12px) / 5), 11vh, 116px); grid-template-columns: repeat(5, var(--b)); gap: 12px; }
+  .map { grid-template-columns: repeat(3, 1fr); grid-template-rows: 1.05fr repeat(3, minmax(0, 1fr)); }
+  .map .dock { grid-column: 1 / -1; }
+  .sun { left: 5vw; top: calc(18% - 14vmin); width: 28vmin; height: 28vmin; }
+  .spot { --d: min(29vw, calc(24vh - 60px), 230px); }
+  .visit { --d: min(68vw, 36vh); --y: 45%; }
+  .card { left: 20px; right: 20px; width: auto; top: 65.5%; transform: none; text-align: center; }
+  .card p { font-size: clamp(18px, 5vmin, 34px); min-height: 0; margin-inline: auto; max-width: 24em; }
+  .onward { right: auto; left: 50%; translate: -50% 0; bottom: 14px; }
+  .onward .disc { width: clamp(76px, 11vh, 140px); }
+}
+
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+.sr { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .stage *, .stage *::before { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">R</i><span id="hintText">Count down from 10!</span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="space" aria-hidden="true"><div class="stars" id="stars"></div></div>
+  <div class="clouds" id="clouds" aria-hidden="true"></div>
+  <svg class="sun" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="98" fill="#ffb938" opacity=".25"/><circle cx="100" cy="100" r="84" fill="#ffb938" opacity=".4"/><circle cx="100" cy="100" r="70" fill="#ffd93b" stroke="#2d2440" stroke-width="4"/></svg>
+
+  <main>
+    <div class="map off" id="map" aria-label="Pick a planet"></div>
+
+    <section class="visit" id="visit" hidden>
+      <button class="world" id="world" type="button"></button>
+      <button class="pal" id="pal" type="button"></button>
+      <div class="card"><h2 id="cardName"></h2><p id="cardFact"></p></div>
+      <button class="onward" id="onward" type="button" hidden><span class="disc" id="onwardPic"></span><span id="onwardText"></span></button>
+    </section>
+
+    <section class="ground" id="ground" aria-label="Launch pad">
+      <svg class="hills" viewBox="0 0 1200 200" preserveAspectRatio="none" aria-hidden="true"><path d="M0 110C160 30 330 40 520 110S900 160 1200 60V200H0z" fill="#c5efb4"/><path d="M0 160C240 90 420 170 700 140S1040 110 1200 150V200H0z" fill="#aee79b"/></svg>
+      <svg class="pad-art" id="padArt" viewBox="0 0 300 300" aria-hidden="true"></svg>
+      <div class="sign" id="sign" aria-hidden="true"><div class="board"><b id="signNum">10</b><div class="dots" id="dots"></div></div></div>
+      <div class="panel">
+        <div class="nums" id="nums"></div>
+        <button class="go" id="go" type="button" hidden>Blast off!</button>
+      </div>
+    </section>
+
+    <div class="rocket" id="rocket" aria-hidden="true"><div class="shake" id="rocketArt"></div></div>
+  </main>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+<p class="sr" id="live" aria-live="polite"></p>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const stage = $('stage'), ground = $('ground'), nums = $('nums'), go = $('go'), rocket = $('rocket'), map = $('map');
+  const visit = $('visit'), world = $('world'), pal = $('pal'), onward = $('onward');
+  const hintText = $('hintText'), live = $('live'), soundBtn = $('soundBtn'), fsBtn = $('fsBtn');
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = a => a[Math.random() * a.length | 0];
+  const again = (el, cls, ms) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms); };
+
+  // ---------- The astronauts ----------
+  // Drawn like the Coloring pictures. head = center and radius of the space helmet, which is
+  // also the part that shows in the rocket's window (unless face says otherwise).
+  const FRIENDS = [
+    {"id":"turtle","name":"turtle","vb":"171 290 511 256","head":[602,352,88],"face":[604,368,106],"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#5fd3b0\" d=\"M240 452 196 448q-8 4 0 10l46 16z\"/><path fill=\"#46b996\" d=\"M268 462c-34 4-66 24-84 46-8 12 4 22 18 16 30-12 62-28 86-46z\"/><path fill=\"#46b996\" d=\"M500 460c30-4 62 6 88 26 10 8 2 20-10 16-30-8-58-18-82-30z\"/><path fill=\"#5fd3b0\" d=\"M478 456c14-24 32-46 48-60-10-50 24-98 76-96 52 2 78 52 68 92-8 34-40 56-74 58-22 2-40-4-56-14-14 10-30 20-44 30z\"/><path fill=\"#ffe28a\" d=\"M222 446q153 52 306 0q14 22-6 32q-147 46-294 0q-20-10-6-32z\"/><path fill=\"#ff9f43\" d=\"M222 446c0-140 306-140 306 0q-153 40-306 0z\"/><path fill=\"#ffd43b\" d=\"M338 340h76l32 46-28 46h-84l-28-46z\"/><path fill=\"#ffd43b\" d=\"M296 356 324 386 300 434q-28-2-56-10c2-30 22-56 52-68z\"/><path fill=\"#ffd43b\" d=\"M454 356 426 386 450 434q28-2 56-10c-2-30-22-56-52-68z\"/><path fill=\"#5fd3b0\" d=\"M452 466c40-10 96 14 126 50 10 12-2 24-16 18-36-12-76-24-108-40z\"/><ellipse fill=\"#ff8fab\" cx=\"600\" cy=\"398\" rx=\"17\" ry=\"10\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"626\" cy=\"362\" rx=\"14\" ry=\"17\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"631\" cy=\"355\" r=\"5.5\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"622\" cy=\"370\" r=\"2.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M636 398q14 12 28-2\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"664\" cy=\"368\" r=\"2.6\"/></g>"},
+    {"id":"brachiosaurus","name":"brachiosaurus","vb":"55 90 618 468","head":[568,132,88],"face":[570,146,94],"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#58b86a\" d=\"M282 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#58b86a\" d=\"M452 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M436 372c34-60 66-136 80-206h58c-6 86-36 172-80 252z\"/><path fill=\"#7ed957\" d=\"M505 160c-5-40 25-60 60-56 20-8 45-4 55 8 30 4 48 24 42 44-6 20-42 28-82 26-35 0-68-2-75-22z\"/><path fill=\"#7ed957\" d=\"M262 398c-70 10-122 40-192 72-10 6-4 18 8 14 72-14 142-24 202-34z\"/><ellipse fill=\"#7ed957\" cx=\"380\" cy=\"410\" rx=\"136\" ry=\"82\"/><path fill=\"#7ed957\" d=\"M300 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M440 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M314 548v-10M325 548v-10M336 548v-10M454 548v-10M465 548v-10M476 548v-10\"/><circle fill=\"#4fae4a\" cx=\"342\" cy=\"368\" r=\"17\"/><circle fill=\"#4fae4a\" cx=\"396\" cy=\"352\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"296\" cy=\"398\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"430\" cy=\"384\" r=\"10\"/><ellipse fill=\"#ff8fab\" cx=\"594\" cy=\"160\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"604\" cy=\"132\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"608\" cy=\"127\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M622 160q12 8 24-4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"650\" cy=\"134\" r=\"2.6\"/></g>"},
+    {"id":"triceratops","name":"triceratops","vb":"79 209 589 349","head":[570,370,125],"face":[572,368,138],"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e88f2e\" d=\"M286 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#e88f2e\" d=\"M466 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M252 398c-70 12-120 40-160 70-8 8 2 18 12 12 46-16 106-26 166-36z\"/><ellipse fill=\"#ffab4c\" cx=\"372\" cy=\"402\" rx=\"146\" ry=\"88\"/><path fill=\"#b48cf2\" d=\"M620 330A21 21 0 0 1 609 373A21 21 0 0 1 580 406A21 21 0 0 1 539 421A21 21 0 0 1 495 416A21 21 0 0 1 459 391A21 21 0 0 1 439 352A21 21 0 0 1 439 308A21 21 0 0 1 459 269A21 21 0 0 1 495 244A21 21 0 0 1 539 239A21 21 0 0 1 580 254A21 21 0 0 1 609 287A21 21 0 0 1 620 330z\"/><circle fill=\"#ffd84d\" cx=\"464\" cy=\"320\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"480\" cy=\"284\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"512\" cy=\"264\" r=\"11\"/><path fill=\"#fff6dc\" d=\"M506 318c4-30 18-56 42-78-2 30-6 56-14 82z\"/><path fill=\"#fff6dc\" d=\"M538 322c10-32 28-60 54-82-4 30-12 60-24 88z\"/><path fill=\"#ffab4c\" d=\"M480 330c20-30 80-30 110 0 25 20 50 45 65 70 10 20-5 40-30 38-35-2-85-8-115-28-25-18-40-55-30-80z\"/><path fill=\"#fff6dc\" d=\"M620 372c4-18 12-30 26-40 0 18-2 32-8 46z\"/><path fill=\"#ffab4c\" d=\"M304 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M464 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M318 548v-10M330 548v-10M342 548v-10M478 548v-10M490 548v-10M502 548v-10\"/><circle fill=\"#e07b12\" cx=\"330\" cy=\"356\" r=\"16\"/><circle fill=\"#e07b12\" cx=\"384\" cy=\"342\" r=\"11\"/><circle fill=\"#e07b12\" cx=\"280\" cy=\"392\" r=\"12\"/><circle fill=\"#e07b12\" cx=\"400\" cy=\"384\" r=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"574\" cy=\"398\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"362\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"357\" r=\"4.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M600 412q14 9 28 0\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"644\" cy=\"398\" r=\"2.6\"/></g>"},
+    {"id":"stegosaurus","name":"stegosaurus","vb":"49 235 634 323","head":[640,426,64],"face":[638,438,60],"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#ffb3c4\" d=\"M252 381 231 365 201 374 208 405 232 415z\"/><path fill=\"#ff7a9c\" d=\"M289 342 272 312 233 305 227 344 249 370z\"/><path fill=\"#ffb3c4\" d=\"M348 321 345 280 307 253 281 291 293 331z\"/><path fill=\"#ff7a9c\" d=\"M417 323 429 283 403 245 365 272 362 313z\"/><path fill=\"#ffb3c4\" d=\"M476 349 497 322 488 284 450 293 435 323z\"/><path fill=\"#ff7a9c\" d=\"M520 393 543 381 547 349 517 343 497 360z\"/><path fill=\"#fff6dc\" d=\"M96 404 76 360l40 34z\"/><path fill=\"#fff6dc\" d=\"M132 412l-8-50 32 42z\"/><path fill=\"#5f9ae6\" d=\"M262 430h44v96q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#5f9ae6\" d=\"M488 430h44v96q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#7fb7ff\" d=\"M232 418c-60 0-110-8-162-24-12-4-16 12-4 18 54 28 114 42 176 46z\"/><path fill=\"#7fb7ff\" d=\"M520 398c40 0 70 10 92 22l-12 36c-20-4-40-6-70-4z\"/><path fill=\"#7fb7ff\" d=\"M210 460c-10-130 120-160 210-145 80 15 140 65 140 145z\"/><path fill=\"#7fb7ff\" d=\"M585 405c25-15 65-10 83 10 12 15 0 35-20 37-28 4-53-2-63-12-10-10-10-25 0-35z\"/><path fill=\"#7fb7ff\" d=\"M282 446h52v90q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"#7fb7ff\" d=\"M470 446h52v90q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M296 548v-10M308 548v-10M320 548v-10M484 548v-10M496 548v-10M508 548v-10\"/><circle fill=\"#4f8ee8\" cx=\"330\" cy=\"380\" r=\"15\"/><circle fill=\"#4f8ee8\" cx=\"400\" cy=\"360\" r=\"11\"/><circle fill=\"#4f8ee8\" cx=\"460\" cy=\"400\" r=\"13\"/><circle fill=\"#4f8ee8\" cx=\"270\" cy=\"420\" r=\"10\"/><ellipse fill=\"#ff8fab\" cx=\"630\" cy=\"438\" rx=\"10\" ry=\"6\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"628\" cy=\"418\" rx=\"7\" ry=\"9\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"631\" cy=\"414\" r=\"3\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M646 440q8 6 16-2\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"662\" cy=\"420\" r=\"2.2\"/></g>"},
+    {"id":"dolphin","name":"dolphin","vb":"216 126 446 344","head":[570,240,110],"face":[546,222,108],"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#5aa9e6\" d=\"M378 198c7-33 22-53 50-64 0 21 4 38 18 50z\"/><path fill=\"#7fc4f5\" d=\"M296 366c-36 2-60 18-70 40 24-10 46-10 62-16-2 20 2 40 14 56 8-24 10-48 4-76z\"/><path fill=\"#7fc4f5\" d=\"M640 236c-14-8-32-10-50-10-10-8-20-14-30-16-20-40-90-50-140-30-70 30-120 100-140 180l20 10c20-60 70-100 130-108 50-6 90-4 130-10 30-2 60-4 80-16z\"/><path fill=\"#e6f6ff\" d=\"M290 366C318 292 370 238 434 228c54-8 110 2 162 4l4 15c-40 5-120 9-170 15-60 8-110 48-130 108z\"/><path fill=\"#5aa9e6\" d=\"M432 260c8 27 0 47-18 60 36-6 54-28 54-62z\"/><ellipse fill=\"#ff8fab\" cx=\"528\" cy=\"222\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"550\" cy=\"200\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"554\" cy=\"195\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M570 234q30 8 62 2\"/></g>"},
+    {"id":"monkey","name":"monkey","vb":"252 117 306 472","head":[400,232,146],"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#b9824f\" d=\"M466 436c70 0 94-50 76-90-12-26-46-24-48 0-1 12 14 16 18 6 2-8 14-6 16 6 10 34-14 62-62 62z\"/><ellipse fill=\"#b9824f\" cx=\"400\" cy=\"400\" rx=\"82\" ry=\"90\"/><ellipse fill=\"#f6d7b0\" cx=\"400\" cy=\"416\" rx=\"50\" ry=\"58\"/><path fill=\"#b9824f\" d=\"M344 470c-6 40-8 70-4 90h44c0-24 2-50 8-80zM456 470c6 40 8 70 4 90h-44c0-24-2-50-8-80z\"/><ellipse fill=\"#f6d7b0\" cx=\"352\" cy=\"562\" rx=\"30\" ry=\"16\"/><ellipse fill=\"#f6d7b0\" cx=\"448\" cy=\"562\" rx=\"30\" ry=\"16\"/><path fill=\"#b9824f\" d=\"M334 352c-34 30-46 80-42 122h30c-2-34 6-70 30-96zM466 352c34 30 46 80 42 122h-30c2-34-6-70-30-96z\"/><circle fill=\"#f6d7b0\" cx=\"307\" cy=\"480\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"493\" cy=\"480\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"300\" cy=\"226\" r=\"38\"/><circle fill=\"#b9824f\" cx=\"500\" cy=\"226\" r=\"38\"/><circle fill=\"#f6d7b0\" cx=\"300\" cy=\"226\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"500\" cy=\"226\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"400\" cy=\"236\" r=\"96\"/><path fill=\"#f6d7b0\" d=\"M400 196c36-34 84-14 72 30 20 34 2 84-72 86-74-2-92-52-72-86-12-44 36-64 72-30z\"/><ellipse fill=\"#ff8fab\" cx=\"350\" cy=\"276\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#ff8fab\" cx=\"450\" cy=\"276\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"372\" cy=\"234\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"376\" cy=\"229\" r=\"4\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"428\" cy=\"234\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"432\" cy=\"229\" r=\"4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"392\" cy=\"262\" r=\"3\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"408\" cy=\"262\" r=\"3\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M376 280q24 20 48 0\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M392 140q8-18 22-12\"/></g>"},
+    {"id":"bear","name":"bear","vb":"233 120 333 450","head":[400,226,142],"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><ellipse fill=\"#c48a5a\" cx=\"400\" cy=\"430\" rx=\"112\" ry=\"106\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"450\" rx=\"66\" ry=\"66\"/><ellipse fill=\"#c48a5a\" cx=\"298\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(24 298 420)\"/><ellipse fill=\"#c48a5a\" cx=\"502\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(-24 502 420)\"/><path fill=\"#ffb938\" d=\"M352 444c0-16 96-16 96 0 18 20 20 70-6 92-24 14-60 14-84 0-26-22-24-72-6-92z\"/><path fill=\"#ffd84d\" d=\"M352 444c0-16 96-16 96 0l-2 14c-8 6-12 2-14 14-4 10-14 8-14-2-2-8-12-8-16 0-4 14-16 14-18 2-2-10-10-12-18-6-8 4-12-6-14-22z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M372 508h56\"/><ellipse fill=\"#c48a5a\" cx=\"326\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#c48a5a\" cx=\"474\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#f3d2a8\" cx=\"326\" cy=\"532\" rx=\"22\" ry=\"15\"/><ellipse fill=\"#f3d2a8\" cx=\"474\" cy=\"532\" rx=\"22\" ry=\"15\"/><circle fill=\"#c48a5a\" cx=\"318\" cy=\"168\" r=\"38\"/><circle fill=\"#c48a5a\" cx=\"482\" cy=\"168\" r=\"38\"/><circle fill=\"#f3d2a8\" cx=\"318\" cy=\"168\" r=\"19\"/><circle fill=\"#f3d2a8\" cx=\"482\" cy=\"168\" r=\"19\"/><circle fill=\"#c48a5a\" cx=\"400\" cy=\"240\" r=\"100\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"282\" rx=\"50\" ry=\"38\"/><ellipse fill=\"#2d2440\" cx=\"400\" cy=\"266\" rx=\"18\" ry=\"12\"/><ellipse fill=\"#ff8fab\" cx=\"334\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"466\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"362\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"366\" cy=\"221\" r=\"4\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"438\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"442\" cy=\"221\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M400 278v12M380 296q20 16 40 0\"/></g>"},
+    {"id":"parasaurolophus","name":"parasaurolophus","vb":"45 166 605 384","head":[570,250,90],"face":[570,264,92],"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e8b84d\" d=\"M300 430h40v96q0 12-12 12h-18q-12 0-10-12z\"/><path fill=\"#e8b84d\" d=\"M476 420c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z\"/><path fill=\"#ffd166\" d=\"M250 380c-70 0-130 20-190 60-10 8-2 20 10 16 60-16 130-26 190-26z\"/><path fill=\"#ffd166\" d=\"M440 380c30-40 50-80 60-110l50 10c-10 50-30 100-60 140z\"/><path fill=\"#ff7a9c\" d=\"M504 238c-30-36-70-56-112-62-16-2-20 18-6 22 44 4 84 26 112 62z\"/><path fill=\"#ffd166\" d=\"M490 270c-5-35 25-55 55-50 25 5 45 20 65 30 30 10 40 32 22 42-22 8-62 8-92 6-30-2-48-8-50-28z\"/><ellipse fill=\"#ffd166\" cx=\"360\" cy=\"400\" rx=\"136\" ry=\"82\"/><path fill=\"#f4a23c\" d=\"M300 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#f4a23c\" d=\"M360 318c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#f4a23c\" d=\"M420 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#ffd166\" d=\"M276 430h72v98q0 12-12 12h-48q-12 0-12-12z\"/><path fill=\"#ffd166\" d=\"M456 436c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M294 540v-10M312 540v-10M330 540v-10\"/><ellipse fill=\"#ff8fab\" cx=\"568\" cy=\"276\" rx=\"12\" ry=\"7\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"560\" cy=\"246\" rx=\"9\" ry=\"11\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"563\" cy=\"242\" r=\"3.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M596 284q16 6 30-4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"632\" cy=\"268\" r=\"2.6\"/></g>"},
+    {"id":"whale","name":"whale","vb":"44 90 616 411","head":[540,310,140],"face":[560,335,122],"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#bfeaff\" d=\"M422 208c-4-34-18-54-40-64 16-12 32-2 44 12 0-26 8-46 20-56 10 16 8 36 2 56 14-16 32-20 46-12-20 10-36 28-44 64z\"/><path fill=\"#6c8cff\" d=\"M200 362c-46-8-74-50-82-100l24-6c8 42 30 68 66 76z\"/><path fill=\"#6c8cff\" d=\"M124 266c-30-10-58-32-70-62 32 2 54 14 70 28 0-30 10-52 34-68 6 30 2 62-14 102z\"/><path fill=\"#6c8cff\" d=\"M170 330c20-90 130-130 250-125 140 5 230 65 230 145 0 70-70 105-180 105-120 0-220-25-270-55-20-15-32-40-30-70z\"/><path fill=\"#dfe7ff\" d=\"M236 410c84-8 184-4 264-5 70 0 120-12 148-36-8 50-68 86-178 86-110 0-190-18-234-45z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M300 428q100 14 200 10M380 444q60 6 120 2\"/><path fill=\"#5470e0\" d=\"M400 410c-10 40-40 70-70 80 40 5 80-10 100-50z\"/><ellipse fill=\"#ff8fab\" cx=\"576\" cy=\"366\" rx=\"15\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"566\" cy=\"328\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"570\" cy=\"323\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M590 384q30 12 56-6\"/></g>"},
+    {"id":"elephant","name":"elephant","vb":"162 202 528 356","head":[560,340,140],"face":[555,335,135],"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#9aa6c2\" d=\"M240 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#9aa6c2\" d=\"M420 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M214 360c-20 10-30 30-34 56l8 2c4-20 12-36 28-46z\"/><path fill=\"#b8c2d9\" d=\"M176 410c-6 8-6 20 2 26 8-4 12-14 10-24z\"/><ellipse fill=\"#b8c2d9\" cx=\"350\" cy=\"380\" rx=\"148\" ry=\"104\"/><path fill=\"#b8c2d9\" d=\"M262 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M402 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M276 548v-10M290 548v-10M304 548v-10M416 548v-10M430 548v-10M444 548v-10\"/><path fill=\"#b8c2d9\" d=\"M600 320c26 30 34 70 32 110 0 22 22 30 34 14l14 10c-14 34-70 32-72-18-2-36-8-60-36-84z\"/><circle fill=\"#b8c2d9\" cx=\"540\" cy=\"296\" r=\"84\"/><path fill=\"#fffaf0\" d=\"M584 352c14 16 32 18 46 10-18-2-30-10-38-20z\"/><path fill=\"#b8c2d9\" d=\"M490 230c-50-20-100 10-100 70s50 100 100 80c30-12 40-50 36-80-4-34-10-60-36-70z\"/><path fill=\"#ffc4d0\" d=\"M488 256c-30-10-64 10-64 46s32 62 62 50c18-8 24-32 22-50-2-22-4-40-20-46z\"/><ellipse fill=\"#ff8fab\" cx=\"576\" cy=\"320\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"282\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"277\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M556 340q12 10 26 4\"/></g>"}
+  ];
+
+  // ---------- The planets ----------
+  // In order from the Sun. k = size on the map (a hint, not to scale), hop = [height, seconds] of a jump
+  // there (higher and slower where gravity is weak); no hop = no ground to stand on, so the astronaut floats.
+  // The facts were checked against NASA Science and NASA Space Place pages.
+  const PLANETS = [
+    { id: 'mercury', name: 'Mercury', k: .56, hop: [.42, 1.1], facts: ['Mercury is the smallest planet!', 'It is the closest planet to the Sun.'] },
+    { id: 'venus', name: 'Venus', k: .72, hop: [.22, .7], facts: ['Venus is the hottest planet!', 'It spins backwards!'] },
+    { id: 'earth', name: 'Earth', k: .76, facts: [] },
+    { id: 'moon', name: 'the Moon', k: .5, hop: [.75, 1.9], facts: ['The Moon goes around our Earth.', 'You can jump really high here!'] },
+    { id: 'mars', name: 'Mars', k: .64, hop: [.42, 1.1], facts: ['Mars is red because it is rusty!', 'It has the biggest volcano of all the planets.'] },
+    { id: 'jupiter', name: 'Jupiter', k: 1, facts: ['Jupiter is the biggest planet!', 'Its big red spot is a giant storm.'] },
+    { id: 'saturn', name: 'Saturn', k: .92, facts: ['Saturn has beautiful rings!', 'The rings are pieces of ice and rock.'] },
+    { id: 'uranus', name: 'Uranus', k: .8, facts: ['Uranus spins on its side!', 'It is a very cold planet. Brrr!'] },
+    { id: 'neptune', name: 'Neptune', k: .8, facts: ['Neptune is the farthest planet from the Sun!', 'It has the fastest winds. Whoosh!'] },
+  ];
+  const TRIPS = PLANETS.filter(p => p.id !== 'earth');
+  const EARTH = PLANETS.find(p => p.id === 'earth');
+  const FUEL = 3; // planets per flight
+
+  // Every planet is a 200 x 200 drawing with a face.
+  let uid = 0;
+  function planetSvg(id) {
+    const c = 'pc' + uid++, ball = (fill, inside, r = 82) =>
+      `<clipPath id="${c}"><circle cx="100" cy="100" r="${r}"/></clipPath><circle cx="100" cy="100" r="${r}" fill="${fill}"/><g clip-path="url(#${c})">${inside}<path d="M170 20a100 100 0 0 1-60 170h90V20z" fill="#2d2440" opacity=".1"/></g><circle cx="100" cy="100" r="${r}" fill="none" stroke="#2d2440" stroke-width="5"/>`;
+    const crater = (x, y, r, f) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" stroke="#2d2440" stroke-opacity=".35" stroke-width="3"/>`;
+    const face = (s = 1, y = 104) => `<g transform="translate(100 ${y}) scale(${s})"><ellipse cx="-24" cy="-8" rx="7" ry="9" fill="#2d2440"/><circle cx="-21.5" cy="-11.5" r="2.8" fill="#fff"/><ellipse cx="24" cy="-8" rx="7" ry="9" fill="#2d2440"/><circle cx="26.5" cy="-11.5" r="2.8" fill="#fff"/><ellipse cx="-38" cy="8" rx="9" ry="6" fill="#ff8fab"/><ellipse cx="38" cy="8" rx="9" ry="6" fill="#ff8fab"/><path d="M-11 5q11 12 22 0" fill="none" stroke="#2d2440" stroke-width="5" stroke-linecap="round"/></g>`;
+    const ring = (back, rx, ry, w, col) => {
+      const half = `M${100 - rx} 100a${rx} ${ry} 0 0 ${back ? 1 : 0} ${2 * rx} 0`;
+      return `<path d="${half}" fill="none" stroke="#2d2440" stroke-width="${w + 7}" stroke-linecap="butt"/><path d="${half}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="square"/>`;
+    };
+    const art = {
+      mercury: () => ball('#c9bfb5', crater(56, 62, 15, '#a99c90') + crater(140, 52, 10, '#a99c90') + crater(152, 128, 14, '#a99c90') + crater(62, 150, 11, '#a99c90') + crater(108, 158, 8, '#a99c90')) + face(),
+      venus: () => ball('#ffc76b', '<path d="M0 52q50-22 100 0t100 0v22q-50 20-100 0T0 74zM0 138q50 20 100 0t100 0v18q-50-20-100 0T0 156z" fill="#ffe0a0"/><path d="M0 28q50 16 100 0t100 0" fill="none" stroke="#f0a03c" stroke-width="8"/>') + face(),
+      earth: () => ball('#4aa8e8', '<g fill="#6fd06b" stroke="#2d2440" stroke-opacity=".35" stroke-width="3"><path d="M30 40c20-24 62-26 70-8 6 16-20 20-22 34-2 12-22 10-30 22-12 4-30-20-18-48z"/><path d="M58 128c16-6 34 4 32 20-2 18-14 34-24 30-12-6-22-42-8-50z"/><path d="M128 42c22-8 54 6 62 40 4 24-18 34-30 26-10-8-2-20-14-26-14-6-32-34-18-40z"/><path d="M134 150c12-8 32-4 30 8-4 12-34 8-30-8z"/></g><path d="M66 18q34-14 68 0-34 12-68 0z" fill="#fff"/>') + face(),
+      moon: () => ball('#f1efe6', crater(58, 58, 17, '#d8d4c6') + crater(142, 60, 11, '#d8d4c6') + crater(148, 138, 18, '#d8d4c6') + crater(66, 152, 12, '#d8d4c6') + crater(104, 34, 7, '#d8d4c6')) + face(),
+      mars: () => ball('#f07a4a', '<path d="M0 132q40-18 84 2t116-8v80H0z" fill="#d95c33"/><path d="M62 15q38-10 76 0-14 16-34 12-22 10-42-12z" fill="#fff"/><path d="M34 74l18-24h16l18 24z" fill="#c24a26" stroke="#2d2440" stroke-opacity=".4" stroke-width="3" stroke-linejoin="round"/>' + crater(148, 66, 11, '#d95c33') + crater(126, 160, 9, '#c24a26')) + face(),
+      jupiter: () => ball('#f7d9b0', '<path d="M0 38h200v18q-50 10-100 0T0 56zM0 78q50 9 100 0t100 0v14H0zM0 134q50-9 100 0t100 0v20q-50 9-100 0T0 154z" fill="#dd9a63"/><path d="M0 170h200v40H0zM0 0h200v26H0z" fill="#c98556"/><ellipse cx="140" cy="143" rx="25" ry="15" fill="#e8513f" stroke="#2d2440" stroke-opacity=".5" stroke-width="3"/><ellipse cx="140" cy="143" rx="12" ry="6" fill="#ff8a70"/>', 92) + face(1.05, 100),
+      saturn: () => `<g transform="rotate(-14 100 100)">${ring(true, 100, 26, 13, '#e8c27a')}</g>` + ball('#ffdf94', '<path d="M0 60q50 10 100 0t100 0v14q-50 9-100 0T0 74z" fill="#eebf62"/><path d="M0 138h200v80H0z" fill="#eebf62"/>', 64) + `<g transform="rotate(-14 100 100)">${ring(false, 100, 26, 13, '#e8c27a')}</g>` + face(.8, 90),
+      uranus: () => `<g transform="rotate(78 100 100)">${ring(true, 98, 46, 4, '#e6fbff')}</g>` + ball('#8fe3e6', '<path d="M62 0h26q-12 100 0 200H62q-14-100 0-200zM128 0h16q-10 100 0 200h-16q-10-100 0-200z" fill="#b9f1f1"/>', 72) + `<g transform="rotate(78 100 100)">${ring(false, 98, 46, 4, '#e6fbff')}</g>` + face(.9),
+      neptune: () => ball('#4a6cf0', '<path d="M0 58q50-14 100 0t100 0v12q-50 14-100 0T0 70zM0 142q50 14 100 0t100 0v14q-50-14-100 0T0 156z" fill="#7d98ff"/><ellipse cx="138" cy="52" rx="19" ry="9" fill="#2f49bd"/><path d="M36 40q18-8 34 0M110 166q20 8 40 0" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>') + face(),
+    };
+    return `<svg class="planet" viewBox="0 0 200 200" aria-hidden="true">${art[id]()}</svg>`;
+  }
+
+  // ---------- The rocket ----------
+  // 200 x 300. The window is a circle at (100, 118), radius 37.
+  function rocketSvg(f) {
+    const [x, y, r] = f.face || f.head, s = 41 / r;
+    return `<svg viewBox="0 0 200 300">
+      <g class="chute" stroke="#2d2440" stroke-width="5" stroke-linejoin="round"><path d="M100 10 8-96M100 10 62-84M100 10l38-94M100 10 192-96" fill="none" stroke-width="4"/>
+        <path d="M2-92C-2-208 202-208 198-92q-24-18-49 0-24-18-49 0-24-18-49 0-25-18-49 0z" fill="#ff7a9c"/><path d="M51-92C52-150 78-178 100-178s48 28 49 86q-24-18-49 0-24-18-49 0z" fill="#fff"/></g>
+      <g class="fire"><g stroke="#2d2440" stroke-width="5" stroke-linejoin="round"><path d="M70 262q-14 44 12 66 4-12 8-16 2 30 12 44 8-16 10-44 6 4 8 16 24-24 10-66z" fill="#ff7a3c"/><path d="M84 262q-6 26 16 54 20-28 16-54z" fill="#ffd43b" stroke="none"/></g></g>
+      <g stroke="#2d2440" stroke-width="6" stroke-linejoin="round">
+        <path d="M78 248h44l8 18H70z" fill="#6b6385"/>
+        <path d="M52 168C22 184 12 214 16 254l44-18zM148 168c30 16 40 46 36 86l-44-18z" fill="#4d8df0"/>
+        <path d="M100 4C62 36 44 86 46 142q2 60 20 108h68q18-48 20-108C156 86 138 36 100 4z" fill="#fffdf8"/>
+        <path d="M100 4C80 21 66 43 57 67q43 18 86 0C134 43 120 21 100 4z" fill="#ff5a5f"/>
+        <path d="M49 180q51 20 102 0-3 16-7 31-44 16-88 0-4-15-7-31z" fill="#ffd43b"/>
+        <path d="M100 190q14 0 14 20v44q0 10-14 10t-14-10v-44q0-20 14-20z" fill="#4d8df0"/>
+      </g>
+      <path d="M136 96q8 24 6 58" fill="none" stroke="#2d2440" stroke-opacity=".12" stroke-width="10" stroke-linecap="round"/>
+      <clipPath id="port"><circle cx="100" cy="118" r="35"/></clipPath>
+      <circle cx="100" cy="118" r="35" fill="#cfeeff"/>
+      <g clip-path="url(#port)"><g class="face"><g transform="translate(100 121) scale(${s.toFixed(3)}) translate(${-x} ${-y})">${f.svg}</g></g></g>
+      <circle cx="100" cy="118" r="37" fill="none" stroke="#2d2440" stroke-width="15"/><circle cx="100" cy="118" r="37" fill="none" stroke="#ffd43b" stroke-width="6"/>
+      <path d="M78 104q6-12 18-14" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".85"/>
+    </svg>`;
+  }
+
+  function palSvg(f) {
+    const [x, y, r] = f.head;
+    return `<svg viewBox="${f.vb}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${f.svg}
+      <circle cx="${x}" cy="${y}" r="${r}" fill="#cfeeff" fill-opacity=".3" stroke="#fff" stroke-width="${r * .1}"/><circle cx="${x}" cy="${y}" r="${r * 1.05}" fill="none" stroke="#2d2440" stroke-width="7"/>
+      <path d="M${x - r * .68} ${y - r * .3}q${r * .16}${-r * .34} ${r * .48}${-r * .42}" fill="none" stroke="#fff" stroke-width="${r * .13}" stroke-linecap="round"/></svg>`;
+  }
+
+  // Launch tower and pad; the rocket stands in the middle. 300 x 300, the ground is at the bottom.
+  $('padArt').innerHTML = `<g stroke="#2d2440" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M226 288V40h36v248" fill="#ffc9c7"/><path d="M226 88l36-48M226 136l36-48M226 184l36-48M226 232l36-48M226 280l36-48" fill="none" stroke="#d63c45"/><path d="M226 40h36v248h-36z" fill="none"/>
+    <path d="M186 128h42v16h-42z" fill="#ff5a5f"/><path d="M220 40l24-24 24 24z" fill="#ff5a5f"/>
+    <path d="M52 276h196l22 24H30z" fill="#b9b5cc"/><path d="M96 262h108v15H96z" fill="#8d86a8"/></g>`;
+
+  // Clouds and stars: the same picture twice, one above the other, so rushing past loops neatly.
+  const CLOUD = '<path d="M22 54C2 54 0 28 20 25 23 5 51 0 61 15 71-4 104 0 106 21c19 0 23 29 3 33z" fill="#fff" stroke="#2d2440" stroke-width="3.5" stroke-linejoin="round"/>';
+  $('clouds').innerHTML = [[8, 9], [70, 6], [84, 17], [26, 24]].flatMap(([x, y]) => [y, y + 50].map(t => `<svg viewBox="0 0 120 60" style="left:${x}%;top:${t}%">${CLOUD}</svg>`)).join('');
+  $('stars').innerHTML = Array.from({ length: 60 }, (_, i) => {
+    const x = Math.random() * 100, y = Math.random() * 50, s = i % 9 ? 2 + Math.random() * 3 : 7;
+    return [y, y + 50].map(t => `<i${i % 4 ? '' : ' class="gold"'} style="left:${x.toFixed(1)}%;top:${t.toFixed(1)}%;width:${s.toFixed(1)}px;height:${s.toFixed(1)}px;animation-delay:${(-3 * Math.random()).toFixed(1)}s"></i>`).join('');
+  }).join('');
+
+  // ---------- Sound ----------
+  let soundOn = true, actx = null;
+  try { soundOn = localStorage.getItem('rocket-sound') !== 'off'; } catch {}
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine') {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  function noise(at, dur, vol, freq) {
+    if (!soundOn || !actx) return;
+    try {
+      const len = actx.sampleRate * dur | 0, buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.6);
+      const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+      src.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = .8; g.gain.value = vol;
+      src.connect(f).connect(g).connect(actx.destination);
+      src.start(actx.currentTime + at);
+    } catch {}
+  }
+  // The engine: a low rumble that swells and fades.
+  function engine(dur, vol) {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime, len = actx.sampleRate * 2, buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < len; i++) d[i] = last = (last + .06 * (Math.random() * 2 - 1)) / 1.02;
+      const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+      src.buffer = buf; src.loop = true;
+      f.type = 'lowpass'; f.frequency.setValueAtTime(260, t); f.frequency.linearRampToValueAtTime(900, t + dur * .6);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + dur * .25);
+      g.gain.linearRampToValueAtTime(0, t + dur);
+      src.connect(f).connect(g).connect(actx.destination);
+      src.start(t); src.stop(t + dur);
+    } catch {}
+  }
+  const chime = k => [0, 4, 7].forEach((s, j) => tone(392 * Math.pow(2, ([0, 2, 4, 5, 7, 9, 11, 12, 14, 16][k % 10] + s) / 12), j * .07, .35, .13));
+  const boing = () => { tone(260, 0, .18, .12, 'triangle'); tone(200, .12, .25, .12, 'triangle'); };
+  const fanfare = () => [0, 4, 7, 12, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .13, .5, .12));
+  const twinkle = () => [0, 7, 12, 19].forEach((s, k) => tone(659.25 * Math.pow(2, s / 12), k * .09, .5, .07));
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  function say(text, rate = .85) {
+    live.textContent = text;
+    if (!soundOn || !canSpeak) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = rate;
+      u.pitch = 1.2;
+      speechSynthesis.speak(u);
+    } catch {}
+  }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on && canSpeak) { try { speechSynthesis.cancel(); } catch {} }
+    try { localStorage.setItem('rocket-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) chime(0); });
+
+  // ---------- Where the rocket is ----------
+  // place('pad') and so on. Positions are worked out from the screen, so turning a phone just works.
+  let where = 'pad', phase = 'pad';
+  const upright = () => stage.clientHeight > stage.clientWidth;
+  function spotFor(name) {
+    const W = stage.clientWidth, H = stage.clientHeight, floor = H - ground.offsetHeight;
+    const x = upright() ? W * .6 : W / 2;
+    const h = Math.min((floor - 62) * .88, W * .86, 640);
+    if (name === 'pad') return { x, y: floor - h * .39 - h * .08, h, r: 0 }; // stands on the pad plate
+    if (name === 'sky') return { x: W / 2, y: H * .5, h: H * .42, r: 0 };
+    if (name === 'above') return { x, y: -H * .3, h: h * .5, r: 0 };
+    if (name === 'chute') return { x, y: H * (upright() ? .4 : .5), h: h * .5, r: 0 };
+    if (name === 'map') {
+      const q = map.querySelector('.dock').getBoundingClientRect(), s = stage.getBoundingClientRect();
+      return { x: q.left - s.left + q.width / 2, y: q.top - s.top + q.height / 2, h: Math.min(q.height * .82, q.width * 1.1), r: 10 };
+    }
+    return upright() ? { x: W * .86, y: H * .16, h: H * .15, r: 24 } : { x: W * .86, y: H * .36, h: H * .32, r: 24 }; // visiting
+  }
+  function place(name, ms = 0, ease = 'ease-in-out') {
+    where = name;
+    const p = spotFor(name);
+    rocket.style.transition = ms && !reduceMotion ? `transform ${ms}ms ${ease}` : 'none';
+    rocket.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) rotate(${p.r}deg) scale(${(p.h / 300).toFixed(4)})`;
+    if (!ms) void rocket.offsetWidth;
+  }
+  function layout() {
+    const p = spotFor('pad'), art = $('padArt'), sign = $('sign'), W = stage.clientWidth;
+    // The pad drawing is as wide as it is tall; its own middle (150) is where the rocket stands.
+    art.style.width = art.style.height = p.h * 1.1 + 'px';
+    art.style.left = p.x - p.h * .55 + 'px';
+    const free = p.x - p.h * .36;
+    const sw = Math.min(free * .8, p.h * .5, 210);
+    sign.style.setProperty('--sw', sw + 'px');
+    sign.style.left = Math.max(8, free - sw - Math.min(free * .1, 60)) + 'px';
+    place(where);
+  }
+
+  // ---------- Counting down ----------
+  const WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+  const HUES = ['', '#ff5a5f', '#ff8a3d', '#f5b400', '#7cc62f', '#2fb866', '#22b3a6', '#3aa0ec', '#5b7cf5', '#9a6ff0', '#e564bd'];
+  let flight = 0, next = 10, busy = true, helpT = 0;
+  let crew = [], pilot = null, fuel = FUEL, seen = new Set();
+  try { seen = new Set(JSON.parse(localStorage.getItem('rocket-seen') || '[]').filter(id => TRIPS.some(p => p.id === id))); } catch {}
+  const saveSeen = () => { try { localStorage.setItem('rocket-seen', JSON.stringify([...seen])); } catch {} };
+  const phaseIs = name => { phase = name; stage.classList.toggle('pad', name === 'pad'); stage.classList.toggle('at-map', name === 'map'); };
+
+  function newFlight(talk) {
+    flight++;
+    fuel = FUEL;
+    next = 10;
+    nums.style.visibility = '';
+    go.hidden = true;
+    // The first two countdowns are in order, with the next number waving. After that the
+    // numbers are mixed up, and the next one waves only when she needs help.
+    const order = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+    if (flight > 2) shuffle(order);
+    nums.textContent = '';
+    for (const n of order) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'num';
+      b.style.setProperty('--c', HUES[n]);
+      b.textContent = n;
+      b.dataset.n = n;
+      b.addEventListener('click', () => { wake(); count(n); });
+      nums.appendChild(b);
+    }
+    drawSign();
+    phaseIs('pad');
+    busy = false;
+    hintText.textContent = 'Count down from 10!';
+    if (talk) say(`${cap(pilot.name)} is ready to fly! Count down from ten!`);
+    cue();
+    idle();
+  }
+  const cap = s => s[0].toUpperCase() + s.slice(1);
+
+  function boardPilot() {
+    if (!crew.length) crew = shuffle(FRIENDS.filter(f => f !== pilot));
+    pilot = crew.pop();
+    $('rocketArt').innerHTML = rocketSvg(pilot);
+    pal.innerHTML = palSvg(pilot);
+    pal.setAttribute('aria-label', cap(pilot.name));
+  }
+
+  function drawSign() {
+    const b = $('signNum');
+    b.textContent = next;
+    again(b, 'tick', 350);
+    $('dots').innerHTML = Array.from({ length: 10 }, (_, i) => `<i${i < next ? '' : ' class="out"'}>★</i>`).join('');
+  }
+
+  const button = n => nums.querySelector(`[data-n="${n}"]`);
+  function cue(help) {
+    nums.querySelectorAll('.next').forEach(b => b.classList.remove('next'));
+    if (next && (flight <= 2 || help)) button(next).classList.add('next');
+  }
+
+  function count(n) {
+    if (phase !== 'pad' || busy || !next) return;
+    if (n !== next) {
+      boing();
+      again(button(n), 'no', 450);
+      cue(true);
+      say(`That's ${WORDS[n].toLowerCase()}. Find ${WORDS[next].toLowerCase()}!`);
+      idle();
+      return;
+    }
+    button(n).classList.remove('next');
+    button(n).classList.add('done');
+    chime(10 - n);
+    say(WORDS[n] + '!', .9);
+    next--;
+    drawSign();
+    if (next <= 3) { stage.classList.add('rumble'); engine(1.6, .25); }
+    for (let i = 0; i < Math.max(1, 5 - next); i++) setTimeout(puff, i * 120);
+    if (next) { cue(); idle(); return; }
+    busy = true;
+    hintText.textContent = 'Press the red button!';
+    setTimeout(() => {
+      busy = false;
+      nums.style.visibility = 'hidden';
+      go.hidden = false;
+      say('Zero! Press the red button!');
+      idle();
+    }, 900);
+  }
+
+  function puff() {
+    if (reduceMotion || phase !== 'pad' && phase !== 'fly') return;
+    const p = spotFor('pad'), s = document.createElement('span'), d = p.h * (.1 + Math.random() * .1), side = Math.random() < .5 ? -1 : 1;
+    s.className = 'smoke';
+    s.style.cssText = `width:${d}px;height:${d}px;left:${p.x - d / 2 + side * p.h * .12}px;top:${p.y + p.h * .42 - d / 2}px`;
+    stage.appendChild(s);
+    s.animate([{ transform: 'scale(.3)', opacity: 1 }, { transform: `translate(${side * p.h * (.2 + Math.random() * .35)}px, ${-p.h * Math.random() * .12}px) scale(1.4)`, opacity: 1, offset: .6 },
+      { transform: `translate(${side * p.h * (.35 + Math.random() * .4)}px, ${-p.h * (.05 + Math.random() * .2)}px) scale(1.8)`, opacity: 0 }], { duration: 1300, easing: 'ease-out' }).onfinish = () => s.remove();
+  }
+
+  // ---------- Blast off ----------
+  function blastOff() {
+    if (phase !== 'pad' || busy || next) return;
+    busy = true;
+    clearTimeout(helpT);
+    phaseIs('fly');
+    go.hidden = true;
+    hintText.textContent = 'Blast off!';
+    say('Blast off!', .8);
+    fanfare();
+    engine(5, .7);
+    stage.classList.add('rumble');
+    rocket.classList.add('burn');
+    for (let i = 0; i < 14; i++) setTimeout(puff, i * 70);
+    setTimeout(() => {
+      ground.classList.add('gone');
+      place('sky', 2400, 'cubic-bezier(.5, 0, .4, 1)');
+      stage.classList.add('climb');
+    }, 700);
+    setTimeout(() => stage.classList.add('in-space'), 1300);
+    setTimeout(() => { stage.classList.remove('rumble'); say('We are in space!'); twinkle(); }, 3900);
+    setTimeout(() => { stage.classList.remove('climb'); openMap(1100); }, 5300);
+  }
+
+  // ---------- The space map ----------
+  function openMap(ms) {
+    map.textContent = '';
+    const dock = document.createElement('div');
+    dock.className = 'dock';
+    map.appendChild(dock);
+    PLANETS.forEach((p, i) => {
+      const b = document.createElement('button'), home = p === EARTH;
+      b.type = 'button';
+      b.className = 'spot' + (home ? ' home' : '');
+      b.dataset.id = p.id;
+      b.style.setProperty('--k', p.k);
+      b.style.setProperty('--i', i);
+      b.setAttribute('aria-label', home ? 'Fly home to Earth' : `Fly to ${p.name}` + (seen.has(p.id) ? ', visited' : ''));
+      b.innerHTML = `<span class="disc">${planetSvg(p.id)}</span><span class="label">${p.id === 'moon' ? 'Moon' : p.name}${seen.has(p.id) ? ' <i>★</i>' : ''}</span>`;
+      b.addEventListener('click', () => { wake(); if (home) flyHome(b); else flyTo(p, b); });
+      map.appendChild(b);
+    });
+    phaseIs('map');
+    map.classList.remove('off');
+    place('map', ms);
+    hintText.textContent = 'Where shall we go?';
+    say('Where shall we go?');
+    setTimeout(() => { rocket.classList.remove('burn'); busy = false; idle(); }, ms);
+  }
+  const unseen = () => TRIPS.filter(p => !seen.has(p.id));
+
+  // The tapped planet grows from its place on the map into the big one.
+  function grow(b, el, ms) {
+    if (reduceMotion) return;
+    const a = b.querySelector('.disc').getBoundingClientRect(), z = el.getBoundingClientRect();
+    el.animate([{ transform: `translate(${a.left + a.width / 2 - z.left - z.width / 2}px, ${a.top + a.height / 2 - z.top - z.height / 2}px) scale(${a.width / z.width})` }, { transform: 'none' }], { duration: ms, easing: 'cubic-bezier(.4, 0, .2, 1)' });
+  }
+
+  // ---------- Visiting ----------
+  let here = null, fact = 0;
+  function flyTo(p, b) {
+    if (phase !== 'map' || busy) return;
+    busy = true;
+    clearTimeout(helpT);
+    phaseIs('visit');
+    here = p; fact = 0;
+    world.innerHTML = planetSvg(p.id);
+    world.setAttribute('aria-label', cap(p.name) + ', tap to hear more');
+    pal.classList.toggle('floaty', !p.hop);
+    pal.style.visibility = 'hidden';
+    onward.hidden = true;
+    $('cardName').textContent = $('cardFact').textContent = '';
+    visit.hidden = false;
+    grow(b, world, 1500);
+    map.classList.add('off');
+    stage.classList.add('cruise');
+    rocket.classList.add('burn');
+    place('visit', 1500);
+    engine(1.8, .4);
+    hintText.textContent = `Flying to ${p.name}`;
+    say(`Let's fly to ${p.name}!`);
+    setTimeout(() => {
+      stage.classList.remove('cruise');
+      rocket.classList.remove('burn');
+      pal.style.visibility = '';
+      if (!reduceMotion) pal.animate([{ transform: 'translate(120%, -60%) scale(.2) rotate(200deg)', opacity: 0 }, { opacity: 1, offset: .3 }, { transform: 'none' }], { duration: 900, easing: 'ease-out' });
+      twinkle();
+      $('cardName').textContent = cap(p.name) + '!';
+      hintText.textContent = 'Tap the planet!';
+      tellFact();
+    }, 2300);
+    setTimeout(() => {
+      if (!seen.has(p.id)) { seen.add(p.id); saveSeen(); }
+      fuel--;
+      busy = false;
+      const all = !unseen().length, back = all || fuel <= 0;
+      $('onwardPic').innerHTML = back ? planetSvg('earth') : '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M14 38h36V16l38 34-38 34V62H14z" fill="#fffdf8" stroke="#2d2440" stroke-width="7" stroke-linejoin="round"/></svg>';
+      $('onwardText').textContent = back ? 'Home' : 'Next planet';
+      onward.hidden = false;
+      onward.dataset.back = back ? '1' : '';
+      onward.classList.remove('call');
+      if (all) { confetti(); fanfare(); say('Hooray! You visited every planet, and the Moon too!'); }
+      idle();
+    }, 6200);
+  }
+
+  function tellFact() {
+    const text = here.facts[fact++ % here.facts.length];
+    $('cardFact').textContent = text;
+    say((fact === 1 ? cap(here.name) + '! ' : '') + text);
+  }
+
+  function jump() {
+    if (reduceMotion) return;
+    if (here.hop) {
+      const [h, s] = here.hop;
+      pal.animate([{ transform: 'none', easing: 'ease-out' }, { transform: `translateY(${-h * 100}%)`, easing: 'ease-in', offset: .5 }, { transform: 'none' }], { duration: s * 1000 });
+    } else pal.animate([{ transform: 'none' }, { transform: 'translateY(-14%) rotate(180deg)' }, { transform: 'rotate(360deg)' }], { duration: 1600, easing: 'ease-in-out' });
+  }
+
+  world.addEventListener('click', () => { wake(); poke(); });
+  pal.addEventListener('click', () => { wake(); if (phase === 'visit' && !busy) { jump(); say(`${cap(pilot.name)}!`); tone(520, 0, .12, .1); tone(780, .08, .2, .1); idle(); } });
+  function poke() {
+    if (phase !== 'visit' || busy) return;
+    again(world, 'wob', 800);
+    jump();
+    chime(fact);
+    tellFact();
+    idle();
+  }
+
+  onward.addEventListener('click', () => { wake(); leave(); });
+  function leave() {
+    if (phase !== 'visit' || busy) return;
+    busy = true;
+    clearTimeout(helpT);
+    const back = !!onward.dataset.back;
+    visit.style.opacity = 0;
+    rocket.classList.add('burn');
+    engine(1.4, .35);
+    setTimeout(() => {
+      visit.hidden = true;
+      visit.style.opacity = '';
+      if (back) flyHome(null); else openMap(900);
+    }, 400);
+  }
+
+  // ---------- Home again ----------
+  function flyHome(b) {
+    if (b && (phase !== 'map' || busy)) return;
+    busy = true;
+    clearTimeout(helpT);
+    phaseIs('home');
+    map.classList.add('off');
+    hintText.textContent = 'Going home';
+    say(fuel > 0 || !unseen().length ? 'Time to fly home to Earth!' : 'The rocket needs more fuel. Time to fly home!');
+    rocket.classList.add('burn');
+    engine(2, .4);
+    // Earth comes closer until its blue sky is all around.
+    here = EARTH;
+    world.innerHTML = planetSvg('earth');
+    pal.style.visibility = 'hidden';
+    onward.hidden = true;
+    $('cardName').textContent = $('cardFact').textContent = '';
+    visit.hidden = false;
+    if (b) grow(b, world, 1200);
+    else if (!reduceMotion) world.animate([{ transform: 'scale(.05)' }, { transform: 'none' }], { duration: 1200, easing: 'ease-out' });
+    place('visit', 1200);
+    setTimeout(() => {
+      if (!reduceMotion) world.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(5)', opacity: 0 }], { duration: 1500, easing: 'ease-in', fill: 'forwards' });
+      stage.classList.remove('in-space');
+      place('above', 1400, 'ease-in');
+    }, 2000);
+    setTimeout(() => {
+      visit.hidden = true;
+      world.getAnimations().forEach(a => a.cancel());
+      rocket.classList.remove('burn');
+      if (!unseen().length) { seen.clear(); saveSeen(); } // every star won: start a fresh map
+      place('above');
+      rocket.classList.add('parachute');
+      stage.classList.add('descend');
+      ground.classList.remove('gone');
+      nums.style.visibility = 'hidden';
+      next = 10; drawSign();
+      place('chute', 1500, 'cubic-bezier(.3, .5, .6, 1)');
+      setTimeout(() => place('pad', 1500, 'cubic-bezier(.4, 0, .4, 1)'), 1500);
+      setTimeout(() => rocket.classList.remove('parachute'), 2200);
+    }, 3600);
+    setTimeout(() => {
+      phaseIs('pad'); // puffs need the pad
+      for (let i = 0; i < 5; i++) puff();
+      noise(0, .4, .2, 300);
+      say(`Welcome home, ${pilot.name}!`);
+      fanfare();
+      confetti();
+    }, 6600);
+    setTimeout(() => { stage.classList.remove('descend'); boardPilot(); twinkle(); newFlight(true); }, 9000);
+  }
+
+  // ---------- A little help ----------
+  // If nobody plays for a while, the next thing to tap waves and says so.
+  function idle() {
+    clearTimeout(helpT);
+    helpT = setTimeout(() => {
+      if (!busy && !document.hidden) {
+        if (phase === 'pad') {
+          if (next) { cue(true); say(`Find ${WORDS[next].toLowerCase()}!`); } else say('Press the red button!');
+        } else if (phase === 'map') {
+          const p = pick(unseen()), b = p && map.querySelector(`[data-id="${p.id}"]`);
+          if (b) { again(b, 'call', 3000); say(`Let's visit ${p.name}!`); }
+        } else if (phase === 'visit') {
+          onward.classList.add('call');
+          say(onward.dataset.back ? "Let's fly home!" : "Let's fly to the next planet!");
+        }
+      }
+      idle();
+    }, 8000);
+  }
+
+  go.addEventListener('click', () => { wake(); blastOff(); });
+
+  // ---------- Keyboard: any key does the next thing ----------
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if (e.key === 'Tab' || e.key === 'Escape' || /^F\d+$/.test(e.key)) return;
+    const at = document.activeElement;
+    if ((e.key === 'Enter' || e.key === ' ') && at?.closest?.('.ctrl, .spot')) return;
+    e.preventDefault();
+    wake();
+    if (busy) return;
+    if (phase === 'pad') { if (next) count(next); else blastOff(); }
+    else if (phase === 'map') { const p = unseen()[0]; if (p) flyTo(p, map.querySelector(`[data-id="${p.id}"]`)); }
+    else if (phase === 'visit') { if (fact < here.facts.length) poke(); else leave(); }
+  });
+
+  // ---------- Confetti ----------
+  const cv = document.getElementById('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 120; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+  addEventListener('resize', layout);
+  document.fonts?.ready.then(layout);
+  boardPilot();
+  newFlight(false);
+  layout();
+  window.__rocket = { FRIENDS, PLANETS, planetSvg, rocketSvg, setPilot: id => { crew.push(FRIENDS.find(f => f.id === id)); boardPilot(); }, state: () => ({ phase, busy, next, flight, fuel, seen: [...seen], pilot: pilot.id }) };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>

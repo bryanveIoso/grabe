@@ -1,0 +1,38 @@
+{
+  "name": "Rocket Countdown",
+  "short_name": "Rocket Countdown",
+  "description": "Count down from 10, blast off, and visit the Moon and the planets.",
+  "id": "/rocket/",
+  "start_url": "/rocket/",
+  "scope": "/rocket/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1b1c4b",
+  "theme_color": "#1b1c4b",
+  "icons": [
+    {
+      "src": "/rocket/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/rocket/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/rocket/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/rocket/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
