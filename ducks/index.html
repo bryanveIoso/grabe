@@ -1,0 +1,1274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- no-zoom: stops pinch, double-tap and ctrl/wheel zoom, iOS Safari included. Keep this block in every game page. -->
+<style>html{touch-action:pan-x pan-y}</style>
+<script>
+(function(){
+  function stop(e){ if (e.cancelable) e.preventDefault(); }
+  ['gesturestart','gesturechange','gestureend','dblclick'].forEach(function(t){ document.addEventListener(t, stop, {passive:false}); });
+  document.addEventListener('touchmove', function(e){ if (e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) stop(e); }, {passive:false});
+  document.addEventListener('wheel', function(e){ if (e.ctrlKey) stop(e); }, {passive:false});
+  document.addEventListener('keydown', function(e){ if ((e.ctrlKey || e.metaKey) && /^[=+\-_0]$/.test(e.key)) stop(e); });
+})();
+</script>
+<title>Find the Ducks · A 3D toy town</title>
+<meta name="description" content="Walk Mochi the cat around a 3D toy town, find the hiding ducklings and take them home to Mama Duck.">
+<meta name="theme-color" content="#8ee9e6">
+<link rel="icon" href="/ducks/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/ducks/apple-touch-icon.png">
+<link rel="manifest" href="/ducks/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Find the Ducks">
+<meta name="application-name" content="Find the Ducks">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/ducks/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/ducks/">
+<meta property="og:title" content="Find the Ducks · A 3D toy town">
+<meta property="og:description" content="The ducklings are hiding all over Toy Town. Can you find them?">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&display=swap">
+<style>
+/* A 3D toy town. Tap the ground and Mochi the cat walks there; drag to turn the view, pinch to zoom. Ducklings hide around the
+   town; walk up to one and it joins the parade. When all are found, take them home to Mama Duck. */
+:root {
+  --ink: #3b2418;
+  --face: #fff6e6;
+  --rim: #ffb21a;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+html { box-sizing: border-box; height: 100%; background: #8ee9e6; }
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  height: 100%; margin: 0; overflow: hidden; color: var(--ink); font-family: var(--font-ui);
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+/* Blurred top and bottom edges make the town look like a tiny model */
+.soft { position: fixed; inset: 0 0 auto; height: 24%; pointer-events: none; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); -webkit-mask: linear-gradient(#000 20%, transparent); mask: linear-gradient(#000 20%, transparent); }
+.low-soft { inset: auto 0 0; height: 18%; -webkit-mask: linear-gradient(transparent, #000 85%); mask: linear-gradient(transparent, #000 85%); }
+.plain .soft { display: none; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; }
+.stage {
+  position: fixed; inset: 0; pointer-events: none;
+  display: flex; flex-direction: column; justify-content: space-between;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
+}
+.stage button, .stage a { pointer-events: auto; }
+
+/* Top bar (same as the other games), with one little duck for each duckling to find */
+.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.count {
+  display: flex; flex-wrap: wrap; gap: 2px 4px; margin: 0; padding: 6px 12px; min-height: 44px; align-items: center;
+  border: 4px solid var(--ink); border-radius: 26px; background: var(--face); box-shadow: 0 5px 0 rgba(59, 36, 24, .3); list-style: none;
+}
+.count svg { display: block; width: clamp(26px, 5vmin, 40px); height: auto; color: #b9b5c6; }
+.count .got svg { color: #ffd02e; animation: got .6s cubic-bezier(.3, 1.8, .5, 1); }
+.count .eye, .count .beak { display: none; }
+.count .got .eye, .count .got .beak { display: inline; }
+@keyframes got { from { transform: scale(2.4) rotate(-20deg); } }
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 4px solid var(--ink); border-radius: 999px; background: var(--face); box-shadow: 0 4px 0 rgba(59, 36, 24, .3);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap; text-decoration: none;
+}
+.ctrl:hover { background: #fff; }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+[hidden] { display: none !important; }
+@media (max-width: 860px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 8px; }
+}
+
+/* What to do now, and the "where are they?" button */
+.low { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; }
+.tell {
+  display: flex; align-items: center; gap: 14px; margin: 0; padding: 10px 22px 10px 12px; border: 5px solid var(--ink); border-radius: 26px; background: #ffd23d; box-shadow: 0 6px 0 rgba(59, 36, 24, .3);
+  font: 600 clamp(20px, 3.6vmin, 32px)/1.2 var(--font-display); text-wrap: balance; transition: opacity .3s;
+}
+.tell.off { opacity: 0; }
+.tell svg { flex: none; width: 1.9em; height: 1.9em; }
+.where {
+  flex: none; display: grid; place-items: center; width: clamp(76px, 14vmin, 112px); aspect-ratio: 1; margin-left: auto;
+  border: 5px solid var(--ink); border-radius: 50%; background: var(--rim); box-shadow: 0 6px 0 rgba(59, 36, 24, .35); color: #fff; cursor: pointer;
+}
+.where:active { transform: translateY(5px); box-shadow: 0 1px 0 rgba(59, 36, 24, .35); }
+.where svg { width: 66%; height: auto; }
+
+/* Start and finish cards */
+.card { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: clamp(12px, 3vmin, 26px); padding: 70px 18px 18px; text-align: center; pointer-events: none; }
+.card h1, .card h2 {
+  margin: 0; font: 700 clamp(44px, 11vmin, 112px)/1 var(--font-display); color: #fff; text-wrap: balance;
+  -webkit-text-stroke: clamp(8px, 1.8vmin, 16px) var(--ink); paint-order: stroke fill;
+}
+.go {
+  display: grid; place-items: center; width: clamp(120px, 26vmin, 210px); aspect-ratio: 1; border: 7px solid var(--ink); border-radius: 50%;
+  background: #ffc21f; box-shadow: 0 9px 0 rgba(59, 36, 24, .35); color: #fff; cursor: pointer; animation: beat 1.5s ease-in-out infinite;
+}
+/* Leave the middle free: the ducklings are swimming there */
+#done { align-content: space-between; padding-bottom: 26px; }
+@media (max-aspect-ratio: 1) { #done { padding-bottom: 150px; } }
+#done .go { width: clamp(100px, 19vmin, 150px); }
+#done h2 { font-size: clamp(40px, 9vmin, 88px); }
+.go svg { width: 56%; }
+.how { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; margin: 6px 0 0; padding: 8px 20px; border: 4px solid var(--ink); border-radius: 26px; background: var(--face); font: 800 clamp(14px, 2.2vmin, 18px)/1.3 var(--font-ui); }
+@keyframes beat { 50% { transform: scale(1.07); } }
+.oops { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 20px; text-align: center; font: 600 22px/1.3 var(--font-display); }
+@media (prefers-reduced-motion: reduce) { .go, .count .got svg { animation: none; } }
+</style>
+</head>
+<body>
+<canvas id="view" role="img" aria-label="A 3D toy town. Tap the ground to walk Mochi the cat."></canvas>
+<div class="soft" aria-hidden="true"></div><div class="soft low-soft" aria-hidden="true"></div>
+<div class="stage">
+  <header class="top">
+    <ul class="count" id="count" aria-label="Ducklings found" hidden></ul>
+    <span></span>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+  <div class="card" id="title">
+    <h1>Find the Ducks</h1>
+    <button class="go" id="goBtn" type="button" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12.500-7.500z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg></button>
+    <p class="how"><span>Tap to walk</span><span>Drag to look around</span><span>Pinch to zoom</span></p>
+  </div>
+  <div class="card" id="done" hidden>
+    <h2>You did it!</h2>
+    <button class="go" id="againBtn" type="button" aria-label="Play again"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-3-6.200"/><path d="M20 2.500v5.500h-5.500"/></svg></button>
+  </div>
+  <div class="low">
+    <p class="tell off" id="tell"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="10" fill="#fff6e6" stroke="#3b2418" stroke-width="3"/><path d="M9 9l7 5h8l7-5v14c0 6-5 9-11 9S9 29 9 23z" fill="#ff9f45"/><circle cx="15.500" cy="20" r="1.900" fill="#3b2418"/><circle cx="24.500" cy="20" r="1.900" fill="#3b2418"/><path d="M18.500 23.500h3l-1.500 1.800z" fill="#e2506c"/></svg><span aria-live="polite"></span></p>
+    <button class="where" id="whereBtn" type="button" aria-label="Where are the ducks?" hidden>
+      <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 36c8 3 14 0 17-5-6-9-2-21 9-21 9 0 14 7 12 15l10 2c-1 5-5 7-10 7 6 14-3 23-17 23C15 57 6 49 6 36z" fill="#fff"/><circle cx="36" cy="20" r="3" fill="#3b2418"/><path d="M47 9l6-5M52 16l8-2" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</div>
+<script type="module">
+import {
+  WebGLRenderer, Scene, PerspectiveCamera, Color, Fog, HemisphereLight, DirectionalLight, Mesh, Group, InstancedMesh,
+  Sprite, SpriteMaterial, CanvasTexture, SRGBColorSpace, PCFShadowMap, MeshStandardMaterial, MeshBasicMaterial,
+  SphereGeometry, CylinderGeometry, ConeGeometry, TorusGeometry, CircleGeometry, RingGeometry, BoxGeometry,
+  BufferAttribute, Vector2, Vector3, Matrix4, Quaternion, Euler, Box3, Raycaster, Plane, RepeatWrapping, DynamicDrawUsage, mergeGeometries, RoundedBoxGeometry,
+} from '/ducks/three.min.js';
+
+const $ = id => document.getElementById(id);
+const view = $('view'), soundBtn = $('soundBtn'), fsBtn = $('fsBtn'), tell = $('tell');
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.random() * a.length | 0];
+const ease = (rate, dt) => 1 - Math.exp(-rate * dt); // the same smoothing at any frame rate
+const turnTo = (from, to, k) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+// ---------- Sound ----------
+let soundOn = true;
+try { soundOn = localStorage.getItem('ducks-sound') !== 'off'; } catch {}
+let actx = null;
+function wake() {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+  } catch {}
+}
+function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine', slide = 0) {
+  if (!soundOn || !actx) return;
+  try {
+    const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + .015);
+    g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+    o.connect(g).connect(actx.destination);
+    o.start(t); o.stop(t + dur + .05);
+  } catch {}
+}
+const sounds = {
+  quack: (vol = .07, up = 1) => [0, .17].forEach(a => { tone(620 * up, a, .13, vol, 'sawtooth', 380 * up); tone(1240 * up, a, .1, vol * .4, 'square', 800 * up); }),
+  meow: () => { tone(520, 0, .2, .1, 'triangle', 880); tone(880, .18, .34, .1, 'triangle', 470); },
+  bell: () => { tone(2100, 0, .25, .035); tone(3150, 0, .18, .02); },
+  found: () => [523.25, 659.25, 783.99, 1046.5].forEach((f, k) => tone(f, k * .08, .35, .12)),
+  boing: () => tone(170, 0, .4, .14, 'triangle', 560),
+  splash: () => { tone(900, 0, .16, .07, 'sine', 240); tone(1300, .05, .2, .05, 'sine', 320); },
+  toot: () => [0, .3].forEach((a, k) => [392, 494].forEach(f => tone(f, a, k ? .55 : .2, .07, 'square'))),
+  win: () => [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, k) => tone(f, k * .13, .45, .13, 'triangle')),
+};
+const canSpeak = 'speechSynthesis' in window;
+let voice = null;
+function pickVoice() {
+  try {
+    const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+    voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name)) || en.find(v => v.default) || en[0] || null;
+  } catch {}
+}
+if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+const hush = () => { if (canSpeak) { try { speechSynthesis.cancel(); } catch {} } };
+function speak(text) {
+  if (!soundOn || !canSpeak) return;
+  hush();
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+    u.rate = .88; u.pitch = 1.25;
+    speechSynthesis.speak(u);
+  } catch {}
+}
+let tellTimer;
+// Show a line at the bottom and say it out loud.
+function say(text, stay = 5) {
+  tell.lastElementChild.textContent = text;
+  tell.classList.remove('off');
+  clearTimeout(tellTimer);
+  tellTimer = setTimeout(() => tell.classList.add('off'), stay * 1000);
+  speak(text);
+}
+function setSound(on) {
+  soundOn = on;
+  soundBtn.setAttribute('aria-pressed', String(on));
+  soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+  if (!on) hush();
+  try { localStorage.setItem('ducks-sound', on ? 'on' : 'off'); } catch {}
+}
+setSound(soundOn);
+soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) sounds.found(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); });
+
+// ---------- Full screen ----------
+if (!document.fullscreenEnabled) fsBtn.hidden = true;
+fsBtn.addEventListener('click', async () => {
+  wake();
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+  } catch {}
+});
+document.addEventListener('fullscreenchange', () => {
+  const on = !!document.fullscreenElement;
+  fsBtn.setAttribute('aria-pressed', String(on));
+  fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+});
+
+// ---------- Drawing ----------
+let renderer;
+try { renderer = new WebGLRenderer({ canvas: view, antialias: true }); } catch {
+  document.querySelector('.stage').insertAdjacentHTML('beforeend', '<p class="oops">This browser can\'t show the 3D town. Try updating it, or open the game on another device.</p>');
+  $('title').hidden = true;
+  throw new Error('No WebGL');
+}
+const SKY = '#a5efec';
+let sharp = Math.min(devicePixelRatio || 1, 2);
+renderer.setPixelRatio(sharp);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = PCFShadowMap;
+const scene = new Scene();
+scene.background = new Color(SKY);
+scene.fog = new Fog(SKY, 60, 150);
+const camera = new PerspectiveCamera(38, 1, .5, 240);
+scene.add(new HemisphereLight('#eef4ff', '#8f9ff0', 1.65));
+const sun = new DirectionalLight('#fff1d8', 2.5);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 90 });
+sun.shadow.normalBias = .04;
+scene.add(sun, sun.target);
+
+// A Kit collects simple toy shapes in different colours and turns them into one mesh.
+// Boxes, cylinders and cones stand on y; balls and rings are centred on it.
+class Kit {
+  parts = [];
+  add(geo, color, x, y, z, o = {}) {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    g.deleteAttribute('uv');
+    g.applyMatrix4(new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(o.rx || 0, o.ry || 0, o.rz || 0)), new Vector3(o.sx || 1, o.sy || 1, o.sz || 1)));
+    if (o.flat) { g.deleteAttribute('normal'); g.computeVertexNormals(); }
+    const c = new Color(color), a = new Float32Array(g.attributes.position.count * 3);
+    for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; }
+    g.setAttribute('color', new BufferAttribute(a, 3));
+    this.parts.push(g);
+    return this;
+  }
+  box(w, h, d, c, x, y, z, o = {}) { return this.add(new RoundedBoxGeometry(w, h, d, 2, Math.min(o.r ?? .12, w / 2.05, h / 2.05, d / 2.05)).translate(0, h / 2, 0), c, x, y, z, o); }
+  cyl(top, bottom, h, c, x, y, z, o = {}) { return this.add(new CylinderGeometry(top, bottom, h, o.n || 18).translate(0, h / 2, 0), c, x, y, z, o); }
+  cone(r, h, c, x, y, z, o = {}) { return this.add(new ConeGeometry(r, h, o.n || 18).translate(0, h / 2, 0), c, x, y, z, o); }
+  ball(r, c, x, y, z, o = {}) { return this.add(new SphereGeometry(r, o.n || 16, 12), c, x, y, z, o); }
+  ring(r, thick, c, x, y, z, o = {}) { return this.add(new TorusGeometry(r, thick, 10, 24, o.arc || TAU), c, x, y, z, o); }
+  mesh(o = {}) {
+    const m = new Mesh(mergeGeometries(this.parts), new MeshStandardMaterial({ vertexColors: true, roughness: .62, ...o }));
+    m.castShadow = m.receiveShadow = true;
+    return m;
+  }
+}
+
+// ---------- The town ----------
+// x goes right, z comes towards you. Mochi can walk anywhere in EDGE that isn't blocked.
+const EDGE = { x: 25.5, z: 19.5 };
+const HOME = { x: 16, z: 13.2, rx: 5.2, rz: 4 }; // the pond
+const props = [];    // things standing in the town: { mesh, x, z, w, d, name, act, wob }
+const POP = 6;       // how strongly a tapped thing wobbles
+function place(mesh, x, z, o = {}) {
+  mesh.position.set(x, 0, z);
+  mesh.rotation.y = o.ry || 0;
+  scene.add(mesh);
+  mesh.updateMatrixWorld(true);
+  const p = { mesh, x, z, w: 0, d: 0, round: false, solid: true, wob: 0, spin: 0, fade: 1, box: new Box3().setFromObject(mesh), ...o };
+  props.push(p);
+  return p;
+}
+
+// The island is made of 4 metre toy tiles, seen here from above (north is up):
+// H house lot, p paving, r road, x crossing, g grass
+const MAP = [
+  'HHpHggggHHpHH',
+  'pppppgggppppp',
+  'rrrrxrrrxrrrr',
+  'ppppppppppppp',
+  'ppppppppppppp',
+  'ppppppppppppp',
+  'rrrrxrrrxrrrr',
+  'ggggppppggggg',
+  'ggggppppggggg',
+  'HHpHgHHpggggg',
+];
+const TILE = 4;
+const ground = new Kit();
+ground.box(53.4, 1.3, 41.4, '#3f7fae', 0, -1.55, 0, { r: .3 });
+MAP.forEach((row, j) => [...row].forEach((t, i) => {
+  const x = (i - 6) * TILE, z = (j - 4.5) * TILE;
+  if (t === 'r' || t === 'x') {
+    ground.box(3.9, .5, 3.9, '#a3a4c0', x, -.5, z, { r: .1 });
+    if (t === 'r') for (const s of [-1, 1]) ground.box(.85, .02, .2, '#ffe52e', x + s, -.005, z, { r: .005 });
+    else for (let k = 0; k < 4; k++) ground.box(.46, .02, 3.1, '#fff', x - 1.35 + k * .9, -.005, z, { r: .005 });
+  } else if (t === 'g') {
+    ground.box(3.9, .5, 3.9, '#b3e07c', x, -.5, z, { r: .1 });
+    for (let k = 0; k < 5; k++) ground.box(.9, .02, .9, pick(['#c1e98d', '#a6d76f']), x + (Math.random() * 4 | 0) * .9 - 1.35, -.012, z + (Math.random() * 4 | 0) * .9 - 1.35, { r: .005 });
+  } else for (const a of [-1, 1]) for (const b of [-1, 1]) ground.box(1.9, .5, 1.9, '#e6e4e6', x + a * .98, -.5, z + b * .98, { r: .08 });
+}));
+ground.cyl(1, 1, .1, '#fff0c9', HOME.x, -.05, HOME.z, { n: 44, sx: HOME.rx + .7, sz: HOME.rz + .7 });
+for (let i = 0; i < 60; i++) { // flowers on the grass
+  const x = rnd(-25, 25), z = rnd(-19, 19);
+  if (MAP[Math.floor(z / TILE + 5)]?.[Math.floor(x / TILE + 6.5)] !== 'g' || Math.hypot((x - HOME.x) / (HOME.rx + 1), (z - HOME.z) / (HOME.rz + 1)) < 1) continue;
+  const c = pick(['#ff8fb1', '#ffffff', '#ffd84d', '#c79bff']);
+  ground.cyl(.03, .03, .28, '#4fae55', x, 0, z, { n: 5 });
+  for (let k = 0; k < 5; k++) ground.ball(.085, c, x + Math.cos(k * TAU / 5) * .11, .3, z + Math.sin(k * TAU / 5) * .11, { n: 6, sy: .6 });
+  ground.ball(.07, '#ffb21a', x, .33, z, { n: 6 });
+}
+// Strings of little flags over the square
+for (const z of [-7.7, 3.7]) {
+  const y = t => 3.9 - Math.sin(t * Math.PI) * 1; // each string sags in the middle
+  for (let s = 0; s < 3; s++) {
+    const x0 = -24 + s * 16;
+    for (const x of s === 2 ? [x0, x0 + 16] : [x0]) ground.cyl(.06, .08, 4, '#5a4436', x, 0, z, { n: 8 });
+    for (let k = 0; k < 16; k++) {
+      const a = y(k / 16), b = y((k + 1) / 16);
+      ground.box(1.02, .035, .035, '#5a4436', x0 + k + .5, (a + b) / 2, z, { rz: Math.atan2(b - a, 1), r: .01 });
+      if (k) ground.cone(.19, .36, ['#ff6b5e', '#ffd32e', '#4bb8f0', '#5fce6d'][k % 4], x0 + k, a, z, { n: 3, rx: Math.PI, sz: .25, flat: true });
+    }
+  }
+}
+const groundMesh = ground.mesh({ roughness: .85 });
+scene.add(groundMesh);
+
+// Bright shallow sea with sparkles that drift along
+const seaMap = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#86e9e6'; g.fillRect(0, 0, 512, 512);
+  const blob = (x, y, rx, ry, color, a) => { for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) { g.globalAlpha = a; g.fillStyle = color; g.beginPath(); g.ellipse(x + ox, y + oy, rx, ry, 0, 0, TAU); g.fill(); } };
+  for (let i = 0; i < 70; i++) blob(rnd(0, 512), rnd(0, 512), rnd(20, 70), rnd(5, 14), i % 2 ? '#9cf4ee' : '#74dfe2', .35);
+  for (let i = 0; i < 26; i++) blob(rnd(0, 512), rnd(0, 512), rnd(4, 9), rnd(1.5, 3), '#fff4ec', .85);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.repeat.set(11, 11); t.anisotropy = 4;
+  return t;
+})();
+const sea = new Mesh(new CircleGeometry(170, 40), new MeshBasicMaterial({ map: seaMap }));
+sea.rotation.x = -Math.PI / 2; sea.position.y = -1.2;
+scene.add(sea);
+
+const DARK = '#3a2a2e', WOOD = '#ee9a3d', GLASS = '#3f86c4';
+// A building: wall and roof colours, floors, what's on the roof, and a striped awning if it's a shop
+const WALLS = { lilac: ['#c9c6ec', '#e6e6f7'], peach: ['#ffcf8a', '#ffe7b3'], mint: ['#9ee0b6', '#c5f0dc'], lime: ['#d3e88c', '#e9f3b4'], pink: ['#ffc0cb', '#ffe0e4'], sky: ['#a9d8f5', '#d3eefb'] };
+function house(x, z, tone, floors, top, awning) {
+  const k = new Kit(), [wall, roof] = WALLS[tone], w = 3.4, d = 3.3, h = .5 + floors * 1.35, f = d / 2;
+  k.box(w, h, d, wall, 0, 0, 0, { r: .16 }).box(w + .3, .26, d + .3, roof, 0, h - .05, 0, { r: .1 });
+  for (let n = 0; n < floors; n++) {
+    const y = .65 + n * 1.35;
+    for (const s of [-1, 1]) {
+      if (n || !awning) k.box(.66, .7, .1, GLASS, s * .85, y, f, { r: .03 });
+      k.box(.66, .7, .1, GLASS, s * .85, y, -f, { r: .03 });
+      for (const t of [-1, 1]) k.box(.1, .7, .66, GLASS, t * w / 2, y, s * .75, { r: .03 });
+    }
+  }
+  k.box(.8, 1.25, .12, '#94512b', 0, 0, f, { r: .04 }).ball(.06, '#ffd84d', .25, .62, f + .1, { n: 8 });
+  if (awning) {
+    for (const s of [-1, 1]) k.box(.75, .6, .1, GLASS, s * 1.05, .45, f, { r: .03 });
+    for (let i = 0; i < 5; i++) k.box(.64, .1, .95, i % 2 ? '#fff' : awning, -1.28 + i * .64, 1.42, f + .4, { rx: .35, r: .03 });
+  }
+  if (top === 'plants') { k.box(1.7, .36, .62, WOOD, 0, h + .2, .3, { r: .05 }); for (let i = -1; i < 2; i++) k.ball(.3, '#8fd94a', i * .5, h + .72, .3, { n: 12 }); }
+  if (top === 'tank') k.cyl(.42, .42, .95, '#6b4a3c', .5, h + .2, -.2).cone(.62, .7, '#6f8df0', .5, h + 1.15, -.2);
+  if (top === 'fan') k.box(.9, .5, .75, '#fbf6f0', -.4, h + .2, 0, { r: .06 }).cyl(.25, .25, .06, '#b9b5c6', -.4, h + .7, 0);
+  return place(k.mesh(), x, z, { w: w / 2, d: d / 2, act: 'door', high: h, ry: z > 0 ? Math.PI : 0 });
+}
+house(-24, -18, 'lilac', 2, 'plants'); house(-20, -18, 'peach', 2, 'fan', '#ff9fd0'); house(-12, -18, 'mint', 3, 'plants');
+house(8, -18, 'lime', 2, 'tank', '#ffb62e'); const LOW = house(12, -18, 'sky', 1, '', '#ff6b5e'); house(20, -18, 'pink', 3, 'fan'); house(24, -18, 'lilac', 2, 'tank', '#5fce6d');
+house(-24, 18, 'peach', 2, 'tank'); house(-20, 18, 'mint', 1, 'plants', '#4bb8f0'); house(-12, 18, 'lilac', 2, 'fan', '#ff6b5e'); house(-4, 18, 'pink', 1, 'plants', '#ffb62e'); house(0, 18, 'lime', 2, 'fan');
+
+function tree(x, z, kind = 0) {
+  const k = new Kit(), c = ['#7fd04b', '#ffa52e', '#ff9fc0', '#43b87a'][kind];
+  k.cyl(.17, .24, 1.3, '#94512b', 0, 0, 0, { n: 10 });
+  if (kind === 3) k.cone(1.15, 2.5, c, 0, .8, 0, { n: 9, flat: true });
+  else k.ball(1.15, c, 0, 2.05, 0, { n: 18 }).ball(.62, c, .75, 1.75, .3);
+  return place(k.mesh(), x, z, { round: true, w: .45, act: 'shake' });
+}
+function bush(x, z) {
+  const k = new Kit();
+  k.ball(.72, '#7fd04b', 0, .5, 0).ball(.56, '#8fd94a', .72, .4, .08).ball(.56, '#8fd94a', -.72, .4, .05);
+  for (let i = 0; i < 5; i++) k.ball(.1, '#ff7fa5', -.9 + i * .45, .6 + (i % 2) * .24, .55, { n: 8 });
+  return place(k.mesh(), x, z, { w: 1.15, d: .55, act: 'shake' });
+}
+function stall(x, z, stripe, goods) {
+  const k = new Kit();
+  k.box(3, .95, 1.4, WOOD, 0, 0, 0, { r: .08 }).box(3.04, .16, 1.44, '#c96f22', 0, .3, 0, { r: .04 });
+  for (const s of [-1, 1]) for (const t of [-.6, .6]) k.cyl(.06, .06, t < 0 ? 2.38 : 2.1, DARK, s * 1.4, 0, t, { n: 8 });
+  for (let i = 0; i < 5; i++) k.box(.68, .1, 2.2, i % 2 ? '#fff' : stripe, -1.36 + i * .68, 2.25, .1, { rx: .24, r: .04 });
+  for (let b = -1; b < 2; b++) for (let i = 0; i < 6; i++) {
+    const gx = b * .95 - .25 + (i % 3) * .25, gz = -.15 + (i / 3 | 0) * .4;
+    if (goods === 'fish') k.ball(.19, ['#7ab8e8', '#ff9d7a', '#a7dfd3'][b + 1], gx, 1.03, gz, { sx: .7, sy: .5, sz: 1.3, n: 10 });
+    else if (goods === 'flowers') k.ball(.17, pick(['#ff6f91', '#ffd84d', '#c79bff', '#fff']), gx, 1.1, gz, { n: 8 });
+    else k.ball(.18, goods === 'mangoes' ? '#ffb62e' : ['#ff5b5b', '#8fd94a', '#a873e8'][b + 1], gx, 1.06, gz, { n: 10 });
+  }
+  return place(k.mesh(), x, z, { w: 1.55, d: .75, act: 'shake' });
+}
+const S1 = stall(-12, -5, '#ff6b5e', 'mangoes'), S2 = stall(-19, -1.4, '#4bb8f0', 'fish'), S3 = stall(10.5, -1.8, '#5fce6d', 'flowers');
+stall(-9, 1.6, '#ffd32e', 'fruit'); stall(19, -4.6, '#ff6b5e', 'fruit'); stall(18.4, 1, '#4bb8f0', 'fish');
+
+const tower = (() => {
+  const k = new Kit();
+  k.box(2.4, 4.6, 2.4, '#e6e6f7', 0, 0, 0, { r: .16 }).box(2.8, .3, 2.8, '#fff', 0, 4.5, 0, { r: .1 }).cone(1.75, 1.9, '#6f8df0', 0, 4.8, 0, { n: 4, ry: Math.PI / 4, flat: true }).ball(.2, '#ffd32e', 0, 6.8, 0);
+  k.cyl(.85, .85, .14, WOOD, 0, 3.4, 1.17, { rx: Math.PI / 2, n: 26 }).cyl(.7, .7, .18, '#fff', 0, 3.4, 1.17, { rx: Math.PI / 2, n: 26 });
+  k.box(.09, .5, .06, DARK, 0, 3.4, 1.36, { r: .02 }).box(.09, .36, .06, DARK, 0, 3.4, 1.36, { rz: -1.2, r: .02 }).box(.9, 1.5, .12, '#94512b', 0, 0, 1.2, { r: .05 });
+  return place(k.mesh(), 0, -17.4, { w: 1.25, d: 1.25, act: 'clock' });
+})();
+
+const crate = (x, z, ry = 0) => place(new Kit().box(1.5, 1, 1.2, WOOD, 0, 0, 0, { r: .06 }).box(1.54, .16, 1.24, '#c96f22', 0, .3, 0, { r: .03 }).box(1.6, .14, 1.3, '#ffbf62', 0, .95, 0, { r: .05 }).mesh(), x, z, { ry, w: .85, d: .75, act: 'shake' });
+const BOX = crate(-5.6, -6); crate(14, 2.2, .3); crate(-6.4, 11.4, -.2); crate(4.4, -14.4 + .4, .2);
+function basket(x, z) {
+  const k = new Kit().cyl(.85, .62, .6, '#7d4c2c', 0, 0, 0).ring(.84, .1, '#94603a', 0, .6, 0, { rx: Math.PI / 2 });
+  for (let i = 0; i < 7; i++) k.ball(.25, i % 3 ? '#ffc42e' : '#ffa52e', i ? Math.cos(i) * .48 : 0, i ? .68 : .84, i ? Math.sin(i) * .48 : 0, { n: 10 });
+  return place(k.mesh(), x, z, { round: true, w: .85, act: 'shake' });
+}
+const BASKET = basket(5, 1.4); basket(-23, -5.6); basket(1.6, 11);
+function bench(x, z) {
+  const k = new Kit().box(2.2, .14, .6, WOOD, 0, .5, 0, { r: .04 }).box(2.2, .4, .12, WOOD, 0, .8, -.3, { r: .04 });
+  for (const s of [-1, 1]) k.box(.14, .5, .5, DARK, s * .85, 0, 0, { r: .03 });
+  return place(k.mesh(), x, z, { w: 1.1, d: .4, act: 'shake' });
+}
+const BENCH = bench(-4.6, 1.6); bench(5, -6); bench(22.6, -1.6);
+
+const bus = (() => {
+  const k = new Kit();
+  k.box(4.6, 1.75, 2, '#ffcf33', 0, .4, 0, { r: .35 }).box(4.64, .22, 2.04, WOOD, 0, .95, 0, { r: .08 }).box(4, .3, 1.6, '#fff6e4', 0, 2.05, 0);
+  for (let i = 0; i < 4; i++) k.box(.72, .6, 2.06, GLASS, -1.55 + i * .95, 1.35, 0, { r: .08 });
+  for (const x of [-1.4, 1.4]) for (const s of [-1, 1]) k.cyl(.45, .45, .3, DARK, x, .45, s * .95 - .15, { rx: Math.PI / 2 }).cyl(.2, .2, .34, '#fff', x, .45, s * .95 - .17, { rx: Math.PI / 2 });
+  k.ball(.17, '#fff', 2.28, .75, .6).ball(.17, '#fff', 2.28, .75, -.6);
+  return place(k.mesh(), 15, -10, { w: 2.35, d: 1.05, act: 'beep' });
+})();
+
+const FX = 0, FZ = -2;
+const fountain = place(new Kit().cyl(2, 2.15, .6, '#d9ddf0', 0, 0, 0, { n: 32 }).ring(1.98, .17, '#fff', 0, .6, 0, { rx: Math.PI / 2 }).cyl(1.85, 1.85, .05, '#6bcff5', 0, .58, 0, { n: 32 }).cyl(.25, .4, 1.5, '#d9ddf0', 0, .3, 0).cyl(.9, .3, .3, '#fff', 0, 1.6, 0).cyl(.78, .78, .05, '#6bcff5', 0, 1.88, 0).mesh(), FX, FZ, { round: true, w: 2.2, act: 'splash' });
+
+const SLIDE = place((() => {
+  const k = new Kit();
+  for (const [x, z] of [[-1.5, -.5], [-1.5, .5], [-.6, -.5], [-.6, .5]]) k.cyl(.08, .08, 2.7, '#4bb8f0', x, 0, z, { n: 8 });
+  k.box(1.15, .16, 1.2, '#ffcf33', -1.05, 1.65, 0).cone(1, .8, '#ff6b5e', -1.05, 2.6, 0, { n: 4, ry: Math.PI / 4, flat: true });
+  for (let i = 0; i < 5; i++) k.box(.1, .08, .9, '#fff', -1.85 + i * .08, .25 + i * .3, 0, { r: .03 });
+  k.box(2.7, .12, .95, '#ff6f91', .7, .9, 0, { rz: -.62, r: .05 });
+  for (const s of [-1, 1]) k.box(2.7, .3, .1, '#ff9fb8', .7, .93, s * .5, { rz: -.62, r: .04 });
+  return k.mesh();
+})(), -21, 11.6, { w: 2, d: .75, act: 'boing' });
+const TRAMP = { x: -15, z: 13, r: 1.6 };
+const trampoline = place(new Kit().ring(1.55, .16, '#8a63d2', 0, .42, 0, { rx: Math.PI / 2 }).cyl(1.45, 1.45, .06, '#3a4a8c', 0, .39, 0, { n: 30 }).cyl(.6, .6, .07, '#ff9fb8', 0, .4, 0, { n: 24 })
+  .cyl(.09, .09, .42, '#8a63d2', 1.3, 0, .8).cyl(.09, .09, .42, '#8a63d2', -1.3, 0, .8).cyl(.09, .09, .42, '#8a63d2', 1.3, 0, -.8).cyl(.09, .09, .42, '#8a63d2', -1.3, 0, -.8).mesh(), TRAMP.x, TRAMP.z, { solid: false, w: 1.6, d: 1.6, act: 'walk' });
+const CART = place(new Kit().box(1.7, .6, 1.2, '#ff6b5e', 0, .5, 0).box(1.4, .1, .95, '#8a4a34', 0, 1.02, 0).cyl(.42, .42, .16, '#fff6e4', -.7, .42, .58, { rx: Math.PI / 2 }).cyl(.42, .42, .16, '#fff6e4', .7, .42, .58, { rx: Math.PI / 2 }).box(1.3, .1, .1, WOOD, 1.35, .8, 0, { rz: .3 }).mesh(), 8.4, 10.2 - 8.6, { w: 1.1, d: .75, act: 'shake' });
+const ROCK = place(new Kit().ball(1, '#b4b7cf', 0, .45, 0, { sy: .85 }).ball(.6, '#c6c9dc', .85, .3, .2).ball(.4, '#d3d5e4', -.85, .2, .3).mesh(), 23.6, 11.8, { w: 1.3, d: .8, act: 'shake' });
+const APPLE = tree(-7.4, -16.6, 1), PINK = tree(6.6, -13.6, 2);
+tree(-3.6, -18.2, 0); tree(3.6, -18.4, 3); tree(-24.2, 14.4, 0); tree(-17.6, 9.4, 1); tree(-8, 18.4, 3); tree(-10.2, 14.6, 1); tree(24, 17, 1); tree(8.6, 18.4, 0); tree(21, 18.6, 3); tree(9, 9, 2);
+const B = [bush(-4.4, -14.6), bush(-11.8, 10.4), bush(24, -13.2), bush(-22, -13.4)];
+
+// People who live here. Tap one and they wave.
+function person(x, z, shirt, hair, skin, ry) {
+  const k = new Kit();
+  for (const s of [-1, 1]) k.box(.24, .5, .28, '#4a4460', s * .15, 0, 0, { r: .08 }).ball(.065, DARK, s * .17, 1.36, .43, { n: 10 }).ball(.07, '#ff9f9f', s * .3, 1.24, .36, { n: 8, sz: .5 });
+  k.box(.66, .68, .46, shirt, 0, .42, 0, { r: .2 }).ball(.47, skin, 0, 1.36, 0).ball(.5, hair, 0, 1.46, -.07, { sy: .92 }).ball(.13, skin, -.42, .62, .08);
+  const m = k.mesh(), arm = new Kit().box(.2, .44, .22, shirt, 0, 0, 0, { r: .09 }).ball(.12, skin, 0, .48, 0).mesh();
+  arm.position.set(.36, .98, .03); arm.rotation.z = -2.7;
+  m.add(arm);
+  return Object.assign(place(m, x, z, { round: true, w: .5, act: 'wave', ry }), { arm, hi: 0 });
+}
+person(-13.6, -1.6, '#ffd32e', '#3b2a2a', '#f1c09a', .5); person(8, -6, '#ff8fbf', '#5b3a2a', '#c98a5e', -.3); person(3, 9.6, '#5fce6d', '#2e6f9e', '#e0a878', .2); person(-1.6, -13.8, '#4bb8f0', '#7c7a86', '#8a5a3c', .1);
+
+// The pond, with Mama Duck in the middle and a little pier
+const water = new Mesh(new CircleGeometry(1, 48), new MeshStandardMaterial({ color: '#5cc9f3', roughness: .25 }));
+water.rotation.x = -Math.PI / 2; water.scale.set(HOME.rx, HOME.rz, 1); water.position.set(HOME.x, .06, HOME.z); water.receiveShadow = true;
+scene.add(water);
+const pads = new Kit();
+for (const [a, r] of [[.6, .78], [1.3, .8], [4.3, .78], [5.1, .82], [2.4, .8]]) {
+  const x = HOME.x + Math.cos(a) * HOME.rx * r, z = HOME.z + Math.sin(a) * HOME.rz * r;
+  pads.cyl(.48, .48, .05, '#58bb62', x, .08, z);
+  if (a !== 1.3) pads.ball(.17, '#ff9fc4', x, .24, z, { n: 8, sy: .8 }).ball(.08, '#ffe27a', x, .36, z, { n: 6 });
+}
+for (let i = 0; i < 10; i++) { const a = 3.9 + i * .17; pads.cyl(.05, .05, 1 + (i % 3) * .25, '#4e9e55', HOME.x + Math.cos(a) * (HOME.rx + .1), 0, HOME.z + Math.sin(a) * (HOME.rz + .1), { n: 6 }).cyl(.1, .1, .35, '#a9724a', HOME.x + Math.cos(a) * (HOME.rx + .1), .9 + (i % 3) * .25, HOME.z + Math.sin(a) * (HOME.rz + .1), { n: 8 }); }
+const PIER = { x: HOME.x - HOME.rx - .3, z: HOME.z };
+for (let i = 0; i < 5; i++) pads.box(.42, .14, 1.7, i % 2 ? '#d79a5f' : '#e3ab72', PIER.x - .2 + i * .45, .14, PIER.z, { r: .04 });
+scene.add(pads.mesh());
+
+// A little boat sails around the island. Tap it and it toots.
+const boat = new Kit().box(3.4, .8, 1.7, '#ff6b5e', 0, 0, 0, { r: .35 }).box(3.1, .16, 1.45, '#fff6e4', 0, .74, 0, { r: .06 }).box(1.3, .9, 1.05, '#fff', -.3, .8, 0).box(1.34, .36, 1.09, GLASS, -.3, 1.1, 0, { r: .05 }).box(1.6, .16, 1.3, '#4bb8f0', -.3, 1.7, 0).cyl(.22, .22, .7, '#ffd32e', -.55, 1.8, 0).mesh();
+scene.add(boat);
+
+// A ball to push around
+const ball = new Mesh(new Kit().ball(.55, '#fff', 0, 0, 0).ball(.557, '#ff5b5b', 0, 0, 0, { sx: .42 }).ball(.557, '#3fa7e0', 0, 0, 0, { sz: .42 }).mesh().geometry, new MeshStandardMaterial({ vertexColors: true, roughness: .4 }));
+ball.castShadow = true;
+ball.position.set(-18.4, .55, 13.6);
+scene.add(ball);
+const ballV = new Vector2();
+
+// ---------- Mochi ----------
+const mochi = new Group(), mo = {};
+(() => {
+  const O = '#ff9f45', S = '#e67a22', W = '#fff4e2';
+  const body = new Kit().ball(.46, O, 0, .62, -.05, { sz: 1.35, sy: .92 }).ball(.33, W, 0, .52, .2, { sz: 1.1, sy: .9 });
+  for (let i = 0; i < 3; i++) body.ring(.41 - i * .035, .05, S, 0, .64, -.12 - i * .2, { arc: Math.PI, sy: 1.02 });
+  body.ring(.3, .065, '#e23f4e', 0, .86, .33, { rx: 1.1 }).ball(.12, '#ffd32e', 0, .72, .62).ball(.03, DARK, 0, .68, .73, { n: 6 });
+  mo.body = body.mesh();
+  const head = new Kit().ball(.56, O, 0, 0, 0, { sx: 1.12, sy: .95 }).ball(.23, W, -.13, -.17, .42, { sz: .75, sy: .8 }).ball(.23, W, .13, -.17, .42, { sz: .75, sy: .8 }).ball(.07, '#ff7f9c', 0, -.07, .6, { sx: 1.3, n: 10 });
+  for (const s of [-1, 1]) {
+    head.cone(.24, .42, O, s * .36, .33, 0, { rz: -s * .3, n: 12 }).cone(.14, .28, '#ffb7c5', s * .355, .36, .09, { rz: -s * .3, n: 10 });
+    head.ball(.115, DARK, s * .24, .07, .47, { sy: 1.25 }).ball(.04, '#fff', s * .24 + .04, .13, .575, { n: 8 }).ball(.09, '#ffb08a', s * .42, -.12, .38, { sz: .5, n: 8 });
+    for (let i = 0; i < 2; i++) head.box(.34, .025, .025, '#fff', s * .55, -.12 - i * .1, .4, { rz: s * (.12 - i * .25), ry: s * .5, r: .01 });
+    head.box(.07, .2, .05, S, s * .17, .4, .36, { rx: -.75, rz: -s * .15, r: .02 });
+  }
+  head.box(.08, .26, .05, S, 0, .42, .33, { rx: -.75, r: .02 });
+  mo.head = head.mesh();
+  mo.head.position.set(0, 1.2, .42);
+  mo.legs = [[-.2, .32], [.2, .32], [-.2, -.42], [.2, -.42]].map(([x, z]) => {
+    const l = new Kit().cyl(.13, .13, .4, O, 0, -.4, 0, { n: 10 }).ball(.16, W, 0, -.38, .04, { sy: .7, n: 10 }).mesh();
+    l.position.set(x, .45, z);
+    return l;
+  });
+  mo.tail = [];
+  let at = new Group();
+  at.position.set(0, .72, -.6);
+  const first = at;
+  for (let i = 0; i < 5; i++) {
+    at.add(new Kit().ball(.13 - i * .006, i === 4 ? W : i % 2 ? S : O, 0, .1, 0, { sy: 1.35, n: 10 }).mesh());
+    mo.tail.push(at);
+    if (i < 4) { const next = new Group(); next.position.y = .2; at.add(next); at = next; }
+  }
+  mo.all = new Group();
+  mo.all.add(mo.body, mo.head, first, ...mo.legs);
+  mo.all.scale.setScalar(1.12);
+  mochi.add(mo.all);
+})();
+scene.add(mochi);
+
+// ---------- Ducks ----------
+const BOWS = ['#ff5b7f', '#3fa7e0', '#46b85a', '#a873e8', '#ff8a3c', '#26b8b0', '#ff9fc4', '#4b7bd8', '#e23f4e', '#8ed14f'];
+function duckModel(color, wingColor, bow, mama) {
+  const g = new Group(), k = new Kit();
+  k.ball(.4, color, 0, .4, -.05, { sz: 1.25, sy: .88 }).ball(.17, color, 0, .56, -.52, { sy: .8, rx: -.5 }).ball(.33, color, 0, .88, .2);
+  k.ball(.13, '#ff8a1f', 0, .82, .54, { sx: 1.35, sy: .45 }).ball(.1, '#f07010', 0, .77, .5, { sx: 1.2, sy: .4 });
+  for (const s of [-1, 1]) k.ball(.058, DARK, s * .15, .95, .47, { sy: 1.25, n: 10 }).ball(.02, '#fff', s * .15 + .02, .98, .525, { n: 6 }).ball(.06, '#ffa07a', s * .24, .83, .42, { sz: .5, n: 8 }).ball(.1, '#ff8a1f', s * .15, .04, .1, { sy: .35, sz: 1.4, n: 8 });
+  k.ring(.23, .05, bow, 0, .64, .14, { rx: Math.PI / 2 - .25 });
+  if (mama) k.ball(.13, bow, -.14, 1.22, .15, { sx: 1.2 }).ball(.13, bow, .14, 1.22, .15, { sx: 1.2 }).ball(.07, '#fff', 0, 1.22, .19);
+  else k.cone(.05, .2, color, 0, 1.14, .16, { n: 6, rx: .4 }).ball(.09, bow, -.1, .6, .4, { n: 8 }).ball(.09, bow, .1, .6, .4, { n: 8 });
+  g.add(k.mesh());
+  g.wings = [-1, 1].map(s => {
+    const w = new Kit().ball(.24, wingColor, 0, -.12, -.08, { sx: .35, sz: 1.4 }).mesh();
+    w.position.set(s * .37, .55, -.05); w.side = s;
+    g.add(w);
+    return w;
+  });
+  return g;
+}
+const mama = duckModel('#ffffff', '#f3ecdf', '#ff6f91', true);
+mama.scale.setScalar(1.75);
+mama.position.set(HOME.x + .6, -.12, HOME.z);
+scene.add(mama);
+
+// Where a duckling can hide. `near` is how close Mochi has to come.
+const SPOTS = [
+  { x: FX, z: FZ + 1.15, y: .45, near: 2.9, say: 'In the fountain!' },
+  { x: B[0].x, z: B[0].z - 1.25, say: 'Behind the bush!' },
+  { x: B[1].x, z: B[1].z - 1.25, say: 'Behind the bush!' },
+  { x: B[2].x, z: B[2].z - 1.2, say: 'Behind the bush!' },
+  { x: B[3].x, z: B[3].z - 1.25, say: 'Behind the bush!' },
+  { x: -16, z: -18, say: 'Between the houses!' },
+  { x: 16, z: -18, say: 'Between the houses!' },
+  { x: -16, z: 18, say: 'Between the houses!' },
+  { x: 4, z: 18, say: 'Next to the green house!' },
+  { x: LOW.x, z: LOW.z, y: LOW.high + .2, near: 3.2, say: 'Up on the roof!' },
+  { x: S1.x, z: S1.z + .3, y: 1, near: 2.7, say: 'With the mangoes!' },
+  { x: S3.x, z: S3.z + .3, y: 1, near: 2.7, say: 'In the flowers!' },
+  { x: S2.x, z: S2.z - 1.5, say: 'Behind the fish shop!' },
+  { x: BOX.x, z: BOX.z, y: 1.08, near: 2.5, say: 'On the box!' },
+  { x: BASKET.x, z: BASKET.z, y: .85, near: 2.5, say: 'In the mango basket!' },
+  { x: BENCH.x, z: BENCH.z + .1, y: .62, near: 2.3, say: 'On the bench!' },
+  { x: bus.x + .4, z: bus.z, y: 2.3, near: 3.2, say: 'On top of the bus!' },
+  { x: SLIDE.x - 1.05, z: SLIDE.z, y: 1.8, near: 3, say: 'On the slide!' },
+  { x: TRAMP.x, z: TRAMP.z, y: .45, near: 2.3, bounce: true, say: 'On the trampoline!' },
+  { x: CART.x, z: CART.z, y: 1.05, near: 2.4, say: 'In the cart!' },
+  { x: ROCK.x, z: ROCK.z - 1.4, say: 'Behind the rock!' },
+  { x: APPLE.x, z: APPLE.z - 1.2, say: 'Behind the orange tree!' },
+  { x: PINK.x, z: PINK.z - 1.2, say: 'Behind the pink tree!' },
+  { x: tower.x + .2, z: tower.z + 2.1, say: 'By the big clock!' },
+];
+
+// ---------- Finding the way ----------
+// The ground is cut into half-metre squares. route() walks around whatever is in between.
+const CELL = .5, NX = Math.round(EDGE.x * 4) + 1, NZ = Math.round(EDGE.z * 4) + 1, BODY = .5;
+const free = new Uint8Array(NX * NZ);
+const cx = x => clamp(Math.round((x + EDGE.x) / CELL), 0, NX - 1), cz = z => clamp(Math.round((z + EDGE.z) / CELL), 0, NZ - 1);
+const wx = i => (i % NX) * CELL - EDGE.x, wz = i => (i / NX | 0) * CELL - EDGE.z;
+function blocked(x, z) {
+  if (Math.hypot((x - HOME.x) / (HOME.rx + BODY), (z - HOME.z) / (HOME.rz + BODY)) < 1 && !(x < PIER.x + .6 && Math.abs(z - PIER.z) < .8)) return true;
+  return props.some(p => p.solid && (p.round
+    ? Math.hypot(x - p.x, z - p.z) < p.w + BODY
+    : Math.hypot(Math.max(0, Math.abs(x - p.x) - p.w), Math.max(0, Math.abs(z - p.z) - p.d)) < BODY));
+}
+for (let i = 0; i < free.length; i++) free[i] = blocked(wx(i), wz(i)) ? 0 : 1;
+const START = { x: 0, z: 2.4 };
+{ // keep only squares Mochi can really get to
+  const seen = new Uint8Array(free.length), todo = [cz(START.z) * NX + cx(START.x)];
+  seen[todo[0]] = 1;
+  while (todo.length) {
+    const i = todo.pop(), x = i % NX;
+    for (const [n, ok] of [[i - 1, x > 0], [i + 1, x < NX - 1], [i - NX, i >= NX], [i + NX, i + NX < free.length]]) if (ok && free[n] && !seen[n]) { seen[n] = 1; todo.push(n); }
+  }
+  free.set(seen);
+}
+function nearestFree(x, z, from) {
+  const c = cz(z) * NX + cx(x);
+  if (free[c]) return c;
+  let best = c, score = 1e9;
+  for (let i = 0; i < free.length; i++) {
+    if (!free[i]) continue;
+    const s = Math.hypot(wx(i) - x, wz(i) - z) + (from ? Math.hypot(wx(i) - from.x, wz(i) - from.z) * .02 : 0);
+    if (s < score) { score = s; best = i; }
+  }
+  return best;
+}
+function clear(ax, az, bx, bz) {
+  const n = Math.ceil(Math.hypot(bx - ax, bz - az) / .2);
+  for (let i = 1; i <= n; i++) if (!free[cz(az + (bz - az) * i / n) * NX + cx(ax + (bx - ax) * i / n)]) return false;
+  return true;
+}
+const gScore = new Float32Array(free.length), cameFrom = new Int32Array(free.length);
+function route(ax, az, bx, bz) {
+  const a = nearestFree(ax, az), goal = nearestFree(bx, bz, { x: ax, z: az });
+  const gx = free[cz(bz) * NX + cx(bx)] ? bx : wx(goal), gz = free[cz(bz) * NX + cx(bx)] ? bz : wz(goal);
+  if (clear(ax, az, gx, gz)) return [{ x: gx, z: gz }];
+  gScore.fill(1e9); gScore[a] = 0; cameFrom[a] = -1;
+  const heap = [[0, a]], h = i => Math.hypot((i % NX) - (goal % NX), (i / NX | 0) - (goal / NX | 0));
+  const push = e => { let i = heap.push(e) - 1; while (i) { const p = i - 1 >> 1; if (heap[p][0] <= e[0]) break; heap[i] = heap[p]; i = p; } heap[i] = e; };
+  const pop = () => {
+    const top = heap[0], e = heap.pop();
+    if (heap.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= e[0]) break; heap[i] = heap[c]; i = c; } heap[i] = e; }
+    return top;
+  };
+  while (heap.length) {
+    const [f, i] = pop();
+    if (i === goal) break;
+    if (f > gScore[i] + h(i) + 1e-3) continue;
+    const x = i % NX, z = i / NX | 0;
+    for (let dz = -1; dz < 2; dz++) for (let dx = -1; dx < 2; dx++) {
+      if ((!dx && !dz) || x + dx < 0 || x + dx >= NX || z + dz < 0 || z + dz >= NZ) continue;
+      const n = i + dx + dz * NX;
+      if (!free[n] || (dx && dz && (!free[i + dx] || !free[i + dz * NX]))) continue;
+      const g = gScore[i] + (dx && dz ? 1.4142 : 1);
+      if (g < gScore[n] - 1e-4) { gScore[n] = g; cameFrom[n] = i; push([g + h(n), n]); }
+    }
+  }
+  const cells = [];
+  for (let i = goal; i !== -1 && i !== undefined && gScore[i] < 1e9; i = cameFrom[i]) cells.push({ x: wx(i), z: wz(i) });
+  cells.reverse();
+  if (cells.length) cells[cells.length - 1] = { x: gx, z: gz };
+  const out = []; // pull the string tight
+  let at = { x: ax, z: az };
+  for (let i = 0; i < cells.length;) {
+    let j = i;
+    for (let k = cells.length - 1; k > i; k--) if (clear(at.x, at.z, cells[k].x, cells[k].z)) { j = k; break; }
+    out.push(at = cells[j]);
+    i = j + 1;
+  }
+  return out;
+}
+
+// ---------- Little effects ----------
+const bits = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial(), 220), bitList = [];
+bits.instanceMatrix.setUsage(DynamicDrawUsage);
+bits.frustumCulled = false; bits.count = 0;
+scene.add(bits);
+const CONFETTI = ['#ff5b7f', '#ffd32e', '#3fa7e0', '#46b85a', '#a873e8', '#ff8a3c'].map(c => new Color(c)), DROPS = ['#ffffff', '#9fe4ff', '#6bcff5'].map(c => new Color(c));
+function burst(x, y, z, n, colors, o = {}) {
+  if (calm.matches) n = Math.ceil(n / 4);
+  for (let i = 0; i < n && bitList.length < 220; i++) {
+    const a = rnd(0, TAU), s = rnd(.4, 1) * (o.wide || 2.4);
+    bitList.push({ x, y, z, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: rnd(.5, 1) * (o.up || 5), r: rnd(0, 6), s: rnd(.09, .17), c: pick(colors), life: rnd(.8, 1.3) * (o.life || 1), g: o.g ?? 9 });
+  }
+}
+const ripples = Array.from({ length: 10 }, () => {
+  const m = new Mesh(new RingGeometry(.82, 1, 36), new MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.t = 9;
+  scene.add(m);
+  return m;
+});
+function ripple(x, y, z, size = 1.5) {
+  const m = ripples.reduce((a, b) => b.t > a.t ? b : a);
+  m.position.set(x, y, z); m.t = 0; m.size = size;
+}
+// Yellow duck footprints that lead to the next duckling
+const PRINTS = 60;
+const prints = new InstancedMesh(mergeGeometries([-.55, 0, .55].map(a => new CircleGeometry(.17, 3).scale(1, .55, 1).translate(.13, 0, 0).rotateZ(a + Math.PI / 2).rotateX(-Math.PI / 2)).concat(new CircleGeometry(.1, 10).rotateX(-Math.PI / 2))), new MeshBasicMaterial({ color: '#ff9200' }), PRINTS);
+prints.frustumCulled = false; prints.count = 0;
+scene.add(prints);
+// The spot Mochi is walking to, and the ring that marks the pond
+const mark = new Mesh(new RingGeometry(.34, .5, 30), new MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0, depthWrite: false }));
+mark.rotation.x = -Math.PI / 2; mark.position.y = .07;
+scene.add(mark);
+function bubbleTexture(text) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 150;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.strokeStyle = '#3b2418'; g.lineWidth = 8; g.lineJoin = 'round';
+  g.beginPath(); g.roundRect(8, 8, 240, 100, 46); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(106, 104); g.lineTo(128, 140); g.lineTo(150, 104); g.fill(); g.stroke();
+  g.fillRect(104, 92, 48, 14);
+  g.fillStyle = '#3b2418'; g.font = '700 58px Fredoka, "Arial Rounded MT Bold", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 128, 60);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}
+const quackBubble = new Sprite(new SpriteMaterial({ map: bubbleTexture('Quack!'), depthTest: false, transparent: true, fog: false }));
+quackBubble.center.set(.5, 0); quackBubble.renderOrder = 9; quackBubble.visible = false;
+scene.add(quackBubble);
+(document.fonts?.load('700 58px Fredoka') || Promise.resolve()).then(() => { quackBubble.material.map = bubbleTexture('Quack!'); }).catch(() => {});
+let bubbleT = 9, bubbleOn = null;
+
+// ---------- The game ----------
+const ROUNDS = [5, 7, 10];
+const NUMBERS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+let phase = 'title';   // title, find, home (take them to Mama), swim (hopping in), done
+let round = 0, ducks = [], found = [], time = 0, lonely = 0, hintT = 0, hintPath = [], nextQuack = 3;
+const me = { x: START.x, z: START.z, a: 0, y: 0, vy: 0, speed: 0, path: [], step: 0, cheer: 0 };
+const trail = [];      // where Mochi has been, newest first, so the ducklings can follow
+const look = new Vector3(START.x, 0, START.z);
+let zoom = 1;
+
+function countRow() {
+  $('count').innerHTML = ducks.map((d, i) => `<li class="${i < found.length ? 'got' : ''}"><svg viewBox="0 0 64 60" aria-hidden="true"><path d="M6 36c8 3 14 0 17-5-6-9-2-21 9-21 9 0 14 7 12 15 6 14-2 31-19 31C14 56 6 48 6 36z" fill="currentColor"/><path class="beak" d="M43 19l13 5c-2 5-8 6-13 4z" fill="#ff8a1f"/><circle class="eye" cx="36" cy="20" r="3" fill="#3b2418"/></svg></li>`).join('');
+  $('count').setAttribute('aria-label', `${found.length} of ${ducks.length} ducklings found`);
+}
+function chooseSpots(n) {
+  const list = SPOTS.slice().sort(() => Math.random() - .5);
+  const dist = s => Math.hypot(s.x - me.x, s.z - me.z);
+  const out = [list.filter(s => dist(s) > 3.5).sort((a, b) => dist(a) - dist(b))[Math.random() * 3 | 0]]; // an easy one first
+  for (const s of list) if (out.length < n && !out.includes(s) && out.every(o => Math.hypot(o.x - s.x, o.z - s.z) > 3) && dist(s) > 3) out.push(s);
+  return out;
+}
+function start(n = ROUNDS[Math.min(round, ROUNDS.length - 1)], spots) {
+  ducks.forEach(d => scene.remove(d.g));
+  found = [];
+  ducks = (spots || chooseSpots(n)).map((spot, i) => {
+    const g = duckModel('#ffd83a', '#ffc400', BOWS[i % BOWS.length]);
+    g.position.set(spot.x, spot.y || 0, spot.z);
+    scene.add(g);
+    return { g, spot, state: 'hide', t: rnd(0, 5), x: spot.x, y: spot.y || 0, z: spot.z, a: rnd(-.5, .5), flap: 0 };
+  });
+  phase = 'find'; lonely = 0; hintT = 0; hintPath = []; nextQuack = 5;
+  $('title').hidden = $('done').hidden = true;
+  $('count').hidden = $('whereBtn').hidden = false;
+  countRow();
+  say(`${ducks.length} ducklings are hiding. Can you find them?`, 6);
+}
+function find(d) {
+  d.state = 'pop'; d.t = 0;
+  d.from = { x: d.g.position.x, y: d.g.position.y, z: d.g.position.z };
+  found.push(d);
+  lonely = 0; hintT = 0; hintPath = [];
+  me.cheer = 1;
+  countRow();
+  sounds.found(); setTimeout(() => sounds.quack(.08, 1.2), 380);
+  burst(d.x, d.y + 1, d.z, 26, CONFETTI);
+  if (found.length < ducks.length) say(`${NUMBERS[found.length]}! ${d.spot.say}`, 4);
+  else {
+    phase = 'home';
+    say(`${NUMBERS[found.length]}! You found them all! Take them home to Mama Duck.`, 8);
+    setTimeout(() => { if (phase === 'home') hint(true); }, 2500);
+  }
+}
+const waiting = () => ducks.filter(d => d.state === 'hide');
+const nearest = () => waiting().sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
+const DOCK = { x: PIER.x - .4, z: PIER.z };
+// Show footprints to the closest duckling (or to the pond), and let it quack.
+function hint(quiet) {
+  if (phase !== 'find' && phase !== 'home') return;
+  const d = phase === 'find' ? nearest() : null, to = d || DOCK;
+  if (!to) return;
+  hintT = 9;
+  hintPath = route(me.x, me.z, to.x, to.z);
+  quackFrom(d ? d.g : mama, d ? .1 : .09);
+  if (!quiet) say(d ? 'Follow the footprints!' : 'Mama Duck is at the pond!', 4);
+}
+function quackFrom(g, vol) {
+  bubbleOn = g; bubbleT = 0;
+  sounds.quack(vol, g === mama ? .75 : 1.2);
+}
+function arriveHome() {
+  phase = 'swim';
+  me.path = []; hintT = 0;
+  say('Splash! In they go!', 3);
+  found.forEach((d, i) => { d.state = 'wait'; d.t = -i * .75 - .5; d.seat = i; });
+}
+function finish() {
+  phase = 'done';
+  sounds.win();
+  round++;
+  $('whereBtn').hidden = true;
+  $('done').hidden = false;
+  say('You did it! Mama Duck is so happy!', 6);
+  for (let i = 0; i < 4; i++) setTimeout(() => burst(me.x + rnd(-3, 5), 4, me.z + rnd(-3, 2), 40, CONFETTI, { up: 5, wide: 3.5, life: 1.8, g: 5 }), i * 350);
+}
+
+const ACTS = {
+  door: p => { sounds.found(); burst(p.x, 3.5, p.z + 2, 10, CONFETTI); },
+  shake: p => { tone(300, 0, .12, .08, 'triangle', 500); burst(p.x, 2, p.z + .5, 8, [new Color('#8fdc7c'), new Color('#ff9fc0'), new Color('#fff')], { up: 2.5 }); },
+  clock: () => [523, 440, 392].forEach((f, i) => tone(f, i * .4, .7, .12)),
+  beep: () => [0, .22].forEach(a => tone(440, a, .16, .09, 'square')),
+  splash: p => { sounds.splash(); burst(p.x, 2, p.z, 30, DROPS, { up: 6 }); },
+  boing: () => sounds.boing(),
+  wave: p => { p.hi = 2.5; tone(440, 0, .15, .1, 'triangle', 660); if (phase !== 'swim') speak('Hello, Mochi!'); },
+  walk: () => {},
+};
+
+// ---------- Tapping ----------
+const ray = new Raycaster(), floor = new Plane(new Vector3(0, 1, 0), 0), hit = new Vector3(), ndc = new Vector2(), tmpBox = new Box3();
+function aim(e) {
+  const r = view.getBoundingClientRect();
+  ndc.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2);
+  ray.setFromCamera(ndc, camera);
+}
+function walkTo(x, z, show = true) {
+  me.path = route(me.x, me.z, clamp(x, -EDGE.x, EDGE.x), clamp(z, -EDGE.z, EDGE.z));
+  const end = me.path[me.path.length - 1];
+  if (end && show) { mark.position.set(end.x, .07, end.z); mark.t = 0; }
+}
+const canWalk = () => phase === 'find' || phase === 'home' || phase === 'done';
+// Tap: walk there. Hold: keep walking to the finger. Drag: turn the view. Two fingers: pinch closer or
+// farther, twist or slide to turn. A mouse can also use its wheel.
+const cam = { yaw: -.42, pitch: .74, zoom: 1, spin: 0 };
+const TILT = [.38, 1.25], ZOOM = [.5, 2.6];
+const fingers = new Map();
+let mode = '', heldT = 0, pinch = null;
+const grip = () => { const [a, b] = [...fingers.values()]; return { d: Math.max(30, Math.hypot(a.x - b.x, a.y - b.y)), a: Math.atan2(b.y - a.y, b.x - a.x), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+function turn(yaw, pitch) {
+  cam.yaw += yaw;
+  cam.pitch = clamp(cam.pitch + pitch, ...TILT);
+}
+function tap(at) {
+  aim(at);
+  if (ray.ray.intersectsBox(tmpBox.setFromObject(boat))) { sounds.toot(); puff = 1; return; }
+  const near = p => ray.ray.distanceToPoint(p);
+  const duck = waiting().filter(d => near(hit.set(d.g.position.x, d.g.position.y + .6, d.g.position.z)) < .8)[0];
+  if (duck && canWalk()) { sounds.quack(.08, 1.2); walkTo(duck.x, duck.z); return; }
+  if (near(hit.copy(mochi.position).setY(1)) < .8) { meow(); return; }
+  if (near(hit.copy(mama.position).setY(1)) < 1.6) quackFrom(mama, .09);
+  let best = null, far = 1e9;
+  for (const p of props) {
+    if (p.fade < .9 || !ray.ray.intersectBox(p.box, hit)) continue;
+    const d = hit.distanceTo(ray.ray.origin);
+    if (d < far) { far = d; best = p; }
+  }
+  if (best) { best.wob = 1; ACTS[best.act](best); }
+  if (!canWalk()) return;
+  if (best) walkTo(best.x, best.z); // the closest free ground beside it
+  else follow(true);
+}
+// Walk to the ground under the finger. While footprints show, a tap on them goes all the way.
+function follow(tapped) {
+  if (!canWalk() || !ray.ray.intersectPlane(floor, hit)) return;
+  const x = hit.x, z = hit.z;
+  if (tapped && hintT > 0 && printSpots.some(p => Math.hypot(p.x - x, p.z - z) < 1)) { const end = hintPath[hintPath.length - 1]; if (end) return walkTo(end.x, end.z); }
+  walkTo(x, z);
+}
+view.addEventListener('pointerdown', e => {
+  wake();
+  if (phase === 'title' || (e.pointerType === 'mouse' && e.button)) return;
+  try { view.setPointerCapture(e.pointerId); } catch {}
+  if (fingers.size >= 2) return;
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, slop: e.pointerType === 'mouse' ? 6 : 14 });
+  cam.spin = 0;
+  if (fingers.size === 1) { mode = 'tap'; heldT = .32; } else { mode = 'pinch'; pinch = grip(); }
+});
+view.addEventListener('pointermove', e => {
+  const f = fingers.get(e.pointerId);
+  if (!f) return;
+  const dx = e.clientX - f.x, dy = e.clientY - f.y;
+  if (mode === 'tap') {
+    if (Math.hypot(e.clientX - f.sx, e.clientY - f.sy) < f.slop) return; // a wobbly tap is still a tap
+    mode = 'turn';
+  }
+  f.x = e.clientX; f.y = e.clientY;
+  if (mode === 'turn') { turn(-dx * .0065, dy * .004); cam.spin = clamp(-dx * .0065, -.035, .035); }
+  if (mode === 'pinch' && fingers.size === 2) {
+    const g = grip();
+    cam.zoom = clamp(cam.zoom * pinch.d / g.d, ...ZOOM);
+    turn(Math.atan2(Math.sin(g.a - pinch.a), Math.cos(g.a - pinch.a)) - (g.x - pinch.x) * .005, (g.y - pinch.y) * .004);
+    pinch = g;
+  }
+});
+function letGo(e) {
+  const f = fingers.get(e.pointerId);
+  if (!f) return;
+  fingers.delete(e.pointerId);
+  if (mode === 'tap' && e.type === 'pointerup') tap({ clientX: f.sx, clientY: f.sy });
+  if (mode !== 'turn') cam.spin = 0;
+  mode = fingers.size ? 'rest' : ''; // after a pinch, the finger that stays does nothing
+}
+view.addEventListener('pointerup', letGo);
+view.addEventListener('pointercancel', letGo);
+view.addEventListener('contextmenu', e => e.preventDefault());
+view.addEventListener('wheel', e => { e.preventDefault(); if (phase !== 'title') cam.zoom = clamp(cam.zoom * Math.exp(clamp(e.deltaY, -60, 60) * (e.ctrlKey ? .01 : .003)), ...ZOOM); }, { passive: false });
+function meow() { sounds.meow(); if (!me.y) me.vy = 5; me.cheer = 1; }
+
+$('goBtn').addEventListener('click', () => { wake(); start(); });
+$('againBtn').addEventListener('click', () => { wake(); start(); });
+$('whereBtn').addEventListener('click', () => { wake(); hint(); });
+// Arrow keys walk, the space bar asks where the ducks are, and any other key makes Mochi hop and meow.
+const down = new Set(), ARROWS = { arrowup: [0, -1], arrowdown: [0, 1], arrowleft: [-1, 0], arrowright: [1, 0] };
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase(), onButton = document.activeElement?.closest?.('button, a');
+  if (k === 'tab' || k === 'escape' || (onButton && (k === ' ' || k === 'enter') && document.activeElement.getClientRects().length)) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  wake();
+  if (phase === 'title') return start();
+  if (ARROWS[k]) { down.add(k); me.path = []; }
+  else if (k === ' ' || k === 'enter') { if (phase === 'done') start(); else hint(); }
+  else meow();
+});
+addEventListener('keyup', e => down.delete(e.key.toLowerCase()));
+addEventListener('blur', () => { down.clear(); fingers.clear(); mode = ''; });
+
+// ---------- Every frame ----------
+let sail = 1.2, puff = 0, puffT = 0, printSpots = [];
+const mat = new Matrix4(), quat = new Quaternion(), vec = new Vector3(), size = new Vector3(), eul = new Euler();
+
+function moveMochi(dt) {
+  let dx = 0, dz = 0;
+  if (canWalk()) {
+    for (const k of down) { dx += ARROWS[k][0]; dz += ARROWS[k][1]; }
+    if (dx || dz) { // arrows follow the view, whichever way it is turned
+      const l = Math.hypot(dx, dz), c = Math.cos(cam.yaw), s = Math.sin(cam.yaw);
+      [dx, dz] = [(dx * c + dz * s) / l, (dz * c - dx * s) / l];
+    }
+    else if (me.path.length) {
+      const p = me.path[0], l = Math.hypot(p.x - me.x, p.z - me.z);
+      if (l < .12) me.path.shift(); else { dx = (p.x - me.x) / l; dz = (p.z - me.z) / l; }
+    }
+  }
+  const going = dx || dz;
+  me.speed += ((going ? 5.6 : 0) - me.speed) * ease(going ? 8 : 14, dt);
+  if (going) {
+    let s = me.speed * dt;
+    if (me.path.length && !down.size) s = Math.min(s, Math.hypot(me.path[0].x - me.x, me.path[0].z - me.z));
+    const ok = (x, z) => Math.abs(x) <= EDGE.x && Math.abs(z) <= EDGE.z && free[cz(z) * NX + cx(x)];
+    const nx = me.x + dx * s, nz = me.z + dz * s;
+    if (!down.size || ok(nx, nz)) { me.x = nx; me.z = nz; }        // paths are already checked
+    else if (dx && ok(me.x + Math.sign(dx) * s, me.z)) me.x += Math.sign(dx) * s; // slide along walls
+    else if (dz && ok(me.x, me.z + Math.sign(dz) * s)) me.z += Math.sign(dz) * s;
+    me.a = turnTo(me.a, Math.atan2(dx, dz), ease(11, dt));
+    const before = me.step;
+    me.step += s * 2.6;
+    if (Math.floor(before / Math.PI) !== Math.floor(me.step / Math.PI)) { tone(170, 0, .06, .03, 'triangle'); if ((me.step / Math.PI | 0) % 4 === 0) sounds.bell(); }
+  } else if (phase === 'done' || phase === 'title') me.a = turnTo(me.a, cam.yaw, ease(3, dt));
+  else if (phase === 'swim') me.a = turnTo(me.a, Math.PI / 2, ease(6, dt));
+
+  const onTramp = Math.hypot(me.x - TRAMP.x, me.z - TRAMP.z) < TRAMP.r - .1, floorY = onTramp ? .42 : Math.abs(me.z - PIER.z) < .9 && me.x > PIER.x - .5 && me.x < PIER.x + 2 ? .25 : 0;
+  me.vy -= 20 * dt; me.y += me.vy * dt;
+  if (me.y <= floorY) {
+    me.y = floorY;
+    if (onTramp) { me.vy = 9.5; trampoline.wob = .7; sounds.boing(); } else me.vy = 0;
+  }
+  me.cheer = Math.max(0, me.cheer - dt * .9);
+  const walk = me.speed / 5.6, sw = Math.sin(me.step);
+  mochi.position.set(me.x, me.y, me.z);
+  mochi.rotation.y = me.a;
+  mo.all.position.y = Math.abs(sw) * .07 * walk + Math.sin(time * 2.2) * .012;
+  mo.all.rotation.z = sw * .035 * walk;
+  mo.head.rotation.set(Math.sin(time * 1.7) * .03 - me.cheer * .2, Math.sin(time * .8) * .16 * (1 - walk), Math.sin(me.cheer * 12) * .2 * me.cheer);
+  mo.legs.forEach((l, i) => { l.rotation.x = Math.sin(me.step + (i === 0 || i === 3 ? 0 : Math.PI)) * .75 * walk; });
+  mo.tail.forEach((t, i) => { t.rotation.x = i ? .28 : -.55; t.rotation.z = Math.sin(time * 3.2 - i * .6) * (.12 + me.cheer * .15); });
+
+  if (!trail.length || Math.hypot(trail[0].x - me.x, trail[0].z - me.z) > .12) { trail.unshift({ x: me.x, z: me.z }); if (trail.length > 130) trail.pop(); }
+}
+// A place on Mochi's trail, `back` metres behind.
+function behind(back) {
+  let px = me.x, pz = me.z;
+  for (const p of trail) {
+    const l = Math.hypot(p.x - px, p.z - pz);
+    if (l >= back && l) return { x: px + (p.x - px) * back / l, z: pz + (p.z - pz) * back / l };
+    back -= l; px = p.x; pz = p.z;
+  }
+  return { x: px, z: pz };
+}
+function moveDucks(dt) {
+  for (const d of ducks) {
+    const g = d.g, p = g.position;
+    d.t += dt; d.flap = Math.max(0, d.flap - dt * 1.2);
+    let tip = 0;
+    if (d.state === 'hide') {
+      const c = d.t % 4, peek = c < 1.1 ? Math.sin(c / 1.1 * Math.PI) : 0;
+      p.y = d.y + (d.spot.bounce ? Math.abs(Math.sin(d.t * 3)) * 1.1 : peek * .38);
+      g.rotation.y = d.a + Math.sin(d.t * .9) * .5;
+      if (peek > .3) d.flap = .6;
+      if (phase === 'find' && Math.hypot(d.x - me.x, d.z - me.z) < (d.spot.near || 2.2)) find(d);
+    } else if (d.state === 'pop') { // jump out, spin, and drop in behind Mochi
+      const k = clamp(d.t / 1, 0, 1), to = behind(1.25 + found.indexOf(d) * .92);
+      p.set(d.from.x + (to.x - d.from.x) * k * k, d.from.y * (1 - k) + Math.sin(k * Math.PI) * 2.3, d.from.z + (to.z - d.from.z) * k * k);
+      g.rotation.y += dt * 9; d.flap = 1;
+      if (k === 1) { d.state = 'follow'; d.waddle = 0; }
+    } else if (d.state === 'follow' || (d.state === 'wait' && d.t < 0)) {
+      const to = behind(1.25 + found.indexOf(d) * .92), l = Math.hypot(to.x - p.x, to.z - p.z), s = Math.min(l, l * ease(9, dt));
+      if (l > .02) { p.x += (to.x - p.x) * s / l; p.z += (to.z - p.z) * s / l; }
+      if (l > .1) g.rotation.y = turnTo(g.rotation.y, Math.atan2(to.x - p.x, to.z - p.z), ease(10, dt));
+      d.waddle += s * 7;
+      p.y = Math.abs(Math.sin(d.waddle)) * .1; tip = Math.sin(d.waddle) * .16;
+    } else if (d.state === 'wait') { // its turn to jump in
+      d.state = 'jump'; d.t = 0; d.from = { x: p.x, z: p.z }; d.flap = 1.4;
+      sounds.quack(.06, 1.2);
+    }
+    if (d.state === 'jump') {
+      const k = clamp(d.t / .8, 0, 1), to = seat(d);
+      p.set(d.from.x + (to.x - d.from.x) * k, Math.sin(k * Math.PI) * 2.4 - .1 * k, d.from.z + (to.z - d.from.z) * k);
+      g.rotation.y = turnTo(g.rotation.y, Math.atan2(to.x - d.from.x, to.z - d.from.z), ease(10, dt));
+      if (k === 1) {
+        d.state = 'swim'; sounds.splash(); burst(p.x, .3, p.z, 16, DROPS, { up: 4, wide: 1.6 }); ripple(p.x, .1, p.z);
+        say(`${NUMBERS[d.seat + 1]}!`, 1.5);
+        if (d.seat === found.length - 1) setTimeout(finish, 1100);
+      }
+    } else if (d.state === 'swim') {
+      const to = seat(d);
+      g.rotation.y = turnTo(g.rotation.y, Math.atan2(to.x - p.x, to.z - p.z), ease(4, dt));
+      p.x += (to.x - p.x) * ease(3, dt); p.z += (to.z - p.z) * ease(3, dt);
+      p.y = -.1 + Math.sin(time * 2.4 + d.seat) * .04;
+    }
+    g.rotation.z = tip;
+    g.wings.forEach(w => { w.rotation.z = w.side * (Math.abs(Math.sin(time * 22)) * 1.3 * Math.min(1, d.flap) + .1); });
+  }
+  mama.position.y = -.14 + Math.sin(time * 1.6) * .05;
+  mama.rotation.y = turnTo(mama.rotation.y, Math.atan2(me.x - mama.position.x, me.z - mama.position.z), ease(2, dt));
+  const joy = phase === 'done' || (bubbleOn === mama && bubbleT < 1.4) ? 1 : 0;
+  mama.wings.forEach(w => { w.rotation.z = w.side * (Math.abs(Math.sin(time * 12)) * joy + .08); });
+}
+// Ducklings swim in a ring around Mama.
+function seat(d) {
+  const a = d.seat / found.length * TAU + time * .35;
+  return { x: HOME.x + .5 + Math.cos(a) * 3.1, z: HOME.z + Math.sin(a) * 2.35 };
+}
+
+function moveRest(dt) {
+  // Things wobble when tapped, and turn see-through when they stand between you and Mochi.
+  vec.set(me.x, me.y + .9, me.z);
+  const dist = camera.position.distanceTo(vec);
+  ray.ray.origin.copy(camera.position); ray.ray.direction.copy(vec).sub(camera.position).normalize();
+  for (const p of props) {
+    if (p.wob > 0) {
+      p.wob = Math.max(0, p.wob - dt * 1.4);
+      const w = Math.sin(p.wob * POP * 3) * p.wob * .09;
+      p.mesh.scale.set(1 - w, 1 + w * 1.5, 1 - w);
+    }
+    if (p.arm) { p.hi = Math.max(0, p.hi - dt); p.arm.rotation.z = p.hi ? -.5 + Math.sin(time * 14) * .4 : turnTo(p.arm.rotation.z, -2.4, ease(8, dt)); }
+    const hides = p.box.max.y > 1.8 && ray.ray.intersectBox(p.box, hit) && hit.distanceTo(camera.position) < dist - .3;
+    const f = p.fade + ((hides ? .3 : 1) - p.fade) * ease(9, dt);
+    if (Math.abs(f - p.fade) > .001 || p.fade !== 1) {
+      p.fade = !hides && f > .99 ? 1 : f;
+      const m = p.mesh.material;
+      if (m.transparent !== p.fade < 1) { m.transparent = p.fade < 1; m.needsUpdate = true; }
+      m.opacity = p.fade;
+    }
+  }
+  // Boat
+  sail += dt * .055;
+  boat.position.set(Math.cos(sail) * 34, -1.35 + Math.sin(time * 1.7) * .08, Math.sin(sail) * 27);
+  boat.rotation.set(Math.sin(time * 1.3) * .04, Math.atan2(-Math.cos(sail) * 27, -Math.sin(sail) * 34), 0);
+  puffT -= dt; puff = Math.max(0, puff - dt * .6);
+  if (puffT < 0) { puffT = puff ? .1 : .7; burst(boat.position.x, 1.4, boat.position.z, 1, [DROPS[0]], { up: 2, wide: .3, g: -.5, life: 1.2 }); }
+  seaMap.offset.set(time * .006, time * .004);
+  // Ball
+  const bx = ball.position.x - me.x, bz = ball.position.z - me.z, bl = Math.hypot(bx, bz);
+  if (bl < 1.05 && me.y < 1) { const k = Math.max(me.speed * 1.5, 2) / (bl || 1); ballV.set(bx * k, bz * k); if (me.speed > 1) sounds.boing(); }
+  const bs = ballV.length();
+  if (bs > .02) {
+    const nx = ball.position.x + ballV.x * dt, nz = ball.position.z + ballV.y * dt;
+    const open = (x, z) => Math.abs(x) < EDGE.x && Math.abs(z) < EDGE.z && free[cz(z) * NX + cx(x)];
+    if (open(nx, ball.position.z)) ball.position.x = nx; else ballV.x *= -.7;
+    if (open(ball.position.x, nz)) ball.position.z = nz; else ballV.y *= -.7;
+    ball.rotateOnWorldAxis(vec.set(ballV.y / bs, 0, -ballV.x / bs), bs * dt / .55);
+    ballV.multiplyScalar(Math.exp(-dt * 1.1));
+  }
+  // Fountain
+  if (Math.random() < dt * 14) burst(FX, 2, FZ, 1, DROPS, { up: 3.4, wide: 1.2, life: .75 });
+  // Confetti, drops and smoke
+  let n = 0;
+  for (let i = bitList.length - 1; i >= 0; i--) {
+    const b = bitList[i];
+    b.life -= dt; b.vy -= b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.r += dt * 6;
+    if (b.life <= 0 || b.y < 0) bitList.splice(i, 1);
+  }
+  for (const b of bitList) {
+    const s = b.s * Math.min(1, b.life * 3) * (b.g < 0 ? 2.2 : 1);
+    bits.setMatrixAt(n, mat.compose(vec.set(b.x, b.y, b.z), quat.setFromEuler(eul.set(b.r, b.r * .7, 0)), size.set(s, s, s)));
+    bits.setColorAt(n++, b.c);
+  }
+  bits.count = n; bits.instanceMatrix.needsUpdate = true;
+  if (bits.instanceColor) bits.instanceColor.needsUpdate = true;
+  for (const r of ripples) { r.t += dt; const k = clamp(r.t / 1.1, 0, 1); r.scale.setScalar(.3 + k * (r.size || 1)); r.material.opacity = (1 - k) * .8; r.visible = k < 1; }
+  mark.t = (mark.t ?? 9) + dt;
+  mark.scale.setScalar(1 + Math.sin(mark.t * 9) * .15); mark.material.opacity = me.path.length ? .9 : Math.max(0, mark.material.opacity - dt * 4);
+  // Quack bubble
+  bubbleT += dt;
+  quackBubble.visible = bubbleT < 1.8 && !!bubbleOn;
+  if (quackBubble.visible) {
+    const s = Math.min(2, zoom) / zoom * Math.min(1, bubbleT * 6) * Math.min(1, (1.8 - bubbleT) * 6) * (1 + Math.sin(bubbleT * 18) * .04) * 1.3 * zoom;
+    quackBubble.scale.set(s * 1.7, s, 1);
+    quackBubble.position.copy(bubbleOn.position); quackBubble.position.y += bubbleOn === mama ? 2.4 : 1.5;
+  }
+}
+function moveHints(dt) {
+  if (phase === 'find' || phase === 'home') {
+    lonely += dt; nextQuack -= dt;
+    if (lonely > 14) { lonely = 4; hint(true); }                 // no luck for a while: help without being asked
+    if (nextQuack < 0) { nextQuack = rnd(6, 9); const d = phase === 'find' ? nearest() : null; if (phase === 'home') quackFrom(mama, .06); else if (d) quackFrom(d.g, .05); }
+    if (phase === 'home' && Math.hypot(me.x - DOCK.x, me.z - DOCK.z) < 1.9 && found.every(d => d.state === 'follow')) arriveHome();
+  }
+  hintT = Math.max(0, hintT - dt);
+  let n = 0;
+  printSpots = [];
+  if (hintT > 0 && hintPath.length) {
+    let px = hintPath.from?.x ?? (hintPath.from = { x: me.x, z: me.z }).x, pz = hintPath.from.z, left = .9, walked = 0;
+    for (const p of hintPath) {
+      const l = Math.hypot(p.x - px, p.z - pz), a = Math.atan2(p.x - px, p.z - pz) + Math.PI;
+      let s = left;
+      for (; s < l && n < PRINTS; s += .85) {
+        const side = n % 2 ? .2 : -.2, x = px + (p.x - px) * s / l + Math.cos(a) * side, z = pz + (p.z - pz) * s / l - Math.sin(a) * side;
+        walked += .85;
+        const pulse = 1 + Math.max(0, Math.sin(time * 5 - walked * .9)) * .45, k = pulse * 1.5 * Math.min(1, hintT * 2) * clamp((9 - hintT) * 9 - walked, 0, 1);
+        printSpots.push({ x, z });
+        prints.setMatrixAt(n++, mat.compose(vec.set(x, .075, z), quat.setFromEuler(eul.set(0, a, 0)), size.setScalar(k || .001)));
+      }
+      left = s - l; px = p.x; pz = p.z;
+    }
+  }
+  prints.count = n; prints.instanceMatrix.needsUpdate = true;
+}
+function moveCamera(dt) {
+  const tall = innerWidth / innerHeight < 1, title = phase === 'title', party = phase === 'swim' || phase === 'done';
+  if (title && !calm.matches) cam.yaw = -.42 + Math.sin(time * .1) * .5; // a slow look over the town
+  const tx = title ? 0 : party && !me.path.length ? HOME.x - 2 : clamp(me.x, -EDGE.x + 3, EDGE.x - 3);
+  const tz = title ? 0 : party && !me.path.length ? HOME.z - .5 : clamp(me.z, -EDGE.z + 2, EDGE.z - 2);
+  const k = ease(title ? 99 : 4, dt);
+  look.x += (tx - look.x) * k; look.z += (tz - look.z) * k;
+  zoom += ((title ? (tall ? 3.1 : 2.5) : cam.zoom * (tall ? 1.3 : 1) * (party ? 1.08 : 1)) - zoom) * (title && time < .1 ? 1 : ease(mode === 'pinch' ? 30 : 3.5, dt));
+  const far = 18 * zoom, flat = Math.cos(cam.pitch) * far;
+  camera.position.set(look.x + Math.sin(cam.yaw) * flat, .6 + Math.sin(cam.pitch) * far, look.z + Math.cos(cam.yaw) * flat);
+  camera.lookAt(look.x, .6, look.z);
+  sun.position.set(look.x - 13, 26, look.z + 9); sun.target.position.set(look.x, 0, look.z);
+}
+function step(dt) {
+  time += dt;
+  if (mode === 'tap' || mode === 'walk') {
+    heldT -= dt;
+    const f = [...fingers.values()][0];
+    if (heldT < 0 && f) {
+      heldT = .15;
+      if (mode === 'tap') tap({ clientX: f.x, clientY: f.y }); else { aim({ clientX: f.x, clientY: f.y }); follow(false); }
+      mode = 'walk';
+    }
+  }
+  if (mode === '' && Math.abs(cam.spin) > .0005) { cam.yaw += cam.spin * dt * 60; cam.spin *= Math.exp(-dt * 5); } // the view glides to a stop
+  moveMochi(dt); moveDucks(dt); moveRest(dt); moveHints(dt); moveCamera(dt);
+}
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+let running = true, before = 0, slow = 0, frames = 0;
+function loop(t) {
+  if (!running) return;
+  requestAnimationFrame(loop);
+  const dt = (t - before) / 1000;
+  before = t;
+  step(Math.min(dt, .05));
+  renderer.render(scene, camera);
+  // An older tablet that can't keep up gets a softer picture instead of a jerky one.
+  if (dt < .25) { frames++; slow += dt; }
+  if (frames === 60) {
+    if (slow / frames > .03 && !document.body.classList.contains('plain')) document.body.classList.add('plain');
+    else if (slow / frames > .03 && sharp > .8) { sharp = Math.max(.8, sharp * .75); renderer.setPixelRatio(sharp); resize(); }
+    frames = slow = 0;
+  }
+}
+view.addEventListener('webglcontextlost', e => { e.preventDefault(); running = false; });
+view.addEventListener('webglcontextrestored', () => location.reload());
+requestAnimationFrame(t => { before = t; loop(t); });
+// For testing: stop the clock, step it by hand, pick the hiding spots.
+window.__ducks = { cam, SPOTS, me, start, step, hint, walkTo, route, blocked, camera, scene, renderer, mama, mochi, props, duckModel, find, stop: () => { running = false; }, render: () => renderer.render(scene, camera), get state() { return { phase, ducks, found, hintT, round }; } };
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>

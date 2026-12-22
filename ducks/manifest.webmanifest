@@ -1,0 +1,38 @@
+{
+  "name": "Find the Ducks",
+  "short_name": "Find the Ducks",
+  "description": "Find the hiding ducklings in a 3D toy town.",
+  "id": "/ducks/",
+  "start_url": "/ducks/",
+  "scope": "/ducks/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#8ee9e6",
+  "theme_color": "#8ee9e6",
+  "icons": [
+    {
+      "src": "/ducks/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/ducks/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/ducks/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/ducks/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
