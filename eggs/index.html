@@ -1,0 +1,742 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dino Egg Match · Find the baby dino twins</title>
+<meta name="description" content="A first memory game for little ones: tap the eggs to crack them open and find the matching baby dinosaurs. Starts with just two pairs.">
+<meta name="theme-color" content="#ffe9b8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%238fc93a'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%23659a18'%3EE%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/eggs/apple-touch-icon.png">
+<link rel="manifest" href="/eggs/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Dino Eggs">
+<meta name="application-name" content="Dino Eggs">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/eggs/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/eggs/">
+<meta property="og:title" content="Dino Egg Match · Find the baby dino twins">
+<meta property="og:description" content="Tap the eggs to crack them open and find the matching baby dinosaurs. Peep peep!">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&display=swap">
+<style>
+/* Eggs in nests, two of each baby dino. Tap an egg: it cracks and a baby pops out and says
+   its name. Tap another: twins stay out and dance, different babies go back to sleep in
+   their eggs. It starts with two pairs and slowly grows to six. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --rim: #8fc93a;
+  --rim-dark: #659a18;
+  --grass: #a8dc84;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--grass);
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* The scene behind everything: a warm sky, a sleepy volcano, hills and ferns */
+.scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: linear-gradient(#ffdca0, #fff3d2 42%); }
+.scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.puff { animation: puff 6s ease-in-out infinite; }
+.puff.b { animation-delay: -3s; }
+@keyframes puff { 0% { transform: translate(0, 14px); opacity: 0; } 35% { opacity: 1; } 100% { transform: translate(26px, -46px); opacity: 0; } }
+
+.stage {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 10px;
+}
+
+/* Top bar (same as the other games) */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 16px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: var(--ink); font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; margin-left: auto; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+.ctrl b { font: 700 18px/1 var(--font-display); min-width: 1.2em; text-align: center; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint { display: none; }
+  .controls { flex: 1; }
+  #moreBtn { margin-right: auto; }
+}
+@media (max-width: 370px) { .ctrl { padding: 0 7px; } }
+[hidden] { display: none !important; }
+
+/* The nests. --cols and --w (one nest's width) are worked out in layout() so every egg is
+   as big as the screen allows. */
+.field {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 2), var(--w, 160px));
+  gap: var(--gy, 0px) var(--gx, 0px);
+  place-content: center;
+}
+.egg {
+  position: relative;
+  width: var(--w); height: calc(var(--w) * 1.24);
+  margin: 0; padding: 0; border: 0; background: none;
+  font: inherit; color: inherit; cursor: pointer;
+  touch-action: none;
+}
+.egg:focus-visible { outline: 3px dashed var(--ink); outline-offset: -4px; border-radius: 24px; }
+.egg svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.egg g { transform-box: view-box; }
+
+.egg.in { animation: popIn .55s cubic-bezier(.3, 1.6, .5, 1) both; animation-delay: calc(var(--i) * .07s); }
+.egg.out { animation: popOut .35s ease-in both; animation-delay: calc(var(--i) * .04s); }
+@keyframes popIn { from { transform: scale(.2); opacity: 0; } }
+@keyframes popOut { to { transform: scale(.2); opacity: 0; } }
+
+/* Closed: a whole egg. Open: the top of the shell flies off and the baby stands up. */
+.whole { transform-origin: 100px 215px; }
+.egg:active .whole { transform: scale(1.04, .95); }
+.top-shell, .bottom-shell, .inside, .baby { visibility: hidden; }
+.open .whole { visibility: hidden; }
+.open .top-shell, .open .bottom-shell, .open .inside, .open .baby { visibility: visible; }
+.top-shell { transform-origin: 100px 100px; }
+.open .top-shell { animation: lidOff .6s ease-out both; }
+.open.closing .top-shell { animation: lidOn .5s ease-in both; }
+@keyframes lidOff { 25% { transform: translateY(-16px) rotate(-6deg); opacity: 1; } to { transform: translate(74px, -120px) rotate(75deg) scale(.7); opacity: 0; } }
+@keyframes lidOn { from { transform: translate(40px, -110px) rotate(40deg); opacity: 0; } 40% { opacity: 1; } to { transform: none; opacity: 1; } }
+.baby { transform-origin: 100px 200px; }
+.open .baby { animation: hatch .6s cubic-bezier(.3, 1.6, .5, 1) both; }
+.open.closing .baby { animation: tuck .4s ease-in both; }
+@keyframes hatch { from { transform: translateY(70px) scale(.55); } }
+@keyframes tuck { to { transform: translateY(70px) scale(.55); } }
+
+.wig .whole { animation: wiggle .8s ease-in-out 2; }
+@keyframes wiggle { 0%, 100% { transform: none; } 20% { transform: rotate(-8deg); } 45% { transform: rotate(7deg); } 70% { transform: rotate(-4deg); } }
+.twin .baby, .again .baby { animation: hop .55s ease 2; }
+@keyframes hop { 40% { transform: translateY(-22px) scale(1.04, 1.02); } }
+.party .baby { animation: dance .6s ease-in-out infinite alternate; }
+.party .egg:nth-child(2n) .baby { animation-delay: -.6s; }
+@keyframes dance { from { transform: rotate(-8deg); } to { transform: rotate(8deg) translateY(-12px); } }
+.eyes { transform-origin: 100px 100px; animation: blink 4.2s infinite; }
+@keyframes blink { 0%, 95%, 100% { transform: none; } 97.5% { transform: scaleY(.1); } }
+
+/* A golden glow under twins, and a heart that floats up */
+.glow { opacity: 0; transition: opacity .4s; }
+.done .glow { opacity: 1; }
+.heart { position: absolute; left: 50%; top: 4%; width: 26%; margin-left: -13%; pointer-events: none; animation: float 1.5s ease-out forwards; }
+@keyframes float { 0% { transform: scale(.2); opacity: 0; } 25% { transform: translateY(-20%) scale(1.15); opacity: 1; } 100% { transform: translateY(-170%) scale(.9); opacity: 0; } }
+
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+
+@media (prefers-reduced-motion: reduce) {
+  .puff, .egg, .whole, .baby, .eyes, .heart { animation: none !important; }
+  .heart { opacity: 0; }
+}
+</style>
+</head>
+<body>
+<div class="scene" aria-hidden="true">
+  <svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice">
+    <circle cx="180" cy="110" r="46" fill="#ffd93b" stroke="#2d2440" stroke-width="4"/>
+    <g fill="#fff" stroke="#2d2440" stroke-width="4"><circle class="puff" cx="700" cy="92" r="20"/><circle class="puff b" cx="722" cy="84" r="14"/></g>
+    <path d="M520 300C600 250 640 170 664 118q38 14 78 0C766 176 812 250 900 300z" fill="#d9a07c" stroke="#2d2440" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M664 118q38 14 78 0l16 36q-14 22-26 4-12 34-28 6-14 20-24-4-14 12-28-8z" fill="#ff8a5c" stroke="#2d2440" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M-20 262C120 200 270 210 390 256c130-40 310-50 650 0V620H-20z" fill="#c4eaa0"/>
+    <path d="M-20 330c200-34 380 8 560-8s320-14 480 6V620H-20z" fill="#a8dc84"/>
+    <g stroke="#6fb556" stroke-width="3" stroke-linecap="round" fill="none">
+      <path d="M60 440l6-12 6 12M240 560l6-12 6 12M540 480l6-12 6 12M800 570l6-12 6 12M930 420l6-12 6 12M380 380l6-12 6 12"/>
+    </g>
+  </svg>
+</div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <path id="eggShape" d="M100 28C148 28 176 100 176 146C176 194 144 222 100 222C56 222 24 194 24 146C24 100 52 28 100 28Z"/>
+    <clipPath id="eggClip"><use href="#eggShape"/></clipPath>
+    <clipPath id="topClip"><path d="M-10-10V140H20L42 128 62 150 82 130 100 152 118 130 138 150 158 128 180 140H210V-10Z"/></clipPath>
+    <clipPath id="botClip"><path d="M-10 260V140H20L42 128 62 150 82 130 100 152 118 130 138 150 158 128 180 140H210V260Z"/></clipPath>
+  </defs>
+</svg>
+
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">E</i><span id="hintText">Find the baby dino twins!</span></p>
+    <div class="controls">
+      <button class="ctrl" id="moreBtn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3c4 0 7 6.5 7 10.500A7 7 0 0 1 5 13.500C5 9.5 8 3 12 3z"/></svg>
+        <b id="count">4</b><span>eggs</span>
+      </button>
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+  <main class="field" id="field" aria-label="Dinosaur eggs"></main>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- The babies ----------
+  // Drawn facing you in a 200 x 250 box. The bottom of the shell covers everything below
+  // about y = 140, so each baby is mostly a big head with whatever makes it special.
+  const INK = '#2d2440';
+  const S = `stroke="${INK}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"`;
+  const L = `fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"`;
+  // Eyes, cheeks and a smile, centered on (100, y); d is how far apart the eyes are.
+  const face = (y, d = 22, mouth = 20) => `
+    <g fill="#ff8fab"><ellipse cx="${100 - d - 12}" cy="${y + 15}" rx="8" ry="5"/><ellipse cx="${100 + d + 12}" cy="${y + 15}" rx="8" ry="5"/></g>
+    <g class="eyes" style="transform-origin:100px ${y}px"><g fill="${INK}"><ellipse cx="${100 - d}" cy="${y}" rx="8.5" ry="10.5"/><ellipse cx="${100 + d}" cy="${y}" rx="8.5" ry="10.5"/></g>
+    <g fill="#fff"><circle cx="${103 - d}" cy="${y - 4}" r="3.5"/><circle cx="${103 + d}" cy="${y - 4}" r="3.5"/></g></g>
+    <path ${L} d="M91 ${y + mouth}q9 8 18 0"/>`;
+  const hands = c => `<g ${S} fill="${c}"><ellipse cx="62" cy="142" rx="13" ry="10"/><ellipse cx="138" cy="142" rx="13" ry="10"/></g>`;
+  const body = c => `<path ${S} fill="${c}" d="M56 200V140q0-36 44-36t44 36v60z"/>`;
+
+  const BABIES = [
+    { id: 'triceratops', name: 'triceratops', color: '#ffab4c', svg: `${body('#ffab4c')}
+      <path ${S} fill="#b48cf2" d="M100 22a17 17 0 0 1 30 7a17 17 0 0 1 24 21a17 17 0 0 1 9 30a17 17 0 0 1-9 30a17 17 0 0 1-24 18H70a17 17 0 0 1-24-18a17 17 0 0 1-9-30a17 17 0 0 1 9-30a17 17 0 0 1 24-21a17 17 0 0 1 30-7z"/>
+      <g fill="#ffd84d" stroke="${INK}" stroke-width="3"><circle cx="100" cy="37" r="6"/><circle cx="54" cy="66" r="6"/><circle cx="146" cy="66" r="6"/><circle cx="52" cy="98" r="5"/><circle cx="148" cy="98" r="5"/></g>
+      <path ${S} fill="#ffab4c" d="M100 50c30 0 46 20 46 42 0 26-22 42-46 42s-46-16-46-42c0-22 16-42 46-42z"/>
+      <g ${S} fill="#fff6dc"><path d="M66 66C62 50 64 36 70 24c8 10 14 22 14 32z"/><path d="M134 66c4-16 2-30-4-42-8 10-14 22-14 32z"/><path d="M92 98q2-14 8-20 6 6 8 20z"/></g>
+      ${face(88, 26, 24)}` },
+    { id: 'brachiosaurus', name: 'brachiosaurus', color: '#7ed957', svg: `${body('#7ed957')}
+      <path ${S} fill="#7ed957" d="M80 40h40c-2 40 2 60 14 90H66c12-30 16-50 14-90z"/>
+      <g fill="#4fae4a"><circle cx="92" cy="100" r="6"/><circle cx="110" cy="112" r="7"/><circle cx="84" cy="122" r="5"/></g>
+      <path ${S} fill="#7ed957" d="M78 6c4-20 40-20 44 0 22 4 32 20 28 36-4 18-26 24-50 24S54 60 50 42C46 26 56 10 78 6z"/>
+      <path ${L} d="M92 0v3M108 0v3"/>
+      ${face(30, 24, 18)}` },
+    { id: 'stegosaurus', name: 'stegosaurus', color: '#7fb7ff', svg: `${body('#7fb7ff')}
+      <g ${S}><path fill="#ff7a9c" d="M60 84 28 92 20 64 42 48 64 60z"/><path fill="#ff7a9c" d="M140 84l32 8 8-28-22-16-22 12z"/>
+      <path fill="#ffb3c4" d="M74 62 46 46 48 18 74 10 90 40z"/><path fill="#ffb3c4" d="M126 62l28-16-2-28-26-8-16 30z"/>
+      <path fill="#ff7a9c" d="M82 48 76 8 100-14 124 8 118 48z"/></g>
+      <path ${S} fill="#7fb7ff" d="M100 44c32 0 48 20 48 44 0 28-22 44-48 44S52 116 52 88c0-24 16-44 48-44z"/>
+      <g fill="#4f8ee8"><circle cx="100" cy="57" r="5"/><circle cx="84" cy="62" r="4"/><circle cx="116" cy="62" r="4"/></g>
+      ${face(88, 25)}` },
+    { id: 'parasaurolophus', name: 'parasaurolophus', color: '#ffe066', svg: `${body('#ffe066')}
+      <path ${S} fill="#ff7a9c" d="M84 54C84 26 104-4 146-16c14-4 22 10 10 18-22 14-32 32-34 56z"/>
+      <path ${L} d="M104 38q6-24 32-38"/>
+      <path ${S} fill="#ffe066" d="M100 42c30 0 44 18 44 40 0 10-2 16-6 22 8 18-10 30-38 30s-46-12-38-30c-4-6-6-12-6-22 0-22 14-40 44-40z"/>
+      <g fill="#f4a23c"><path d="M92 52h16l-8 12z"/><path d="M72 58l12-4-2 12z"/><path d="M128 58l-12-4 2 12z"/></g>
+      <path ${L} d="M93 104v2M107 104v2"/>
+      ${face(82, 23, 34)}` },
+    { id: 'trex', name: 'T Rex', color: '#ff7b6b', svg: `${body('#ff7b6b')}
+      <path ${S} fill="#ff7b6b" d="M100 26c32 0 50 18 50 42 0 12-4 18-4 26 6 26-14 42-46 42s-52-16-46-42c0-8-4-14-4-26 0-24 18-42 50-42z"/>
+      <g fill="#d94f43"><path d="M88 30h24l-12 14z"/><path d="M66 38l16-6-4 14z"/><path d="M134 38l-16-6 4 14z"/></g>
+      <path ${S} fill="#8c2f3f" d="M66 100q34 14 68 0-4 26-34 26T66 100z"/>
+      <path fill="#fff" stroke="${INK}" stroke-width="3" stroke-linejoin="round" d="M72 103l6 11 8-8M92 107l8 10 8-10M114 106l8 8 6-11"/>
+      <path ${L} d="M92 86v2M108 86v2"/>
+      ${face(68, 26, 0).replace(/<path[^>]*q9 8 18 0"\/>/, '')}` },
+    { id: 'pterodactyl', name: 'pterodactyl', color: '#c39bff', svg: `
+      <g ${S} fill="#a77bf3"><path d="M70 120C50 84 20 74-6 84c12 8 12 18 10 30 12-4 20 2 24 14 10-6 20-2 26 12z"/><path d="M130 120c20-36 50-46 76-36-12 8-12 18-10 30-12-4-20 2-24 14-10-6-20-2-26 12z"/></g>
+      ${body('#c39bff')}
+      <path ${S} fill="#ff9f43" d="M82 48C84 20 92-4 100-16c8 12 16 36 18 64z"/>
+      <path ${S} fill="#c39bff" d="M100 34c30 0 44 16 44 38s-18 38-44 38-44-16-44-38 14-38 44-38z"/>
+      <path ${S} fill="#ffd43b" d="M74 88q26-18 52 0-8 34-26 52-18-18-26-52z"/>
+      <path ${L} d="M80 104q20 12 40 0M94 92v2M106 92v2"/>
+      ${face(68, 24, 0).replace(/<path[^>]*q9 8 18 0"\/>/, '')}` },
+    { id: 'ankylosaurus', name: 'ankylosaurus', color: '#5fd3c4', svg: `
+      <path ${S} fill="#5fd3c4" d="M138 130c30-10 38-40 32-70l14-4c10 42-2 78-36 92z"/>
+      <path ${S} fill="#8a6fc9" d="M176 26c14-6 28 4 26 18 6 14-6 26-18 22-14 6-28-6-24-20-4-10 4-20 16-20z"/>
+      ${body('#5fd3c4')}
+      <g ${S} fill="#fff6dc"><path d="M58 70 28 58l18 32zM56 98 26 102l28 16zM142 70l24-16-12 36zM144 98l28 6-26 14z"/></g>
+      <path ${S} fill="#5fd3c4" d="M100 40c34 0 50 22 50 48 0 28-22 44-50 44S50 116 50 88c0-26 16-48 50-48z"/>
+      <path ${S} fill="#8a6fc9" d="M54 72C56 44 76 32 100 32s44 12 46 40c-14-8-24-2-30 0-8-8-24-8-32 0-6-2-16-8-30 0z"/>
+      <g fill="#c9b6f5" stroke="${INK}" stroke-width="3"><circle cx="100" cy="48" r="7"/><circle cx="76" cy="54" r="5.5"/><circle cx="124" cy="54" r="5.5"/></g>
+      ${face(92, 24)}` },
+    { id: 'spinosaurus', name: 'spinosaurus', color: '#ff9ccf', svg: `
+      <path ${S} fill="#ffcf5c" d="M26 130C16 50 52-14 100-14s84 64 74 144z"/>
+      <path ${L} stroke="#e8902a" stroke-width="6" d="M100-4v40M66 6l16 38M134 6l-16 38M40 44l26 26M160 44l-26 26M34 88h22M166 88h-22"/>
+      ${body('#ff9ccf')}
+      <path ${S} fill="#ff9ccf" d="M100 40c28 0 44 16 44 38 0 14-10 20-14 26 2 22-12 32-30 32s-32-10-30-32c-4-6-14-12-14-26 0-22 16-38 44-38z"/>
+      <g fill="#e8559f"><circle cx="100" cy="53" r="5"/><circle cx="85" cy="57" r="4"/><circle cx="115" cy="57" r="4"/></g>
+      <path ${L} d="M94 104v2M106 104v2"/>
+      ${face(80, 23, 34)}` },
+  ];
+
+  // Every egg in a round looks the same (that's the game), but each round has new eggs.
+  const spots = c => `<g fill="${c}"><circle cx="72" cy="78" r="13"/><circle cx="126" cy="66" r="9"/><circle cx="142" cy="112" r="15"/><circle cx="96" cy="118" r="10"/><circle cx="44" cy="136" r="12"/><circle cx="72" cy="176" r="15"/><circle cx="122" cy="168" r="12"/><circle cx="160" cy="172" r="12"/><circle cx="100" cy="212" r="10"/></g>`;
+  const stripes = c => `<g fill="none" stroke="${c}" stroke-width="13" stroke-linejoin="round"><path d="M10 88l18-14 18 14 18-14 18 14 18-14 18 14 18-14 18 14 18-14 18 14"/><path d="M10 182l18-14 18 14 18-14 18 14 18-14 18 14 18-14 18 14 18-14 18 14"/></g>`;
+  const stars = c => `<g fill="${c}">${[[70, 84, 1.1], [130, 74, .8], [104, 116, .7], [148, 128, 1], [48, 134, .8], [82, 176, 1.1], [132, 184, .9]].map(([x, y, s]) => `<path transform="translate(${x} ${y}) scale(${s})" d="M0-17 5-6 17-5 8 3 11 15 0 9-11 15-8 3-17-5-5-6z"/>`).join('')}</g>`;
+  const SHELLS = [
+    { base: '#fff3d6', shade: '#f0d9a6', art: spots('#ffb86b') },
+    { base: '#d9f3ff', shade: '#aedcf0', art: stripes('#7cc8ef') },
+    { base: '#ffe3ea', shade: '#f5bccb', art: stars('#ff9db5') },
+    { base: '#e2f7d8', shade: '#bbe3a8', art: spots('#8fd47a') },
+    { base: '#efe6ff', shade: '#d0bdf2', art: stripes('#bfa0f5') },
+    { base: '#fff7c2', shade: '#eedd83', art: stars('#ffc94d') },
+  ];
+  const half = (sh, clip) => `<g clip-path="url(#${clip})"><g clip-path="url(#eggClip)"><use href="#eggShape" fill="${sh.base}"/>${sh.art}<path d="M190 60c10 90-40 160-140 158 40 30 150 20 150-70z" fill="${sh.shade}" opacity=".6"/></g><use href="#eggShape" fill="none" ${S}/></g>`;
+  const ZIG = `<path fill="none" ${S} d="M24 138 42 128 62 150 82 130 100 152 118 130 138 150 158 128 176 138"/>`;
+  function eggSvg(baby, sh) {
+    return `<svg viewBox="0 -8 200 248" aria-hidden="true">
+      <ellipse class="glow" cx="100" cy="206" rx="104" ry="34" fill="#ffe14d"/>
+      <path ${S} fill="#b07a45" d="M12 196q88-34 176 0l-10 24H22z"/>
+      <g class="inside"><path d="M26 138q74-26 148 0l-4 40H30z" fill="${sh.shade}"/><path ${L} stroke-width="5" d="M26 140q74-26 148 0"/></g>
+      <g class="baby">${baby.svg}</g>
+      <g class="bottom-shell">${half(sh, 'botClip')}${ZIG}</g>
+      <g class="top-shell">${half(sh, 'topClip')}${ZIG}</g>
+      <g class="whole"><g clip-path="url(#eggClip)"><use href="#eggShape" fill="${sh.base}"/>${sh.art}<path d="M190 60c10 90-40 160-140 158 40 30 150 20 150-70z" fill="${sh.shade}" opacity=".6"/><ellipse cx="66" cy="66" rx="10" ry="18" transform="rotate(28 66 66)" fill="#fff" opacity=".75"/></g><use href="#eggShape" fill="none" ${S}/></g>
+      <g class="nest"><path ${S} fill="#c98f55" d="M6 194q14 10 32 4 30 14 62 6 32 8 62-6 18 6 32-4c4 28-22 42-94 42S2 222 6 194z"/>
+      <path ${L} stroke="#8a5a2c" d="M24 212l28 10M44 226l34-14M84 230l30-14M104 214l32 12M134 228l30-16M160 210l20 4"/></g>
+    </svg>`;
+  }
+  const HEART = `<svg viewBox="0 0 100 100"><path fill="#ff5f86" stroke="#fff" stroke-width="7" stroke-linejoin="round" d="M50 90C24 72 8 56 8 35 8 20 19 10 31 10c9 0 16 5 19 13 3-8 10-13 19-13 12 0 23 10 23 25 0 21-16 37-42 55z"/></svg>`;
+
+  const field = document.getElementById('field');
+  const hintText = document.getElementById('hintText');
+  const countEl = document.getElementById('count');
+  const moreBtn = document.getElementById('moreBtn');
+  const soundBtn = document.getElementById('soundBtn');
+  const fsBtn = document.getElementById('fsBtn');
+
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = a => a[Math.random() * a.length | 0];
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('eggs-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine') {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  // The shell cracking: three dry little snaps.
+  function crack() {
+    if (!soundOn || !actx) return;
+    try {
+      [0, .07, .16].forEach((at, k) => {
+        const len = actx.sampleRate * .05 | 0, buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 5);
+        const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+        src.buffer = buf; f.type = 'bandpass'; f.frequency.value = 1500 + k * 700; f.Q.value = 1.2; g.gain.value = .7;
+        src.connect(f).connect(g).connect(actx.destination);
+        src.start(actx.currentTime + at);
+      });
+    } catch {}
+  }
+  // "Peep!" Each kind of baby has its own pitch, so twins sound the same too.
+  function peep(baby, at = 0) {
+    if (!soundOn || !actx) return;
+    try {
+      const base = 720 * Math.pow(2, BABIES.indexOf(baby) * 2 / 12);
+      [0, .14].forEach(d => {
+        const t = actx.currentTime + at + d, o = actx.createOscillator(), g = actx.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(base, t);
+        o.frequency.exponentialRampToValueAtTime(base * 1.5, t + .05);
+        o.frequency.exponentialRampToValueAtTime(base * 1.1, t + .11);
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(.13, t + .015);
+        g.gain.exponentialRampToValueAtTime(.001, t + .12);
+        o.connect(g).connect(actx.destination);
+        o.start(t); o.stop(t + .14);
+      });
+    } catch {}
+  }
+  const twinkle = () => [1046.5, 1318.5, 1568].forEach((f, k) => tone(f, k * .07, .25, .09));
+  const sleepy = () => [440, 349.2].forEach((f, k) => tone(f, k * .16, .3, .09));
+  const fanfare = () => [0, 4, 7, 12, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .13, .5, .14));
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // A name is never cut off halfway: if Hue taps faster than the voice can talk, it finishes
+  // what it's saying and then says the newest thing. (Eggs open when the finger lifts,
+  // because phones only allow speech once a tap has finished.)
+  let speaking = false, queued = null, watchdog = 0;
+  function say(text, rate = .85) {
+    if (!soundOn || !canSpeak) return;
+    if (speaking) { queued = { text, rate }; return; }
+    try {
+      if (speechSynthesis.paused) speechSynthesis.resume();
+      const u = new SpeechSynthesisUtterance(text);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = rate;
+      u.pitch = 1.2;
+      speaking = true;
+      let over = false;
+      const done = () => {
+        if (over) return;
+        over = true;
+        speaking = false;
+        clearTimeout(watchdog);
+        if (queued) { const q = queued; queued = null; say(q.text, q.rate); }
+      };
+      u.onend = done; u.onerror = done;
+      clearTimeout(watchdog);
+      watchdog = setTimeout(done, 1200 + text.length * 120); // some phones forget to say "done"
+      speechSynthesis.speak(u);
+    } catch { speaking = false; }
+  }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on && canSpeak) { queued = null; try { speechSynthesis.cancel(); } catch {} }
+    try { localStorage.setItem('eggs-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) twinkle(); });
+
+  // ---------- A round ----------
+  const MIN = 2, MAX = 6;   // pairs
+  const LOOK = 2400;        // how long two different babies stay out, so there's time to look
+  let pairs = MIN;
+  let wins = 0;             // rounds finished at this size; two wins and it grows
+  let eggs = [];            // { el, baby, open, done, seen }
+  let up = [];              // the one or two babies out right now, not matched yet
+  let misses = 0;
+  let busy = false;         // true while everyone dances or new eggs arrive
+  let closeT = 0, upAt = 0;
+  let round = 0;            // old timers check this, so they never touch a new round
+  let lastShell = null, lastIds = [];
+
+  function newRound(first) {
+    const me = ++round;
+    busy = false; up = []; misses = 0;
+    clearTimeout(closeT);
+    document.body.classList.remove('party');
+    // Babies that weren't in the last round come first.
+    const pool = shuffle(BABIES.slice()).sort((a, b) => lastIds.includes(a.id) - lastIds.includes(b.id));
+    const chosen = pool.slice(0, pairs);
+    lastIds = chosen.map(b => b.id);
+    const shell = first ? SHELLS[0] : pick(SHELLS.filter(s => s !== lastShell));
+    lastShell = shell;
+
+    field.innerHTML = '';
+    eggs = shuffle([...chosen, ...chosen]).map((baby, i) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'egg in';
+      el.style.setProperty('--i', i);
+      el.setAttribute('aria-label', 'Egg ' + (i + 1));
+      el.innerHTML = eggSvg(baby, shell);
+      const egg = { el, n: i + 1, baby, open: false, done: false, seen: false };
+      el.addEventListener('pointerup', e => { if (e.button) return; e.preventDefault(); tap(egg); });
+      el.addEventListener('click', e => { if (e.detail === 0) tap(egg); }); // keyboard Enter/Space
+      field.appendChild(el);
+      return egg;
+    });
+    setTimeout(() => { if (me === round) eggs.forEach(g => g.el.classList.remove('in')); }, 1500);
+    countEl.textContent = pairs * 2;
+    moreBtn.setAttribute('aria-label', pairs * 2 + ' eggs. Tap to change how many.');
+    hintText.textContent = 'Find the baby dino twins!';
+    layout();
+    idle();
+  }
+
+  // Pick the number of columns that makes the eggs biggest, with every row full.
+  function layout() {
+    const n = eggs.length, W = field.clientWidth, H = field.clientHeight;
+    if (!n || !W || !H) return;
+    let best = { w: 0, cols: 2 };
+    for (let cols = 1; cols <= n; cols++) {
+      if (n % cols) continue;
+      const rows = n / cols;
+      const w = Math.min(W / (cols + (cols - 1) * .1), H / (rows * 1.24 + (rows - 1) * .08), 330);
+      if (w > best.w) best = { w, cols, rows };
+    }
+    field.style.setProperty('--cols', best.cols);
+    field.style.setProperty('--w', Math.floor(best.w) + 'px');
+    field.style.setProperty('--gx', Math.floor(best.w * .1) + 'px');
+    field.style.setProperty('--gy', Math.floor(best.w * .08) + 'px');
+  }
+  addEventListener('resize', layout);
+
+  function restart(el, cls) { el.classList.remove(cls); void el.getBoundingClientRect(); el.classList.add(cls); }
+
+  function tap(egg) {
+    wake();
+    idle();
+    if (busy) return;
+    if (egg.open) {
+      // Tap a baby that's already out: a hop, a peep and its name again.
+      if (!egg.el.classList.contains('closing')) {
+        restart(egg.el, 'again');
+        peep(egg.baby);
+        say('Baby ' + egg.baby.name + '!');
+      }
+      return;
+    }
+    if (up.length === 2) {
+      // Two different babies are still out. Leave a moment to look, then a tap on another
+      // egg tucks them in early.
+      if (performance.now() - upAt < 900) return;
+      tuckIn();
+    }
+    hatch(egg);
+    const [a, b] = up;
+    if (!b) {
+      say('Baby ' + egg.baby.name + '!');
+      hintText.textContent = 'Where is the other one?';
+    } else if (a.baby === b.baby) match(a, b);
+    else miss();
+  }
+
+  function hatch(egg) {
+    egg.open = true;
+    egg.el.classList.remove('wig', 'in', 'closing');
+    egg.el.classList.add('open');
+    egg.el.setAttribute('aria-label', 'Baby ' + egg.baby.name);
+    up.push(egg);
+    upAt = performance.now();
+    crack();
+    peep(egg.baby, .3);
+  }
+
+  function match(a, b) {
+    const me = round;
+    up = []; misses = 0;
+    a.done = b.done = true;
+    const left = eggs.filter(g => !g.done).length;
+    say('Baby ' + a.baby.name + ' twins!');
+    hintText.textContent = 'Twins!';
+    setTimeout(() => {
+      if (me !== round) return;
+      twinkle();
+      for (const g of [a, b]) {
+        g.el.classList.add('done', 'twin');
+        const h = document.createElement('span');
+        h.className = 'heart';
+        h.innerHTML = HEART;
+        g.el.appendChild(h);
+        setTimeout(() => h.remove(), 1600);
+      }
+    }, 650);
+    if (!left) celebrate();
+  }
+
+  function miss() {
+    misses++;
+    say('Baby ' + up[1].baby.name + '! Not the same.');
+    hintText.textContent = 'Not the same. Try again!';
+    clearTimeout(closeT);
+    closeT = setTimeout(tuckIn, LOOK);
+  }
+
+  // The two babies go back to sleep in their eggs.
+  function tuckIn() {
+    clearTimeout(closeT);
+    if (!up.length) return;
+    sleepy();
+    for (const g of up) {
+      g.seen = true;
+      g.el.classList.remove('again');
+      g.el.classList.add('closing');
+      g.el.setAttribute('aria-label', 'Egg ' + g.n);
+      setTimeout(() => { g.el.classList.remove('open', 'closing'); g.open = false; }, 520);
+    }
+    up = [];
+    hintText.textContent = 'Find the baby dino twins!';
+  }
+
+  function celebrate() {
+    const me = round;
+    busy = true;
+    wins++;
+    setTimeout(() => {
+      if (me !== round) return;
+      document.body.classList.add('party');
+      fanfare();
+      confetti();
+      say('Hooray! You found all the baby dinos!');
+      hintText.textContent = 'You found them all!';
+    }, 2100);
+    setTimeout(() => {
+      if (me !== round) return;
+      document.body.classList.remove('party');
+      eggs.forEach(g => g.el.classList.add('out'));
+    }, 6800);
+    setTimeout(() => {
+      if (me !== round) return;
+      const grow = wins >= 2 && pairs < MAX;
+      if (grow) { pairs++; wins = 0; }
+      newRound(false);
+      say(grow ? 'More eggs! Find the twins!' : 'New eggs! Find the twins!');
+    }, 7600);
+  }
+
+  // Grown-ups (or Hue) can change how many eggs: 4, 6, 8, 10, 12, then back to 4.
+  moreBtn.addEventListener('click', () => {
+    wake();
+    pairs = pairs >= MAX ? MIN : pairs + 1;
+    wins = 0;
+    newRound(false);
+    twinkle();
+    say(pairs * 2 + ' eggs!');
+  });
+
+  // ---------- A little help ----------
+  // If nobody taps for a while, an egg wiggles. When one baby is out, it's the twin's egg
+  // that wiggles, and sooner after a few misses.
+  let idleT = 0;
+  const twinOf = g => eggs.find(o => o !== g && !o.done && o.baby === g.baby);
+  function idle() {
+    clearTimeout(idleT);
+    idleT = setTimeout(() => {
+      const shut = eggs.filter(g => !g.open);
+      if (!busy && shut.length && up.length < 2 && !document.hidden) {
+        const g = up.length === 1 ? twinOf(up[0]) : pick(shut);
+        restart(g.el, 'wig');
+        tone(620, 0, .12, .07, 'triangle'); tone(740, .16, .12, .07, 'triangle');
+        setTimeout(() => g.el.classList.remove('wig'), 1700);
+      }
+      idle();
+    }, misses >= 3 ? 3200 : 6000);
+  }
+
+  // ---------- Keyboard: any key opens an egg ----------
+  // Key mashing can't remember where the twins are, so after two misses it finds them.
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('button, a')) return;
+    if (e.key === 'Tab' || e.key === 'Escape' || /^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    if (busy) return;
+    const shut = eggs.filter(g => !g.open);
+    if (!shut.length) return;
+    tap(up.length === 1 && misses >= 2 ? twinOf(up[0]) : pick(shut));
+  });
+
+  // ---------- Confetti ----------
+  const cv = document.getElementById('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 120; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+  newRound(true);
+  window.__eggs = { BABIES, eggs: () => eggs, tap: i => tap(eggs[i]) };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
