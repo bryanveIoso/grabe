@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Who Said That? · Listen and find the animal</title>
+<meta name="description" content="A listening game for little ones: hear a sound from the barn, then tap the animal that made it.">
+<meta name="theme-color" content="#aee3f7">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%23c98b4f'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%2396602b'%3E?%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/sounds/apple-touch-icon.png">
+<link rel="manifest" href="/sounds/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Who Said That?">
+<meta name="application-name" content="Who Said That?">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/sounds/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/sounds/">
+<meta property="og:title" content="Who Said That? · Listen and find the animal">
+<meta property="og:description" content="Somebody is hiding in the barn. Listen, then tap the animal that made the sound!">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* Somebody is hiding in the barn. Listen to the sound, then tap the animal that made it: the
+   doors open and out it comes. A wrong animal answers with its own sound, so every tap teaches
+   one. After five friends they all sing together. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --rim: #c98b4f;
+  --rim-dark: #96602b;
+  --grass: #8fd67c;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--grass);
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: linear-gradient(#aee3f7, #e6f8ff 55%); }
+.scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cloud { animation: drift 48s linear infinite; }
+@keyframes drift { from { transform: translateX(-30%); } to { transform: translateX(110%); } }
+
+.stage {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 14px;
+}
+
+/* Top bar (same as the other games) */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: var(--ink); font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+}
+[hidden] { display: none !important; }
+
+/* Stars, barn, then the animals to pick from */
+.field { min-height: 0; display: grid; gap: 8px; grid-template-rows: auto minmax(0, 1.25fr) minmax(0, 1fr); }
+.stars { display: flex; justify-content: center; gap: 8px; }
+.stars svg { width: clamp(24px, 4.6vmin, 38px); height: auto; overflow: visible; }
+.stars path { fill: #fff; fill-opacity: .7; stroke: var(--ink); stroke-width: 5; stroke-linejoin: round; }
+.stars .got path { fill: #ffd43b; fill-opacity: 1; }
+.stars .got svg { animation: star .6s cubic-bezier(.3, 1.7, .45, 1); }
+@keyframes star { from { transform: scale(2.4) rotate(-70deg); } }
+
+.barn {
+  position: relative; justify-self: center; min-height: 0; height: 100%; max-width: 100%; aspect-ratio: 420 / 330;
+  padding: 0; border: 0; background: none; color: inherit; cursor: pointer; border-radius: 30px;
+}
+.barn > svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.barn .shake { transform-origin: 210px 320px; }
+.barn.loud .shake { animation: rattle .28s ease-in-out infinite; }
+@keyframes rattle { 25% { transform: rotate(-1.1deg) scale(1.01, .99); } 75% { transform: rotate(1.1deg) scale(.99, 1.015); } }
+.door { transition: transform .45s cubic-bezier(.3, 1.2, .5, 1); }
+.door.l { transform-origin: 130px 0; }
+.door.r { transform-origin: 290px 0; }
+.barn.open .door { transform: scaleX(.16); }
+.inside { opacity: 0; transform: translateY(50px) scale(.7); transform-origin: 210px 310px; }
+.barn.open .inside { opacity: 1; transform: translateY(8px) scale(1.3); transition: transform .6s cubic-bezier(.3, 1.6, .5, 1) .15s, opacity .1s .1s; }
+.waves path { fill: none; stroke: #fff; stroke-width: 9; stroke-linecap: round; opacity: 0; }
+.barn.loud .waves path { animation: wave .9s ease-out infinite; animation-delay: calc(var(--k) * .18s); }
+@keyframes wave { 0% { opacity: 0; } 35% { opacity: 1; } 100% { opacity: 0; } }
+.ear { transform-box: fill-box; transform-origin: center; }
+.barn.ask .ear { animation: ear 1.1s ease-in-out infinite; }
+@keyframes ear { 50% { transform: scale(1.18); } }
+
+.picks { min-height: 0; display: grid; gap: 14px; justify-content: center; grid-template-columns: repeat(var(--n), minmax(0, 230px)); padding-bottom: 6px; }
+@media (orientation: portrait) {
+  .field { grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr); }
+  .picks { gap: 12px; }
+  .picks[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 210px)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  .picks[data-n="2"], .picks[data-n="3"] { grid-template-rows: minmax(0, 240px); align-content: center; }
+  .picks[data-n="5"] { grid-template-columns: repeat(6, minmax(0, 72px)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  .picks[data-n="5"] .pal { grid-column: span 2; }
+  .picks[data-n="5"] .pal:nth-child(4) { grid-column: 2 / span 2; }
+}
+/* A phone on its side: the barn on the left, the animals on the right */
+@media (orientation: landscape) and (max-height: 500px) {
+  .field { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.25fr); }
+  .picks { grid-area: 1 / 2 / 3 / 3; gap: 10px; align-content: center; grid-template-rows: minmax(0, 230px); }
+  .picks[data-n="4"], .picks[data-n="5"] { grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  .picks[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 200px)); }
+  .picks[data-n="5"] { grid-template-columns: repeat(3, minmax(0, 160px)); }
+}
+.pal {
+  position: relative; min-width: 0; min-height: 0; padding: 4% 4% 0; border: 0; border-radius: 28px; overflow: hidden;
+  display: flex; flex-direction: column; color: var(--ink); cursor: pointer;
+  background: var(--face); box-shadow: inset 0 0 0 5px var(--rim), 0 6px 0 var(--rim-dark);
+  animation: arrive .5s cubic-bezier(.3, 1.6, .5, 1) backwards; animation-delay: calc(var(--i) * .1s);
+  touch-action: manipulation;
+}
+.pal svg { flex: 1; min-height: 0; width: 100%; display: block; }
+.pal b { flex: none; padding: .1em 0 .5em; font: 700 clamp(15px, 3vmin, 26px)/1 var(--font-display); }
+.pal:active { transform: translateY(3px); }
+.pal.glow { box-shadow: inset 0 0 0 5px #ffd43b, 0 6px 0 var(--rim-dark), 0 0 0 9px rgba(255, 225, 77, .85); animation: beat .8s ease-in-out infinite; }
+.pal.right { box-shadow: inset 0 0 0 6px #4ccb70, 0 6px 0 #24914a; }
+.done .pal:not(.right) { opacity: .45; }
+.sing { transform-origin: 50% 100%; }
+.singing .sing { animation: sing .3s ease-in-out infinite; }
+.open-m, .singing .shut-m { display: none; }
+.singing .open-m { display: inline; }
+@keyframes arrive { from { transform: scale(.3); opacity: 0; } }
+@keyframes beat { 50% { transform: scale(1.05); } }
+@keyframes sing { 50% { transform: scale(1.04, .95); } }
+
+/* The sound as a word: always when it is answered, and while hiding only if the sound is off */
+.word {
+  position: absolute; left: 50%; top: 4%; z-index: 3; transform: translateX(-50%) scale(0);
+  padding: .2em .6em; border-radius: 999px; background: #fff; box-shadow: 0 4px 0 rgba(45, 36, 64, .2);
+  font: 700 clamp(20px, 5.4vmin, 46px)/1.1 var(--font-display); white-space: nowrap; pointer-events: none;
+}
+.word.on { transform: translateX(-50%) scale(1); transition: transform .35s cubic-bezier(.3, 1.7, .45, 1); }
+
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+@media (prefers-reduced-motion: reduce) {
+  .cloud, .shake, .ear, .pal, .sing, .stars svg { animation: none !important; }
+  .barn.loud .waves path { animation: none; opacity: 1; }
+}
+</style>
+</head>
+<body>
+<div class="scene" aria-hidden="true">
+  <svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid slice">
+    <circle cx="860" cy="90" r="52" fill="#ffd43b" stroke="#2d2440" stroke-width="4"/>
+    <g class="cloud"><path d="M140 130c-22 0-24-32-2-35 3-22 34-28 45-11 11-21 47-17 50 7 22 0 26 32 3 36z" fill="#fff" stroke="#2d2440" stroke-width="4" stroke-linejoin="round"/></g>
+    <path d="M-20 290C120 230 260 250 380 280c120-46 300-60 640-6V620H-20z" fill="#cdeea0"/>
+    <path d="M-20 340c200-30 380 10 560-6s320-14 480 6V620H-20z" fill="#a9e08c"/>
+    <path d="M-20 460c200-20 400 14 560 0s320-10 480 0V620H-20z" fill="#8fd67c"/>
+    <g fill="#fff" stroke="#2d2440" stroke-width="4" stroke-linejoin="round">
+      <path d="M-10 322h250v13H-10zM-10 350h250v13H-10zM760 322h250v13H760zM760 350h250v13H760z"/>
+      <path d="M30 380v-66l11-12 11 12v66zM110 380v-66l11-12 11 12v66zM190 380v-66l11-12 11 12v66zM800 380v-66l11-12 11 12v66zM880 380v-66l11-12 11 12v66zM950 380v-66l11-12 11 12v66z"/>
+    </g>
+  </svg>
+</div>
+
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">?</i><span class="say" id="hintText">Tap the barn and listen!</span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+  <main class="field">
+    <div class="stars" id="stars" role="img" aria-label="Friends found: 0 of 5"></div>
+    <button class="barn ask" id="barn" type="button" aria-label="Hear the sound">
+      <svg viewBox="0 0 420 330" aria-hidden="true">
+        <g class="waves">
+          <path style="--k:0" d="M40 232q-12-30 0-60M380 232q12-30 0-60"/>
+          <path style="--k:1" d="M18 248q-20-46 0-92M402 248q20-46 0-92"/>
+          <path style="--k:2" d="M-4 264q-28-62 0-124M424 264q28-62 0-124"/>
+        </g>
+        <g class="shake" stroke="#2d2440" stroke-width="7" stroke-linejoin="round">
+          <path fill="#e2574c" d="M66 318V136L122 56 210 18l88 38 56 80v182z"/>
+          <path fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" d="M84 306V144M336 306V144"/>
+          <path fill="#6b4a3a" d="M48 142 108 46 210 2l102 44 60 96-24 12-54-84-84-36-84 36-54 84z"/>
+          <circle class="ear" cx="210" cy="86" r="37" fill="#ffd43b"/>
+          <g class="ear" stroke="#2d2440" fill="none" stroke-width="7" stroke-linecap="round"><path fill="#2d2440" stroke-width="4" d="M186 77v18h11l14 12V65l-14 12z"/><path d="M221 76q7 10 0 20M232 69q13 17 0 34"/></g>
+          <path fill="#4a2f38" d="M130 142h160v176H130z"/>
+        </g>
+        <g class="inside" id="inside"></g>
+        <g class="shake" stroke="#2d2440" stroke-width="7" stroke-linejoin="round">
+          <g class="door l"><path fill="#f07a6a" d="M130 142h80v176h-80z"/><path fill="none" stroke="#fff" d="M142 154h56v152h-56zM142 154l56 152M198 154l-56 152"/></g>
+          <g class="door r"><path fill="#f07a6a" d="M210 142h80v176h-80z"/><path fill="none" stroke="#fff" d="M222 154h56v152h-56zM222 154l56 152M278 154l-56 152"/></g>
+        </g>
+      </svg>
+      <span class="word" id="word" aria-hidden="true"></span>
+    </button>
+    <div class="picks" id="picks" role="group" aria-label="Who said that?"></div>
+  </main>
+  <p class="sr" id="live" aria-live="polite"></p>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- The animals ----------
+  // Drawn in a 300x300 box. Each has a closed mouth (shut) and an open one (open) for singing.
+  const INK = '#2d2440';
+  const el = (x, y, rx, ry, fill, more = '') => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}" ${more}/>`;
+  const p = (d, fill, more = '') => `<path d="${d}" fill="${fill}" ${more}/>`;
+  const line = (d, w = 6) => p(d, 'none', `stroke-width="${w}" stroke-linecap="round"`);
+  const mirror = art => art + `<g transform="translate(300 0) scale(-1 1)">${art}</g>`;
+  const eyes = (dx, y, r = 11) => [150 - dx, 150 + dx].map(x =>
+    `<g stroke="none">${el(x, y, r, r * 1.2, INK)}<circle cx="${x + r * .35}" cy="${y - r * .45}" r="${r * .38}" fill="#fff"/></g>`).join('');
+  const cheeks = (dx, y) => `<g stroke="none" opacity=".75">${el(150 - dx, y, 13, 8, '#ff9fb2')}${el(150 + dx, y, 13, 8, '#ff9fb2')}</g>`;
+  const mouth = (y, w = 20, h = 24) =>
+    `<g class="shut-m">${line(`M${150 - w} ${y}q${w} ${w * .8} ${w * 2} 0`)}</g>` +
+    `<g class="open-m">${el(150, y + h * .5, w, h, '#8a2f45')}<g stroke="none">${el(150, y + h, w * .6, h * .38, '#ff8fab')}</g></g>`;
+  const body = (fill, belly) => el(150, 300, 88, 74, fill) + (belly ? `<g stroke="none">${el(150, 306, 50, 52, belly)}</g>` : '');
+
+  const ANIMALS = [
+    { id: 'cow', name: 'cow', word: 'Moo!', art: () => body('#fff')
+      + mirror(p('M84 88C60 82 52 62 56 44c14 14 28 18 46 24z', '#f3dfae') + p('M72 112C44 88 22 96 14 112c12 26 38 34 62 26z', '#fff'))
+      + p('M150 58c56 0 86 34 84 82-2 56-32 92-84 92s-82-36-84-92c-2-48 28-82 84-82z', '#fff')
+      + p('M178 60c40 8 60 38 56 82-2 16-14 26-30 24-30-4-42-60-26-106z', '#6a5a78')
+      + el(150, 196, 66, 44, '#ffb9c6') + `<g stroke="none">${el(126, 180, 8, 10, '#b8607a')}${el(174, 180, 8, 10, '#b8607a')}</g>`
+      + eyes(36, 122) + mouth(202, 20, 20) },
+    { id: 'dog', name: 'dog', word: 'Woof woof!', art: () => body('#d99a5b', '#fbe6c8')
+      + el(150, 140, 86, 84, '#d99a5b') + el(188, 122, 32, 36, '#fbe6c8', 'stroke="none"')
+      + mirror(p('M84 74C48 66 28 110 34 158c4 28 38 30 46 4 6-26 8-52 24-74z', '#8f5a30'))
+      + el(150, 176, 50, 38, '#fbe6c8') + eyes(38, 124) + el(150, 156, 18, 13, INK) + line('M150 168v14') + mouth(184, 20, 22) },
+    { id: 'cat', name: 'cat', word: 'Meow!', art: () => body('#ffb04d', '#fff0d6')
+      + mirror(p('M70 122 66 40q2-8 10-4l60 40z', '#ffb04d') + p('M84 92l-2-30 26 18z', '#ffb9c6', 'stroke="none"'))
+      + el(150, 144, 90, 78, '#ffb04d') + line('M150 72v22M126 76l4 18M174 76l-4 18', 7)
+      + `<g stroke="none">${el(150, 176, 40, 28, '#fff0d6')}</g>` + eyes(40, 136, 12) + p('M138 158h24l-12 12z', '#ff7a9c')
+      + line('M52 152l36 8M50 178l38-4M248 152l-36 8M250 178l-38-4', 4) + mouth(180, 16, 20) },
+    { id: 'duck', name: 'duck', word: 'Quack quack!', art: () => body('#ffe14d')
+      + p('M134 66c-10-18-4-34 8-40 0 10 4 14 10 18 4-8 12-10 18-8-8 8-6 20-6 30z', '#ffe14d')
+      + el(150, 138, 82, 80, '#ffe14d') + eyes(38, 118) + cheeks(58, 146)
+      + `<g class="open-m">${p('M96 176q54 78 108 0z', '#e87a1e')}${el(150, 190, 34, 16, '#8a2f45')}</g>`
+      + p('M92 168c10-20 36-30 58-30s48 10 58 30c-20 22-96 22-116 0z', '#ff9f43')
+      + `<g stroke="none">${el(138, 154, 4, 5, INK)}${el(162, 154, 4, 5, INK)}</g>` },
+    { id: 'sheep', name: 'sheep', word: 'Baa!', art: () => body('#fff')
+      + p('M150 32c20-14 46-6 52 14 24-4 42 16 36 38 20 10 24 38 8 52 8 22-8 42-30 42-10 20-36 26-50 14h-32c-14 12-40 6-50-14-22 0-38-20-30-42-16-14-12-42 8-52-6-22 12-42 36-38 6-20 32-28 52-14z', '#fff')
+      + mirror(p('M88 132C62 116 40 126 34 142c14 18 38 20 56 12z', '#6b5a72'))
+      + p('M150 90c36 0 58 18 58 54 0 44-22 82-58 82s-58-38-58-82c0-36 22-54 58-54z', '#6b5a72')
+      + p('M104 100c-4-24 20-34 32-22 10-14 34-10 38 4 18-4 28 8 22 22-24 12-66 12-92-4z', '#fff')
+      + `<g stroke="none">${el(128, 140, 15, 17, '#fff')}${el(172, 140, 15, 17, '#fff')}</g>` + eyes(21, 142, 8)
+      + `<g stroke="none">${el(141, 174, 4, 5, INK)}${el(159, 174, 4, 5, INK)}</g>` + mouth(188, 15, 14) },
+    { id: 'pig', name: 'pig', word: 'Oink oink!', art: () => body('#ffb3c7')
+      + mirror(p('M74 108C54 84 56 52 66 42c22 2 46 16 54 34z', '#ff8fab'))
+      + el(150, 146, 92, 82, '#ffb3c7') + eyes(46, 126) + cheeks(68, 156)
+      + el(150, 160, 38, 28, '#ff8fab') + `<g stroke="none">${el(136, 160, 7, 11, '#a83a5c')}${el(164, 160, 7, 11, '#a83a5c')}</g>` + mouth(198, 18, 14) },
+    { id: 'lion', name: 'lion', word: 'Roar!', art: () => body('#ffc34d', '#ffe9b8')
+      + p([...Array(14)].map((_, i) => { const a = i / 14 * 6.2832, b = (i + 1) / 14 * 6.2832, c = (a + b) / 2, f = (r, t) => (150 + r * Math.sin(t)).toFixed(0) + ' ' + (142 - r * Math.cos(t)).toFixed(0); return (i ? '' : 'M' + f(108, a)) + `Q${f(150, c)} ${f(108, b)}`; }).join('') + 'z', '#c9682a')
+      + mirror(el(88, 82, 22, 22, '#ffc34d'))
+      + el(150, 146, 80, 76, '#ffc34d') + `<g stroke="none">${el(150, 180, 46, 32, '#ffe9b8')}</g>` + eyes(34, 130)
+      + p('M132 154h36l-18 18z', '#8a4a2a') + line('M150 170v10') + mouth(182, 24, 22) },
+    { id: 'frog', name: 'frog', word: 'Ribbit!', art: () => body('#6fcf5f', '#d8f5b8')
+      + mirror(el(92, 84, 36, 36, '#6fcf5f'))
+      + el(150, 156, 106, 72, '#6fcf5f') + mirror(`<g stroke="none">${el(94, 84, 22, 23, '#fff')}</g>`) + eyes(54, 86, 13)
+      + `<g stroke="none">${el(140, 136, 4, 4, INK)}${el(160, 136, 4, 4, INK)}</g>` + cheeks(80, 156) + mouth(166, 48, 24) },
+    { id: 'owl', name: 'owl', word: 'Hoo hoo!', art: () => el(150, 290, 96, 96, '#a9744a') + el(150, 300, 58, 70, '#f0d9b5', 'stroke="none"')
+      + line('M128 262q8 10 16 0M156 262q8 10 16 0M142 282q8 10 16 0', 5)
+      + p('M62 40q36 20 60 22h56q24-2 60-22c-2 26 4 44 6 78 4 60-34 100-94 100S52 178 56 118c2-34 8-52 6-78z', '#a9744a')
+      + mirror(el(110, 126, 44, 44, '#f0d9b5')) + eyes(38, 126, 20)
+      + `<g class="shut-m">${p('M134 156h32l-16 32z', '#ffb938')}</g><g class="open-m">${p('M134 170h32l-16 34z', '#e0922a')}${p('M130 150h40l-20 30z', '#ffb938')}</g>` },
+    { id: 'rooster', name: 'rooster', word: 'Cock-a-doodle-doo!', art: () => body('#fff')
+      + p('M108 84C84 58 92 34 110 34c4 0 10 4 12 10 0-24 16-34 28-34s28 10 28 34c2-6 8-10 12-10 18 0 26 24 2 50z', '#ef4b4b')
+      + p('M150 66c48 0 72 34 72 80 0 40 4 70 18 96H60c14-26 18-56 18-96 0-46 24-80 72-80z', '#fff')
+      + p('M150 190c-6 0-30 8-30 34 0 14 14 22 24 14l6-8 6 8c10 8 24 0 24-14 0-26-24-34-30-34z', '#ef4b4b')
+      + eyes(36, 126) + cheeks(50, 154)
+      + `<g class="shut-m">${p('M116 160q34-34 68 0l-34 34z', '#ffb938')}</g><g class="open-m">${p('M122 172h56l-28 42z', '#e0922a')}${p('M116 158q34-38 68 0l-34 14z', '#ffb938')}</g>` },
+    { id: 'elephant', name: 'elephant', word: 'Toot toot!', art: () => body('#b8c2d9')
+      + mirror(p('M96 84C60 34 6 60 8 122c2 54 44 78 88 56z', '#b8c2d9') + p('M88 104c-24-28-56-14-56 22 2 30 28 44 56 32z', '#ffc2d1', 'stroke="none"'))
+      + el(150, 126, 76, 78, '#b8c2d9') + eyes(38, 112) + cheeks(50, 142)
+      + `<g class="shut-m">${p('M124 140h52c4 44-2 84 0 104 2 14 18 12 20 0 14 6 14 40-16 42-34 2-48-22-48-52-2-34-6-60-8-94z', '#b8c2d9')}${line('M136 172h32M138 194h30M140 216h30', 5)}</g>`
+      + `<g class="open-m">${el(126, 204, 16, 20, '#8a2f45')}${[[INK, 50], ['#b8c2d9', 36]].map(([c, w]) => p('M150 150C150 222 238 216 234 116', 'none', `style="stroke:${c};stroke-width:${w}" stroke-linecap="round"`)).join('')}${line('M158 190l18-14M190 204l2-22M216 172l22 8M220 142l26 2', 5)}</g>` },
+    { id: 'monkey', name: 'monkey', word: 'Oo oo ah ah!', art: () => body('#b9824f', '#f6d7b0')
+      + mirror(el(62, 134, 32, 34, '#b9824f') + `<g stroke="none">${el(60, 134, 17, 20, '#f6d7b0')}</g>`)
+      + el(150, 130, 90, 88, '#b9824f')
+      + p('M150 100c16-24 66-14 66 22 0 18-8 26-10 34 6 38-24 56-56 56s-62-18-56-56c-2-8-10-16-10-34 0-36 50-46 66-22z', '#f6d7b0')
+      + eyes(30, 124) + `<g stroke="none">${el(143, 150, 4, 4, INK)}${el(157, 150, 4, 4, INK)}</g>` + mouth(170, 24, 20) },
+  ];
+  ANIMALS.forEach(a => {
+    a.svg = `<svg viewBox="0 0 300 300" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><g class="sing" stroke="${INK}" stroke-width="7" stroke-linejoin="round">${a.art()}</g></svg>`;
+  });
+
+  // ---------- Their voices ----------
+  // No recordings: each call is built like a real voice. A buzzing throat (pitch over time) and some
+  // breath go through three resonances (the shape of the mouth over time).
+  // One syllable: at, dur (seconds), pitch / mouth / loud = points [0..1 of the syllable, ...values],
+  //   breath 0-1, rough 0-1 (gravel), bright = Hz where the buzz fades, shake = [times a second, depth of pitch, depth of loudness],
+  //   mix = strength of each resonance, pure = whistle instead of a buzz.
+  const RATE = 22050;
+  const CALLS = {
+    cow: [{ dur: 1.8, pitch: [[0, 108], [.2, 122], [.5, 156], [.8, 140], [1, 98]], mouth: [[0, 240, 900, 2200], [.16, 260, 850, 2200], [.4, 470, 880, 2350], [.75, 420, 800, 2300], [1, 300, 700, 2200]],
+      loud: [[0, 0], [.08, .45], [.35, 1], [.8, .85], [1, 0]], breath: .06, rough: .12, bright: 1500, mix: [1, .6, .2] }],
+    dog: [0, .36].map(at => ({ at, dur: .24, pitch: [[0, 210], [.25, 420], [.55, 330], [1, 150]], mouth: [[0, 330, 750, 2300], [.3, 780, 1250, 2700], [1, 420, 850, 2400]],
+      loud: [[0, 0], [.1, 1], [.45, .8], [1, 0]], breath: .4, rough: .25, bright: 1500, mix: [1, .8, .35] })),
+    cat: [{ dur: 1, pitch: [[0, 470], [.3, 730], [.6, 660], [1, 400]], mouth: [[0, 300, 1900, 2900], [.18, 380, 2300, 3100], [.42, 950, 1750, 3000], [.7, 800, 1250, 2900], [1, 400, 850, 2700]],
+      loud: [[0, 0], [.12, .5], [.4, 1], [.75, .7], [1, 0]], breath: .05, rough: .04, bright: 2200, shake: [6, .012, 0], mix: [1, .75, .4] }],
+    duck: [[0, 1], [.27, .9], [.52, .75]].map(([at, vol]) => ({ at, vol, dur: .2, pitch: [[0, 215], [.25, 250], [1, 175]], mouth: [[0, 600, 1300, 2500], [.3, 1050, 1750, 2900], [1, 750, 1350, 2500]],
+      loud: [[0, 0], [.08, 1], [.6, .8], [1, 0]], breath: .16, rough: .45, bright: 4500, mix: [.7, 1, .7] })),
+    sheep: [{ dur: 1.35, pitch: [[0, 215], [.15, 262], [.7, 245], [1, 205]], mouth: [[0, 260, 900, 2300], [.08, 620, 1500, 2600], [.5, 720, 1550, 2650], [1, 600, 1350, 2500]],
+      loud: [[0, 0], [.07, 1], [.7, .85], [1, 0]], breath: .1, rough: .12, bright: 2200, shake: [8, .035, .65], mix: [1, .8, .4] }],
+    pig: [[0, 1], [.34, .95], [.66, .85]].map(([at, vol]) => ({ at, vol, dur: .26, pitch: [[0, 95], [.4, 150], [.65, 210], [1, 120]], mouth: [[0, 380, 900, 2100], [.45, 520, 1500, 2500], [.8, 420, 2100, 2800], [1, 300, 1600, 2500]],
+      loud: [[0, 0], [.12, .9], [.6, 1], [1, 0]], breath: .7, rough: .6, bright: 2000, shake: [38, .02, .6], mix: [1, .8, .45] })),
+    lion: [{ dur: 2.1, vol: 2.6, pitch: [[0, 72], [.3, 128], [.55, 118], [1, 52]], mouth: [[0, 300, 750, 2000], [.3, 720, 1150, 2400], [.6, 620, 1000, 2300], [1, 320, 700, 2000]],
+      loud: [[0, 0], [.12, .5], [.3, 1], [.65, .75], [1, 0]], breath: .85, rough: .75, bright: 1300, shake: [23, .03, .35], mix: [1, .7, .25] }],
+    frog: [0, .62].flatMap(at => [
+      { at, dur: .17, pitch: [[0, 150], [1, 190]], mouth: [[0, 450, 1250, 2300], [1, 600, 1500, 2500]], loud: [[0, 0], [.15, .8], [.8, .8], [1, 0]], breath: .1, rough: .3, bright: 3000, shake: [42, 0, .95], mix: [1, .9, .3] },
+      { at: at + .2, dur: .19, pitch: [[0, 210], [1, 265]], mouth: [[0, 650, 1700, 2600], [1, 950, 2250, 2900]], loud: [[0, 0], [.12, 1], [.75, 1], [1, 0]], breath: .1, rough: .3, bright: 3500, shake: [42, 0, .95], mix: [1, 1, .4] }]),
+    owl: [[0, .34, 1], [.62, .17, .8], [.86, .17, .8], [1.12, .62, 1]].map(([at, dur, vol]) => ({ at, vol, dur, pure: true, pitch: [[0, 330], [.25, 385], [.7, 378], [1, 335]], mouth: [[0, 380, 780, 1200]],
+      loud: [[0, 0], [.2, 1], [.65, .85], [1, 0]], breath: .1, rough: 0, bright: 900, mix: [1, .15, .05] })),
+    rooster: [[0, .17, 520, 680, 600, 1], [.2, .1, 620, 640, 600, .7], [.33, .22, 700, 860, 800, 1], [.57, .13, 760, 720, 660, .8], [.72, .85, 760, 930, 470, 1]].map(([at, dur, a, b, c, vol]) => ({ at, vol, dur, pitch: [[0, a], [.4, b], [1, c]],
+      mouth: [[0, 700, 1500, 2800], [.4, 1050, 1900, 3200], [1, 650, 1300, 2700]], loud: [[0, 0], [.12, 1], [.75, .85], [1, 0]], breath: .12, rough: .22, bright: 4000, mix: [1, .9, .6] })),
+    elephant: [{ dur: .3, vol: .8, pitch: [[0, 300], [.5, 440], [1, 400]], mouth: [[0, 700, 1500, 2800], [1, 950, 1900, 3200]], loud: [[0, 0], [.2, 1], [.8, .8], [1, 0]], breath: .25, rough: .3, bright: 5000, mix: [.8, 1, .8] },
+      { at: .36, dur: 1.15, pitch: [[0, 380], [.2, 560], [.6, 610], [1, 400]], mouth: [[0, 750, 1600, 2900], [.3, 1150, 2200, 3400], [1, 800, 1700, 3000]], loud: [[0, 0], [.08, 1], [.75, .9], [1, 0]], breath: .25, rough: .35, bright: 6000, shake: [17, .03, .2], mix: [.8, 1, .8] }],
+    monkey: [[0, 0], [.28, 0], [.58, 1], [.84, 1]].map(([at, ah]) => ({ at, dur: .2, pitch: ah ? [[0, 520], [.4, 720], [1, 480]] : [[0, 300], [.5, 430], [1, 330]], mouth: ah ? [[0, 700, 1300, 2700], [.4, 1000, 1550, 2900], [1, 800, 1300, 2700]] : [[0, 360, 780, 2300], [1, 430, 850, 2300]],
+      loud: [[0, 0], [.2, 1], [.6, .8], [1, 0]], breath: ah ? .25 : .15, rough: ah ? .2 : .05, bright: ah ? 3000 : 1200, mix: [1, .7, .3] })),
+  };
+
+  // Value k of a list of points at time t (0..1), in straight lines.
+  const along = (pts, t, k) => {
+    let i = 1;
+    while (i < pts.length && pts[i][0] < t) i++;
+    if (i >= pts.length) return pts[pts.length - 1][k];
+    const a = pts[i - 1], b = pts[i];
+    return a[k] + (b[k] - a[k]) * Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0])));
+  };
+  function synth(id) {
+    const parts = CALLS[id];
+    const out = new Float32Array(Math.ceil((Math.max(...parts.map(s => (s.at || 0) + s.dur)) + .03) * RATE));
+    for (const s of parts) {
+      const n = Math.floor(s.dur * RATE), from = Math.floor((s.at || 0) * RATE), part = new Float32Array(n);
+      const [rate, dPitch, dLoud] = s.shake || [0, 0, 0];
+      const res = s.mix.map(g => ({ g, a: 0, b: 0, c: 0, x1: 0, x2: 0, y1: 0, y2: 0 }));
+      const soft = 1 - Math.exp(-2 * Math.PI * s.bright / RATE);
+      let phase = 0, low = 0, wob = 0, gravel = 1, f = 0, loud = 0, peak = 0;
+      for (let i = 0; i < n; i++) {
+        const t = i / n;
+        if (i % 32 === 0) {
+          const lfo = rate ? Math.sin(2 * Math.PI * rate * i / RATE) : 0;
+          wob += (Math.random() * 2 - 1 - wob) * .2;
+          f = along(s.pitch, t, 1) * (1 + dPitch * lfo + wob * (.01 + s.rough * .06));
+          loud = along(s.loud, t, 1) * (1 - dLoud * (.5 + .5 * lfo));
+          res.forEach((r, k) => { // a band-pass filter at the k-th resonance
+            const w = 2 * Math.PI * along(s.mouth, t, k + 1) / RATE, al = Math.sin(w) / (2 * [5, 9, 11][k]), a0 = 1 + al;
+            r.a = al / a0; r.b = -2 * Math.cos(w) / a0; r.c = (1 - al) / a0;
+          });
+        }
+        const step = f / RATE;
+        phase += step;
+        if (phase >= 1) { phase -= 1; gravel = 1 - s.rough * Math.random(); } // rough voices: every buzz differs
+        let v = Math.sin(2 * Math.PI * phase);
+        if (!s.pure) { // sawtooth with its corner rounded, so it does not whistle
+          v = 2 * phase - 1;
+          if (phase < step) { const u = phase / step; v -= u + u - u * u - 1; }
+          else if (phase > 1 - step) { const u = (phase - 1) / step; v -= u * u + u + u + 1; }
+        }
+        low += (v * gravel - low) * soft;
+        const x = low + (Math.random() * 2 - 1) * s.breath * (s.pure ? .5 : .3 + .7 * phase);
+        let y = low * .12;
+        for (const r of res) {
+          const o = r.a * (x - r.x2) - r.b * r.y1 - r.c * r.y2;
+          r.x2 = r.x1; r.x1 = x; r.y2 = r.y1; r.y1 = o;
+          y += o * r.g;
+        }
+        part[i] = y * loud;
+        peak = Math.max(peak, Math.abs(part[i]));
+      }
+      const g = (s.vol || 1) * 1.5 / (peak || 1);
+      for (let i = 0; i < n; i++) out[from + i] += Math.tanh(part[i] * g) * .8; // a little squash makes it fuller
+    }
+    // Everybody about equally loud.
+    let sum = 0, on = 1, top = .01;
+    for (const v of out) { const a = Math.abs(v); if (a > .01) { sum += v * v; on++; } if (a > top) top = a; }
+    const level = Math.min(.26 / Math.sqrt(sum / on + 1e-9), .95 / top);
+    return out.map(v => v * level);
+  }
+
+  const STAR = '<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M30 5l8 16 18 3-13 12 3 18-16-9-16 9 3-18L4 24l18-3z"/></svg>';
+  const SIZES = [[2, 2, 3, 3, 4], [3, 3, 3, 4, 4]]; // animals to pick from: first game, then every later one
+  const TOTAL = 5;
+  const $ = id => document.getElementById(id);
+  const barn = $('barn'), inside = $('inside'), picks = $('picks'), stars = $('stars'), word = $('word');
+  const hintText = $('hintText'), live = $('live');
+  const soundBtn = $('soundBtn'), fsBtn = $('fsBtn');
+
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = a => a[Math.random() * a.length | 0];
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('sounds-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine') {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  const twinkle = () => [1046.5, 1318.5, 1568].forEach((f, k) => tone(f, k * .07, .25, .09));
+  const fanfare = () => [0, 4, 7, 12, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .13, .5, .14));
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  function say(text, rate = .85) {
+    if (!soundOn || !canSpeak) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = rate;
+      u.pitch = 1.2;
+      speechSynthesis.speak(u);
+    } catch {}
+  }
+
+  // Plays an animal's call; whoever sings (a card or the barn) moves with it. Gives back its length in ms.
+  const buffers = {};
+  let playing = null, singer = null, singT = 0;
+  function hush() {
+    clearTimeout(singT);
+    if (playing) { try { playing.stop(); } catch {} playing = null; }
+    if (singer) { singer.classList.remove('singing', 'loud'); singer = null; }
+    if (canSpeak) { try { speechSynthesis.cancel(); } catch {} }
+  }
+  function call(a, who, cls = 'singing') {
+    hush();
+    const secs = Math.max(...CALLS[a.id].map(s => (s.at || 0) + s.dur));
+    if (soundOn && actx) {
+      try {
+        if (!buffers[a.id]) {
+          const data = synth(a.id);
+          buffers[a.id] = actx.createBuffer(1, data.length, RATE);
+          buffers[a.id].getChannelData(0).set(data);
+        }
+        const src = actx.createBufferSource(), g = actx.createGain();
+        src.buffer = buffers[a.id];
+        g.gain.value = .6;
+        src.connect(g).connect(actx.destination);
+        src.start();
+        playing = src;
+      } catch {}
+    }
+    singer = who;
+    who.classList.add(cls);
+    singT = setTimeout(() => { who.classList.remove(cls); if (singer === who) singer = null; }, secs * 1000);
+    return secs * 1000;
+  }
+  function showWord(a) { word.textContent = a ? a.word : ''; word.classList.toggle('on', !!a); }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on) hush();
+    try { localStorage.setItem('sounds-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => {
+    wake();
+    setSound(!soundOn);
+    if (!answered) { if (soundOn) showWord(null); listen(); }
+  });
+
+  // ---------- A round ----------
+  let game = 0;          // how many times five friends were found
+  let found = [];        // the friends found in this game
+  let recent = [];       // so nobody comes back too soon
+  let secret = null;     // who is in the barn
+  let cards = [];        // { a, el }
+  let heard = false;     // the sound has played: browsers stay silent until the first tap
+  let answered = false;
+  let concert = false;
+  let misses = 0;
+
+  // Everything that happens later belongs to one moment; a new tap or round cancels the rest.
+  let timers = [];
+  const later = (f, ms) => timers.push(setTimeout(f, ms));
+  const calm = () => { timers.forEach(clearTimeout); timers = []; };
+
+  function drawStars() {
+    stars.innerHTML = [...Array(TOTAL)].map((_, i) => `<span class="${i < found.length ? 'got' : ''}">${STAR}</span>`).join('');
+    stars.setAttribute('aria-label', `Friends found: ${found.length} of ${TOTAL}`);
+  }
+  function deal(list, tap) {
+    picks.textContent = '';
+    picks.dataset.n = list.length;
+    picks.style.setProperty('--n', list.length);
+    cards = list.map((a, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pal';
+      b.style.setProperty('--i', i);
+      b.innerHTML = a.svg + `<b>${a.name}</b>`;
+      const c = { a, el: b };
+      b.addEventListener('click', () => tap(c));
+      picks.appendChild(b);
+      return c;
+    });
+  }
+
+  function newRound() {
+    calm();
+    hush();
+    answered = false;
+    concert = false;
+    misses = 0;
+    document.body.classList.remove('done');
+    barn.classList.remove('open', 'singing');
+    showWord(null);
+    const n = SIZES[Math.min(game, 1)][found.length];
+    secret = pick(ANIMALS.filter(a => !recent.includes(a.id)));
+    recent = [...recent, secret.id].slice(-7);
+    // The friend steps in after the doors have closed.
+    later(() => { inside.innerHTML = secret.svg.replace('<svg', '<svg x="140" y="162" width="140" height="150"'); }, 450);
+    deal(shuffle([secret, ...shuffle(ANIMALS.filter(a => a !== secret)).slice(0, n - 1)]), choose);
+    drawStars();
+    hintText.textContent = heard ? 'Who said that?' : 'Tap the barn and listen!';
+    barn.setAttribute('aria-label', 'Hear the sound');
+    if (heard) { later(() => say('Who said that?'), 500); later(listen, 1900); }
+    else { barn.classList.add('ask'); }
+  }
+
+  // The hidden friend calls from inside the barn.
+  function listen() {
+    calm();
+    if (answered || concert || !secret) return;
+    heard = true;
+    hintText.textContent = 'Who said that?';
+    barn.classList.remove('ask');
+    if (!soundOn) showWord(secret);
+    const ms = call(secret, barn, 'loud');
+    later(() => { barn.classList.add('ask'); idle(); }, ms + 200);
+  }
+  // Nobody tapped for a while: ask again.
+  function idle() {
+    later(() => {
+      if (document.hidden) { idle(); return; }
+      listen();
+    }, 9000);
+  }
+
+  barn.addEventListener('click', () => {
+    wake();
+    if (answered) { if (barn.classList.contains('open')) call(secret, barn); return; }
+    listen();
+  });
+
+  function choose(c) {
+    wake();
+    if (answered) { if (c.a === secret) call(secret, barn); return; }
+    if (!heard) { listen(); return; } // nothing to answer yet: the first tap starts the sound
+    calm();
+    if (c.a === secret) { right(c); return; }
+    misses++;
+    barn.classList.remove('ask');
+    const ms = call(c.a, c.el);
+    live.textContent = `That is the ${c.a.name}.`;
+    later(() => say(`That's the ${c.a.name}! Listen again.`), ms + 150);
+    later(() => {
+      if (misses > 1) cards.find(k => k.a === secret).el.classList.add('glow');
+      listen();
+    }, ms + (soundOn ? 2900 : 900));
+  }
+
+  function right(c) {
+    answered = true;
+    found.push(secret);
+    hush();
+    cards.forEach(k => k.el.classList.remove('glow'));
+    c.el.classList.add('right');
+    document.body.classList.add('done');
+    if (!inside.firstChild) inside.innerHTML = secret.svg.replace('<svg', '<svg x="140" y="162" width="140" height="150"');
+    barn.classList.remove('ask');
+    barn.classList.add('open');
+    barn.setAttribute('aria-label', secret.name);
+    twinkle();
+    drawStars();
+    hintText.textContent = `It's the ${secret.name}!`;
+    live.textContent = `${secret.word} It's the ${secret.name}!`;
+    const a = secret, ms = Math.max(...CALLS[a.id].map(s => (s.at || 0) + s.dur)) * 1000;
+    later(() => { showWord(a); call(a, barn); }, 550);
+    later(() => say(`It's the ${a.name}! Good listening!`), 750 + ms);
+    later(found.length < TOTAL ? newRound : sing, 3700 + ms);
+  }
+
+  // ---------- Five friends found: they sing one after another ----------
+  function sing() {
+    calm();
+    concert = true;
+    document.body.classList.remove('done');
+    barn.classList.remove('open', 'singing');
+    showWord(null);
+    hintText.textContent = 'You found everybody!';
+    live.textContent = 'You found everybody!';
+    deal(found, c => {
+      wake();
+      calm();
+      const ms = call(c.a, c.el);
+      later(() => say(`${c.a.name}!`), ms + 100);
+      later(again, 7000);
+    });
+    fanfare();
+    confetti();
+    later(() => say('You found everybody! Hooray!'), 900);
+    let t = 3300;
+    cards.forEach(c => {
+      later(() => call(c.a, c.el), t);
+      t += Math.max(...CALLS[c.a.id].map(s => (s.at || 0) + s.dur)) * 1000 + 180;
+    });
+    later(again, t + 3500);
+  }
+  function again() { game++; found = []; newRound(); }
+
+  // ---------- Keyboard: 1-4 pick an animal, space hears the sound again, any other key finds the friend ----------
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('button, a')) return;
+    if (['Tab', 'Shift', 'Escape'].includes(e.key) || /^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    wake();
+    if (concert) { pick(cards).el.click(); return; }
+    if (answered) return;
+    if (!heard || e.key === ' ' || e.key === 'Enter') { listen(); return; }
+    if (barn.classList.contains('loud')) return; // hear it to the end first
+    const c = /^[1-9]$/.test(e.key) ? cards[e.key - 1] : cards.find(k => k.a === secret);
+    if (c) choose(c);
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); });
+
+  // ---------- Confetti ----------
+  const cv = document.getElementById('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 120; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+
+  newRound();
+  window.__sounds = { ANIMALS, CALLS, RATE, synth, secret: () => secret, cards: () => cards, found: () => found };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
