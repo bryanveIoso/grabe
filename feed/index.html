@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Feed the Animals · Count the snacks</title>
+<meta name="description" content="A counting game for little ones: a hungry baby turtle asks for three strawberries. Drag them to its mouth and count out loud.">
+<meta name="theme-color" content="#bfeaff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%23ef4b6a'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%23b92a47'%3EF%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/feed/apple-touch-icon.png">
+<link rel="manifest" href="/feed/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Feed the Animals">
+<meta name="application-name" content="Feed the Animals">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/feed/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/feed/">
+<meta property="og:title" content="Feed the Animals · Count the snacks">
+<meta property="og:description" content="Three strawberries, please! Drag the snacks to the hungry animal and count out loud.">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* A hungry animal asks for a number of snacks ("Three strawberries, please!").
+   Drag (or tap) them from the picnic blanket to the animal: each bite is counted out loud
+   and fills a spot in the speech bubble. When it's full it dances, then a new friend comes. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #bfeaff;
+  --rim: #ef4b6a;
+  --rim-dark: #b92a47;
+  --grass: #9be48a;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--grass);
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* The scene behind everything: sky, sun, clouds, hills, grass */
+.scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: linear-gradient(#7fd3fb, #d3f3ff 34%); }
+.scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cloud { animation: drift 40s linear infinite; }
+.cloud.b { animation-duration: 55s; animation-delay: -20s; }
+@keyframes drift { from { transform: translateX(-30%); } to { transform: translateX(130%); } }
+
+.stage {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 6px;
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 10px;
+}
+
+/* Top bar (same as the other games) */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+}
+[hidden] { display: none !important; }
+
+.num b { font: 700 17px/1 var(--font-display); color: var(--rim-dark); }
+
+/* Sideways: animal on the left, bubble and blanket on the right. Upright: one above the other. */
+.play {
+  min-height: 0;
+  display: grid;
+  grid-template: "den ask" auto "den blanket" minmax(0, 1fr) / minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: clamp(10px, 2.4vmin, 24px) clamp(12px, 3vw, 44px);
+  padding-bottom: 1vh;
+}
+@media (orientation: portrait) {
+  .play { grid-template: "ask" auto "den" minmax(0, 1fr) "blanket" minmax(0, 1fr) / minmax(0, 1fr); }
+}
+
+/* The hungry animal */
+.den { grid-area: den; position: relative; min-width: 0; min-height: 0; }
+.pet { position: absolute; inset: 4% 3% 6%; transform-origin: 50% 100%; }
+.pet > svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.pet.in { animation: walkIn .8s cubic-bezier(.3, 1.3, .5, 1) both; }
+.pet.out { animation: walkOut .6s ease-in both; }
+.pet.near > svg { transform: scale(1.03); transition: transform .2s; }
+.pet.munch > svg { animation: munch .5s ease; transform-origin: 50% 100%; }
+.pet.nope > svg { animation: nope .6s ease; transform-origin: 50% 100%; }
+.pet.party > svg { animation: dance .6s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+@keyframes walkIn { from { transform: translateX(-130%); } }
+@keyframes walkOut { to { transform: translateX(-140%); } }
+@keyframes munch { 25% { transform: scale(1.04, .95); } 50% { transform: scale(.98, 1.03); } 75% { transform: scale(1.02, .97); } }
+@keyframes nope { 20%, 60% { transform: rotate(-4deg); } 40%, 80% { transform: rotate(4deg); } }
+@keyframes dance { from { transform: rotate(-5deg); } to { transform: rotate(5deg) translateY(-6%); } }
+
+/* Its mouth: shut (the drawn smile) until a snack comes near, then wide open */
+.mouth { transform: scale(0); transition: transform .18s cubic-bezier(.3, 1.6, .5, 1); }
+.near .mouth { transform: none; }
+.munch .mouth { animation: chomp .5s linear; }
+@keyframes chomp { 0%, 40%, 80% { transform: none; } 20%, 60%, 100% { transform: scale(1, .12); } }
+
+/* Speech bubble: the number, and a faded snack for each one still to eat */
+.ask {
+  grid-area: ask; position: relative; justify-self: center; max-width: 100%;
+  display: flex; align-items: center; gap: .35em; padding: .28em .55em .32em; border: 0; border-radius: .6em;
+  background: #fff; color: var(--rim); cursor: pointer; text-align: left;
+  box-shadow: 0 5px 0 rgba(45, 36, 64, .14);
+  font: 700 clamp(40px, 12vmin, 104px)/1 var(--font-display);
+}
+.ask::after { content: ""; position: absolute; left: -.2em; bottom: .3em; width: .45em; height: .45em; background: #fff; border-radius: .08em; transform: rotate(45deg); }
+@media (orientation: portrait) { .ask::after { left: calc(50% - .22em); bottom: -.16em; } }
+.ask.in { animation: got .5s cubic-bezier(.3, 1.6, .5, 1) both; }
+.ask b.bump { display: inline-block; animation: got .35s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes got { from { transform: scale(.4); } }
+#slots { display: grid; grid-template-columns: repeat(var(--cols, 5), auto); gap: .12em; font: .44em/1.15 var(--font-emoji); }
+#slots i { font-style: normal; filter: grayscale(1); opacity: .28; }
+#slots i.ate { filter: none; opacity: 1; animation: got .4s cubic-bezier(.3, 1.8, .5, 1); }
+
+/* Picnic blanket with the snacks */
+.blanket {
+  grid-area: blanket; position: relative; z-index: 3; min-width: 0; min-height: 0;
+  display: flex; flex-wrap: wrap; align-content: center; justify-content: center; padding: 14px;
+  border-radius: 26px; border: 5px solid #fff;
+  background:
+    repeating-linear-gradient(0deg, rgba(239, 75, 106, .32) 0 26px, transparent 26px 52px),
+    repeating-linear-gradient(90deg, rgba(239, 75, 106, .32) 0 26px, transparent 26px 52px), #fff6f4;
+  box-shadow: 0 6px 0 rgba(45, 36, 64, .14);
+}
+.food {
+  width: var(--f); height: var(--f); padding: 0; border: 0; background: none; cursor: grab;
+  font: calc(var(--f) * .72)/1 var(--font-emoji); touch-action: none;
+  display: grid; place-items: center; position: relative;
+}
+.food > span { transform: rotate(var(--rot)); filter: drop-shadow(0 4px 0 rgba(45, 36, 64, .18)); pointer-events: none; }
+.food.in > span { animation: drop .5s cubic-bezier(.3, 1.6, .5, 1) both; animation-delay: calc(var(--i) * .05s); }
+.food.drag { z-index: 9; cursor: grabbing; }
+.food.back { transition: transform .35s cubic-bezier(.3, 1.4, .5, 1); }
+.food.hey > span { animation: hey .7s ease 2; }
+.food.gone { visibility: hidden; }
+.blanket.done .food { opacity: 0; transition: opacity .4s; }
+@keyframes drop { from { transform: translateY(-60px) scale(.2); opacity: 0; } }
+@keyframes hey { 30% { transform: translateY(-14%) rotate(-12deg) scale(1.12); } 65% { transform: rotate(10deg) scale(1.08); } }
+
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cloud, .pet.party > svg, .pet.munch > svg, .food.hey > span { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="scene" aria-hidden="true">
+  <svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice">
+    <g stroke="#2d2440" stroke-width="3" stroke-linecap="round" fill="none" opacity=".5">
+      <path d="M880 18v-14M880 150v-14M814 84h-14M960 84h-14M833 37l-10-10M927 131l10 10M927 37l10-10M833 131l-10 10"/>
+    </g>
+    <circle cx="880" cy="84" r="44" fill="#ffd93b" stroke="#2d2440" stroke-width="4"/>
+    <g class="cloud"><path d="M140 110c-22 0-24-32-2-35 3-22 34-28 45-11 11-21 47-17 50 7 22 0 26 32 3 36z" fill="#fff" stroke="#2d2440" stroke-width="4" stroke-linejoin="round"/></g>
+    <g class="cloud b"><path d="M420 70c-16 0-18-24-1-26 3-16 25-20 33-8 8-14 34-12 36 6 16 0 19 24 3 28z" fill="#fff" stroke="#2d2440" stroke-width="4" stroke-linejoin="round"/></g>
+    <path d="M-20 250C120 190 260 200 380 240c120-50 300-70 640-10V620H-20z" fill="#b9ecaa"/>
+    <path d="M-20 300c200-30 380 10 560-6s320-14 480 6V620H-20z" fill="#9be48a"/>
+    <g stroke="#5fae55" stroke-width="3" stroke-linecap="round" fill="none">
+      <path d="M60 420l6-12 6 12M240 540l6-12 6 12M540 470l6-12 6 12M800 560l6-12 6 12M920 400l6-12 6 12M380 360l6-12 6 12"/>
+    </g>
+  </svg>
+</div>
+
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">3</i><span class="say" id="hintText">Drag the snacks to the hungry animal</span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl num" id="maxBtn" type="button"><b id="maxNum">1–5</b><span>Count to 5</span></button>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+  <main class="play">
+    <div class="den" id="den" aria-live="polite"></div>
+    <button class="ask" id="ask" type="button" aria-label="Say it again"><b id="num"></b><span id="slots"></span></button>
+    <div class="blanket" id="blanket" aria-label="Snacks"></div>
+  </main>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- The friends ----------
+  // Drawn like the Coloring pictures (same shapes), already colored in.
+  const FRIENDS = [
+    {"id":"turtle","label":"Baby turtle","vb":"171 290 511 256","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#5fd3b0\" d=\"M240 452 196 448q-8 4 0 10l46 16z\"/><path fill=\"#46b996\" d=\"M268 462c-34 4-66 24-84 46-8 12 4 22 18 16 30-12 62-28 86-46z\"/><path fill=\"#46b996\" d=\"M500 460c30-4 62 6 88 26 10 8 2 20-10 16-30-8-58-18-82-30z\"/><path fill=\"#5fd3b0\" d=\"M478 456c14-24 32-46 48-60-10-50 24-98 76-96 52 2 78 52 68 92-8 34-40 56-74 58-22 2-40-4-56-14-14 10-30 20-44 30z\"/><path fill=\"#ffe28a\" d=\"M222 446q153 52 306 0q14 22-6 32q-147 46-294 0q-20-10-6-32z\"/><path fill=\"#ff9f43\" d=\"M222 446c0-140 306-140 306 0q-153 40-306 0z\"/><path fill=\"#ffd43b\" d=\"M338 340h76l32 46-28 46h-84l-28-46z\"/><path fill=\"#ffd43b\" d=\"M296 356 324 386 300 434q-28-2-56-10c2-30 22-56 52-68z\"/><path fill=\"#ffd43b\" d=\"M454 356 426 386 450 434q28-2 56-10c-2-30-22-56-52-68z\"/><path fill=\"#5fd3b0\" d=\"M452 466c40-10 96 14 126 50 10 12-2 24-16 18-36-12-76-24-108-40z\"/><ellipse fill=\"#ff8fab\" cx=\"600\" cy=\"398\" rx=\"17\" ry=\"10\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"626\" cy=\"362\" rx=\"14\" ry=\"17\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"631\" cy=\"355\" r=\"5.5\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"622\" cy=\"370\" r=\"2.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M636 398q14 12 28-2\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"664\" cy=\"368\" r=\"2.6\"/></g>","sea":true},
+    {"id":"brachiosaurus","label":"Brachiosaurus","vb":"55 90 618 468","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#58b86a\" d=\"M282 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#58b86a\" d=\"M452 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M436 372c34-60 66-136 80-206h58c-6 86-36 172-80 252z\"/><path fill=\"#7ed957\" d=\"M505 160c-5-40 25-60 60-56 20-8 45-4 55 8 30 4 48 24 42 44-6 20-42 28-82 26-35 0-68-2-75-22z\"/><path fill=\"#7ed957\" d=\"M262 398c-70 10-122 40-192 72-10 6-4 18 8 14 72-14 142-24 202-34z\"/><ellipse fill=\"#7ed957\" cx=\"380\" cy=\"410\" rx=\"136\" ry=\"82\"/><path fill=\"#7ed957\" d=\"M300 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M440 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M314 548v-10M325 548v-10M336 548v-10M454 548v-10M465 548v-10M476 548v-10\"/><circle fill=\"#4fae4a\" cx=\"342\" cy=\"368\" r=\"17\"/><circle fill=\"#4fae4a\" cx=\"396\" cy=\"352\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"296\" cy=\"398\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"430\" cy=\"384\" r=\"10\"/><ellipse fill=\"#ff8fab\" cx=\"594\" cy=\"160\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"604\" cy=\"132\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"608\" cy=\"127\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M622 160q12 8 24-4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"650\" cy=\"134\" r=\"2.6\"/></g>"},
+    {"id":"triceratops","label":"Triceratops","vb":"79 209 589 349","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e88f2e\" d=\"M286 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#e88f2e\" d=\"M466 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M252 398c-70 12-120 40-160 70-8 8 2 18 12 12 46-16 106-26 166-36z\"/><ellipse fill=\"#ffab4c\" cx=\"372\" cy=\"402\" rx=\"146\" ry=\"88\"/><path fill=\"#b48cf2\" d=\"M620 330A21 21 0 0 1 609 373A21 21 0 0 1 580 406A21 21 0 0 1 539 421A21 21 0 0 1 495 416A21 21 0 0 1 459 391A21 21 0 0 1 439 352A21 21 0 0 1 439 308A21 21 0 0 1 459 269A21 21 0 0 1 495 244A21 21 0 0 1 539 239A21 21 0 0 1 580 254A21 21 0 0 1 609 287A21 21 0 0 1 620 330z\"/><circle fill=\"#ffd84d\" cx=\"464\" cy=\"320\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"480\" cy=\"284\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"512\" cy=\"264\" r=\"11\"/><path fill=\"#fff6dc\" d=\"M506 318c4-30 18-56 42-78-2 30-6 56-14 82z\"/><path fill=\"#fff6dc\" d=\"M538 322c10-32 28-60 54-82-4 30-12 60-24 88z\"/><path fill=\"#ffab4c\" d=\"M480 330c20-30 80-30 110 0 25 20 50 45 65 70 10 20-5 40-30 38-35-2-85-8-115-28-25-18-40-55-30-80z\"/><path fill=\"#fff6dc\" d=\"M620 372c4-18 12-30 26-40 0 18-2 32-8 46z\"/><path fill=\"#ffab4c\" d=\"M304 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M464 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M318 548v-10M330 548v-10M342 548v-10M478 548v-10M490 548v-10M502 548v-10\"/><circle fill=\"#e07b12\" cx=\"330\" cy=\"356\" r=\"16\"/><circle fill=\"#e07b12\" cx=\"384\" cy=\"342\" r=\"11\"/><circle fill=\"#e07b12\" cx=\"280\" cy=\"392\" r=\"12\"/><circle fill=\"#e07b12\" cx=\"400\" cy=\"384\" r=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"574\" cy=\"398\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"362\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"357\" r=\"4.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M600 412q14 9 28 0\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"644\" cy=\"398\" r=\"2.6\"/></g>"},
+    {"id":"stegosaurus","label":"Stegosaurus","vb":"49 235 634 323","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#ffb3c4\" d=\"M252 381 231 365 201 374 208 405 232 415z\"/><path fill=\"#ff7a9c\" d=\"M289 342 272 312 233 305 227 344 249 370z\"/><path fill=\"#ffb3c4\" d=\"M348 321 345 280 307 253 281 291 293 331z\"/><path fill=\"#ff7a9c\" d=\"M417 323 429 283 403 245 365 272 362 313z\"/><path fill=\"#ffb3c4\" d=\"M476 349 497 322 488 284 450 293 435 323z\"/><path fill=\"#ff7a9c\" d=\"M520 393 543 381 547 349 517 343 497 360z\"/><path fill=\"#fff6dc\" d=\"M96 404 76 360l40 34z\"/><path fill=\"#fff6dc\" d=\"M132 412l-8-50 32 42z\"/><path fill=\"#5f9ae6\" d=\"M262 430h44v96q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#5f9ae6\" d=\"M488 430h44v96q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#7fb7ff\" d=\"M232 418c-60 0-110-8-162-24-12-4-16 12-4 18 54 28 114 42 176 46z\"/><path fill=\"#7fb7ff\" d=\"M520 398c40 0 70 10 92 22l-12 36c-20-4-40-6-70-4z\"/><path fill=\"#7fb7ff\" d=\"M210 460c-10-130 120-160 210-145 80 15 140 65 140 145z\"/><path fill=\"#7fb7ff\" d=\"M585 405c25-15 65-10 83 10 12 15 0 35-20 37-28 4-53-2-63-12-10-10-10-25 0-35z\"/><path fill=\"#7fb7ff\" d=\"M282 446h52v90q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"#7fb7ff\" d=\"M470 446h52v90q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M296 548v-10M308 548v-10M320 548v-10M484 548v-10M496 548v-10M508 548v-10\"/><circle fill=\"#4f8ee8\" cx=\"330\" cy=\"380\" r=\"15\"/><circle fill=\"#4f8ee8\" cx=\"400\" cy=\"360\" r=\"11\"/><circle fill=\"#4f8ee8\" cx=\"460\" cy=\"400\" r=\"13\"/><circle fill=\"#4f8ee8\" cx=\"270\" cy=\"420\" r=\"10\"/><ellipse fill=\"#ff8fab\" cx=\"630\" cy=\"438\" rx=\"10\" ry=\"6\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"628\" cy=\"418\" rx=\"7\" ry=\"9\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"631\" cy=\"414\" r=\"3\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M646 440q8 6 16-2\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"662\" cy=\"420\" r=\"2.2\"/></g>"},
+    {"id":"dolphin","label":"Dolphin","vb":"216 86 502 370","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#5aa9e6\" d=\"M378 198c7-33 22-53 50-64 0 21 4 38 18 50z\"/><path fill=\"#7fc4f5\" d=\"M296 366c-36 2-60 18-70 40 24-10 46-10 62-16-2 20 2 40 14 56 8-24 10-48 4-76z\"/><path fill=\"#7fc4f5\" d=\"M640 236c-14-8-32-10-50-10-10-8-20-14-30-16-20-40-90-50-140-30-70 30-120 100-140 180l20 10c20-60 70-100 130-108 50-6 90-4 130-10 30-2 60-4 80-16z\"/><path fill=\"#e6f6ff\" d=\"M290 366C318 292 370 238 434 228c54-8 110 2 162 4l4 15c-40 5-120 9-170 15-60 8-110 48-130 108z\"/><path fill=\"#5aa9e6\" d=\"M432 260c8 27 0 47-18 60 36-6 54-28 54-62z\"/><ellipse fill=\"#ff8fab\" cx=\"528\" cy=\"222\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"550\" cy=\"200\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"554\" cy=\"195\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M570 234q30 8 62 2\"/><circle fill=\"#ff6b6b\" cx=\"664\" cy=\"140\" r=\"44\"/><path fill=\"#fff\" d=\"M664 96q-28 44 0 88q28-44 0-88z\"/></g><g transform=\"translate(26 -14)\"><path fill=\"#bfeaff\" d=\"M176 472c4-26 16-30 22-14 4-30 22-34 26-6 8-30 28-30 32 0 8-22 26-18 26 8 10-12 24-6 22 12z\"/><circle fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" cx=\"170\" cy=\"430\" r=\"5\"/><circle fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" cx=\"300\" cy=\"426\" r=\"6\"/><circle fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" cx=\"212\" cy=\"410\" r=\"4\"/></g>","water":true},
+    {"id":"monkey","label":"Monkey","vb":"252 117 306 472","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#b9824f\" d=\"M466 436c70 0 94-50 76-90-12-26-46-24-48 0-1 12 14 16 18 6 2-8 14-6 16 6 10 34-14 62-62 62z\"/><ellipse fill=\"#b9824f\" cx=\"400\" cy=\"400\" rx=\"82\" ry=\"90\"/><ellipse fill=\"#f6d7b0\" cx=\"400\" cy=\"416\" rx=\"50\" ry=\"58\"/><path fill=\"#b9824f\" d=\"M344 470c-6 40-8 70-4 90h44c0-24 2-50 8-80zM456 470c6 40 8 70 4 90h-44c0-24-2-50-8-80z\"/><ellipse fill=\"#f6d7b0\" cx=\"352\" cy=\"562\" rx=\"30\" ry=\"16\"/><ellipse fill=\"#f6d7b0\" cx=\"448\" cy=\"562\" rx=\"30\" ry=\"16\"/><path fill=\"#b9824f\" d=\"M334 352c-34 30-46 80-42 122h30c-2-34 6-70 30-96zM466 352c34 30 46 80 42 122h-30c2-34-6-70-30-96z\"/><circle fill=\"#f6d7b0\" cx=\"307\" cy=\"480\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"493\" cy=\"480\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"300\" cy=\"226\" r=\"38\"/><circle fill=\"#b9824f\" cx=\"500\" cy=\"226\" r=\"38\"/><circle fill=\"#f6d7b0\" cx=\"300\" cy=\"226\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"500\" cy=\"226\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"400\" cy=\"236\" r=\"96\"/><path fill=\"#f6d7b0\" d=\"M400 196c36-34 84-14 72 30 20 34 2 84-72 86-74-2-92-52-72-86-12-44 36-64 72-30z\"/><ellipse fill=\"#ff8fab\" cx=\"350\" cy=\"276\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#ff8fab\" cx=\"450\" cy=\"276\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"372\" cy=\"234\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"376\" cy=\"229\" r=\"4\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"428\" cy=\"234\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"432\" cy=\"229\" r=\"4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"392\" cy=\"262\" r=\"3\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"408\" cy=\"262\" r=\"3\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M376 280q24 20 48 0\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M392 140q8-18 22-12\"/></g>"},
+    {"id":"bear","label":"Bear","vb":"233 120 333 450","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><ellipse fill=\"#c48a5a\" cx=\"400\" cy=\"430\" rx=\"112\" ry=\"106\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"450\" rx=\"66\" ry=\"66\"/><ellipse fill=\"#c48a5a\" cx=\"298\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(24 298 420)\"/><ellipse fill=\"#c48a5a\" cx=\"502\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(-24 502 420)\"/><path fill=\"#ffb938\" d=\"M352 444c0-16 96-16 96 0 18 20 20 70-6 92-24 14-60 14-84 0-26-22-24-72-6-92z\"/><path fill=\"#ffd84d\" d=\"M352 444c0-16 96-16 96 0l-2 14c-8 6-12 2-14 14-4 10-14 8-14-2-2-8-12-8-16 0-4 14-16 14-18 2-2-10-10-12-18-6-8 4-12-6-14-22z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M372 508h56\"/><ellipse fill=\"#c48a5a\" cx=\"326\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#c48a5a\" cx=\"474\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#f3d2a8\" cx=\"326\" cy=\"532\" rx=\"22\" ry=\"15\"/><ellipse fill=\"#f3d2a8\" cx=\"474\" cy=\"532\" rx=\"22\" ry=\"15\"/><circle fill=\"#c48a5a\" cx=\"318\" cy=\"168\" r=\"38\"/><circle fill=\"#c48a5a\" cx=\"482\" cy=\"168\" r=\"38\"/><circle fill=\"#f3d2a8\" cx=\"318\" cy=\"168\" r=\"19\"/><circle fill=\"#f3d2a8\" cx=\"482\" cy=\"168\" r=\"19\"/><circle fill=\"#c48a5a\" cx=\"400\" cy=\"240\" r=\"100\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"282\" rx=\"50\" ry=\"38\"/><ellipse fill=\"#2d2440\" cx=\"400\" cy=\"266\" rx=\"18\" ry=\"12\"/><ellipse fill=\"#ff8fab\" cx=\"334\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"466\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"362\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"366\" cy=\"221\" r=\"4\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"438\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"442\" cy=\"221\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M400 278v12M380 296q20 16 40 0\"/></g>"},
+    {"id":"parasaurolophus","label":"Parasaurolophus","vb":"45 166 605 384","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e8b84d\" d=\"M300 430h40v96q0 12-12 12h-18q-12 0-10-12z\"/><path fill=\"#e8b84d\" d=\"M476 420c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z\"/><path fill=\"#ffd166\" d=\"M250 380c-70 0-130 20-190 60-10 8-2 20 10 16 60-16 130-26 190-26z\"/><path fill=\"#ffd166\" d=\"M440 380c30-40 50-80 60-110l50 10c-10 50-30 100-60 140z\"/><path fill=\"#ff7a9c\" d=\"M504 238c-30-36-70-56-112-62-16-2-20 18-6 22 44 4 84 26 112 62z\"/><path fill=\"#ffd166\" d=\"M490 270c-5-35 25-55 55-50 25 5 45 20 65 30 30 10 40 32 22 42-22 8-62 8-92 6-30-2-48-8-50-28z\"/><ellipse fill=\"#ffd166\" cx=\"360\" cy=\"400\" rx=\"136\" ry=\"82\"/><path fill=\"#f4a23c\" d=\"M300 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#f4a23c\" d=\"M360 318c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#f4a23c\" d=\"M420 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#ffd166\" d=\"M276 430h72v98q0 12-12 12h-48q-12 0-12-12z\"/><path fill=\"#ffd166\" d=\"M456 436c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M294 540v-10M312 540v-10M330 540v-10\"/><ellipse fill=\"#ff8fab\" cx=\"568\" cy=\"276\" rx=\"12\" ry=\"7\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"560\" cy=\"246\" rx=\"9\" ry=\"11\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"563\" cy=\"242\" r=\"3.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M596 284q16 6 30-4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"632\" cy=\"268\" r=\"2.6\"/></g>"},
+    {"id":"whale","label":"Whale","vb":"44 90 616 411","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#bfeaff\" d=\"M422 208c-4-34-18-54-40-64 16-12 32-2 44 12 0-26 8-46 20-56 10 16 8 36 2 56 14-16 32-20 46-12-20 10-36 28-44 64z\"/><path fill=\"#6c8cff\" d=\"M200 362c-46-8-74-50-82-100l24-6c8 42 30 68 66 76z\"/><path fill=\"#6c8cff\" d=\"M124 266c-30-10-58-32-70-62 32 2 54 14 70 28 0-30 10-52 34-68 6 30 2 62-14 102z\"/><path fill=\"#6c8cff\" d=\"M170 330c20-90 130-130 250-125 140 5 230 65 230 145 0 70-70 105-180 105-120 0-220-25-270-55-20-15-32-40-30-70z\"/><path fill=\"#dfe7ff\" d=\"M236 410c84-8 184-4 264-5 70 0 120-12 148-36-8 50-68 86-178 86-110 0-190-18-234-45z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M300 428q100 14 200 10M380 444q60 6 120 2\"/><path fill=\"#5470e0\" d=\"M400 410c-10 40-40 70-70 80 40 5 80-10 100-50z\"/><ellipse fill=\"#ff8fab\" cx=\"576\" cy=\"366\" rx=\"15\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"566\" cy=\"328\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"570\" cy=\"323\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M590 384q30 12 56-6\"/></g>","water":true},
+    {"id":"elephant","label":"Elephant","vb":"162 202 528 356","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#9aa6c2\" d=\"M240 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#9aa6c2\" d=\"M420 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M214 360c-20 10-30 30-34 56l8 2c4-20 12-36 28-46z\"/><path fill=\"#b8c2d9\" d=\"M176 410c-6 8-6 20 2 26 8-4 12-14 10-24z\"/><ellipse fill=\"#b8c2d9\" cx=\"350\" cy=\"380\" rx=\"148\" ry=\"104\"/><path fill=\"#b8c2d9\" d=\"M262 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M402 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M276 548v-10M290 548v-10M304 548v-10M416 548v-10M430 548v-10M444 548v-10\"/><path fill=\"#b8c2d9\" d=\"M600 320c26 30 34 70 32 110 0 22 22 30 34 14l14 10c-14 34-70 32-72-18-2-36-8-60-36-84z\"/><circle fill=\"#b8c2d9\" cx=\"540\" cy=\"296\" r=\"84\"/><path fill=\"#fffaf0\" d=\"M584 352c14 16 32 18 46 10-18-2-30-10-38-20z\"/><path fill=\"#b8c2d9\" d=\"M490 230c-50-20-100 10-100 70s50 100 100 80c30-12 40-50 36-80-4-34-10-60-36-70z\"/><path fill=\"#ffc4d0\" d=\"M488 256c-30-10-64 10-64 46s32 62 62 50c18-8 24-32 22-50-2-22-4-40-20-46z\"/><ellipse fill=\"#ff8fab\" cx=\"576\" cy=\"320\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"282\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"277\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M556 340q12 10 26 4\"/></g>"}
+  ];
+
+  // Where each friend's mouth is in its drawing: [x, y, size], and what it likes to eat.
+  const PETS = {
+    turtle: { mouth: [650, 404, 21], likes: ['strawberry', 'carrot', 'watermelon'] },
+    brachiosaurus: { mouth: [640, 160, 20], likes: ['broccoli', 'apple', 'leaf'] },
+    triceratops: { mouth: [636, 408, 22], likes: ['leaf', 'corn', 'carrot'] },
+    stegosaurus: { mouth: [650, 436, 17], likes: ['broccoli', 'leaf', 'apple'] },
+    dolphin: { mouth: [606, 238, 17], likes: ['fish', 'shrimp'] },
+    monkey: { mouth: [400, 282, 27], likes: ['banana', 'watermelon', 'strawberry'] },
+    bear: { mouth: [400, 300, 25], likes: ['honey', 'fish', 'strawberry'] },
+    parasaurolophus: { mouth: [622, 288, 19], likes: ['corn', 'apple', 'leaf'] },
+    whale: { mouth: [628, 374, 23], likes: ['fish', 'shrimp'] },
+    elephant: { mouth: [588, 366, 21], likes: ['peanut', 'banana', 'apple'] },
+  };
+  // emoji, one, many
+  const FOODS = {
+    strawberry: ['🍓', 'strawberry', 'strawberries'], carrot: ['🥕', 'carrot', 'carrots'],
+    watermelon: ['🍉', 'watermelon', 'watermelons'], broccoli: ['🥦', 'broccoli', 'broccolis'],
+    apple: ['🍎', 'apple', 'apples'], leaf: ['🍃', 'leaf', 'leaves'], corn: ['🌽', 'corn', 'corns'],
+    fish: ['🐟', 'fish', 'fish'], shrimp: ['🦐', 'shrimp', 'shrimp'], banana: ['🍌', 'banana', 'bananas'],
+    honey: ['🍯', 'honey pot', 'honey pots'], peanut: ['🥜', 'peanut', 'peanuts'],
+  };
+  const WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+  const amount = (n, food) => WORDS[n] + ' ' + FOODS[food][n === 1 ? 1 : 2];
+
+  const $ = id => document.getElementById(id);
+  const den = $('den'), ask = $('ask'), num = $('num'), slots = $('slots'), blanket = $('blanket');
+  const soundBtn = $('soundBtn'), fsBtn = $('fsBtn'), maxBtn = $('maxBtn');
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = a => a[Math.random() * a.length | 0];
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('feed-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine') {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  // Each bite climbs one step of the scale, so counting up sounds like going up.
+  const bite = n => {
+    [0, .16, .32].forEach(t => tone(150 + Math.random() * 40, t, .09, .2, 'square'));
+    tone(523.25 * Math.pow(2, [0, 2, 4, 5, 7, 9, 11, 12, 14, 16][n - 1] / 12), .05, .45, .16, 'triangle');
+  };
+  const boing = () => { tone(300, 0, .16, .14); tone(220, .14, .24, .14); };
+  const fanfare = () => [0, 4, 7, 12, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .13, .5, .12));
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // Words wait their turn, so every number is heard even when snacks go in fast.
+  // fresh = true drops whatever is still waiting (never the word being said).
+  let line = [], talking = false, watchdog = 0;
+  function say(text, fresh = false, rate = .85) {
+    if (!soundOn || !canSpeak) return;
+    if (fresh) line = [];
+    line.push([text, rate]);
+    if (!talking) next();
+  }
+  function next() {
+    const item = line.shift();
+    talking = !!item;
+    if (!item) return;
+    let over = false;
+    const done = () => { if (over) return; over = true; clearTimeout(watchdog); next(); };
+    try {
+      const u = new SpeechSynthesisUtterance(item[0]);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = item[1];
+      u.pitch = 1.2;
+      u.onstart = () => { heard = true; };
+      u.onend = u.onerror = done;
+      watchdog = setTimeout(done, 1200 + item[0].length * 120); // some phones forget to say "done"
+      speechSynthesis.speak(u);
+    } catch { done(); }
+  }
+  function hush() { line = []; talking = false; clearTimeout(watchdog); if (canSpeak) { try { speechSynthesis.cancel(); } catch {} } }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on) hush();
+    try { localStorage.setItem('feed-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) request(); });
+
+  // Browsers keep the voice quiet until the first tap, so the first request may go unheard: say it then.
+  let heard = false;
+  addEventListener('pointerup', () => { wake(); if (!heard && !round.eaten) { hush(); request(); } heard = true; }, { capture: true, once: true });
+
+  // ---------- How high to count (3, 5 or 10) ----------
+  let max = 5;
+  try { max = [3, 5, 10].find(n => n === +localStorage.getItem('feed-max')) || 5; } catch {}
+  function showMax() {
+    $('maxNum').textContent = '1–' + max;
+    maxBtn.querySelector('span').textContent = 'Count to ' + max;
+    maxBtn.setAttribute('aria-label', 'Count to ' + max + '. Tap to change');
+  }
+  showMax();
+  maxBtn.addEventListener('click', () => {
+    max = { 3: 5, 5: 10, 10: 3 }[max];
+    try { localStorage.setItem('feed-max', max); } catch {}
+    showMax();
+    clearTimeout(nextT);
+    newRound();
+  });
+
+  // ---------- A round ----------
+  let round = { eaten: 0 }, rounds = 0, order = [], nextT = 0;
+
+  function newRound(set = {}) {
+    if (!order.length) {
+      order = shuffle(FRIENDS.slice());
+      if (order[0] === round.f) order.push(order.shift());
+      if (!rounds) order.sort((a, b) => (b.id === 'turtle') - (a.id === 'turtle')); // Hue's turtle goes first
+    }
+    const f = set.id ? FRIENDS.find(x => x.id === set.id) : order.shift();
+    const pet = PETS[f.id];
+    // Start small: 1 to 3 for the first few, then anything up to the chosen number (never the same twice running).
+    const top = rounds < 3 ? 3 : max;
+    let n = set.n;
+    while (!n || (n === round.n && !set.n)) n = rounds ? 1 + (Math.random() * top | 0) : 3;
+    const food = set.food || (rounds ? pick(pet.likes) : pet.likes[0]);
+    drags.clear();
+    round = { f, n, food, eaten: 0, coming: 0, over: false };
+
+    // Snacks: enough of the right one plus one spare, and after a few rounds two of something else.
+    const items = Array(n + 1).fill(food);
+    if (rounds >= 3) {
+      const other = pick(Object.keys(FOODS).filter(k => !pet.likes.includes(k)));
+      items.push(other, other);
+    }
+    rounds++;
+
+    const [x, y, r] = pet.mouth;
+    den.innerHTML = `<div class="pet in"><svg viewBox="${f.vb}" preserveAspectRatio="xMidYMax meet" role="img" aria-label="${f.label}">` +
+      (f.id === 'whale' ? '<ellipse cx="380" cy="478" rx="330" ry="40" fill="#8fd8ff"/>' : '') + f.svg +
+      `<g transform="translate(${x} ${y})"><g class="mouth"><ellipse rx="${r}" ry="${r * 1.12}" fill="#8f2440" stroke="#2d2440" stroke-width="7"/><ellipse cy="${r * .52}" rx="${r * .58}" ry="${r * .4}" fill="#ff8fab"/></g></g></svg></div>`;
+    num.textContent = n;
+    slots.style.setProperty('--cols', n > 5 ? Math.ceil(n / 2) : n);
+    slots.innerHTML = `<i>${FOODS[food][0]}</i>`.repeat(n);
+    restart(ask, 'in');
+    blanket.classList.remove('done');
+    blanket.innerHTML = '';
+    shuffle(items).forEach((k, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'food in';
+      b.dataset.food = k;
+      b.setAttribute('aria-label', FOODS[k][1]);
+      b.style.setProperty('--i', i);
+      b.style.setProperty('--rot', (Math.random() * 40 - 20).toFixed(0) + 'deg');
+      b.innerHTML = `<span>${FOODS[k][0]}</span>`;
+      b.addEventListener('pointerdown', grab);
+      b.addEventListener('click', e => { if (e.detail === 0) feed(b); }); // keyboard Enter/Space
+      blanket.appendChild(b);
+    });
+    size();
+    request();
+    idle(true);
+  }
+
+  // Make the snacks as big as the blanket allows.
+  function size() {
+    const n = blanket.children.length, w = blanket.clientWidth - 28, h = blanket.clientHeight - 28;
+    let best = 0;
+    for (let c = 1; c <= n; c++) best = Math.max(best, Math.min(w / c, h / Math.ceil(n / c)));
+    blanket.style.setProperty('--f', Math.floor(Math.min(best, 190)) + 'px');
+  }
+  addEventListener('resize', size);
+
+  function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+  function request() {
+    if (round.over) return;
+    say(amount(round.n, round.food) + ', please!', true);
+  }
+  ask.addEventListener('click', () => { restart(ask, 'in'); request(); idle(true); });
+
+  const petEl = () => den.firstElementChild;
+  const mouthAt = () => { const r = petEl().querySelector('.mouth').parentNode.getScreenCTM(); return { x: r.e, y: r.f }; };
+
+  // ---------- Dragging (every finger can carry its own snack) ----------
+  const drags = new Map();
+  function grab(e) {
+    const b = e.currentTarget;
+    if (e.button || b.busy || round.over) return;
+    e.preventDefault();
+    wake();
+    idle(true);
+    try { b.setPointerCapture(e.pointerId); } catch {}
+    b.busy = true;
+    b.classList.remove('in', 'back', 'hey');
+    b.classList.add('drag');
+    drags.set(e.pointerId, { b, x: e.clientX, y: e.clientY, far: 0 });
+    b.style.transform = 'scale(1.15)';
+    tone(660, 0, .1, .08);
+  }
+  // Near enough: anywhere on the animal counts, or close to its mouth.
+  function atPet(x, y) {
+    const r = den.getBoundingClientRect(), m = mouthAt(), reach = Math.min(r.width, r.height) * .3;
+    return Math.hypot(x - m.x, y - m.y) < reach || (x > r.left && x < r.right && y > r.top && y < r.bottom);
+  }
+  addEventListener('pointermove', e => {
+    const d = drags.get(e.pointerId);
+    if (!d) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    d.far = Math.max(d.far, Math.hypot(dx, dy));
+    d.b.style.transform = `translate(${dx}px, ${dy}px) scale(1.15)`;
+    petEl().classList.toggle('near', atPet(e.clientX, e.clientY));
+  });
+  function drop(e) {
+    const d = drags.get(e.pointerId);
+    if (!d) return;
+    drags.delete(e.pointerId);
+    d.b.busy = false;
+    const tap = d.far < 12;
+    if (e.type === 'pointerup' && (tap || atPet(e.clientX, e.clientY))) feed(d.b);
+    else sendBack(d.b);
+  }
+  addEventListener('pointerup', drop);
+  addEventListener('pointercancel', drop);
+
+  function sendBack(b) {
+    b.classList.remove('drag');
+    b.classList.add('back');
+    b.style.transform = '';
+    if (!drags.size) petEl().classList.remove('near');
+  }
+
+  // ---------- Eating ----------
+  function feed(b) {
+    const now = round;
+    if (b.busy || b.classList.contains('gone')) return;
+    if (now.over || now.eaten + now.coming >= now.n) return sendBack(b);
+    idle(true);
+    const right = b.dataset.food === now.food, pet = petEl();
+    b.busy = true;
+    if (right) now.coming++;
+    b.classList.remove('in', 'back', 'hey');
+    b.classList.add('drag');
+    pet.classList.add('near');
+    // Fly to the mouth
+    const from = getComputedStyle(b).transform, at = b.getBoundingClientRect(), m = mouthAt();
+    const cur = new DOMMatrix(from === 'none' ? '' : from);
+    const tx = cur.e + m.x - (at.left + at.width / 2), ty = cur.f + m.y - (at.top + at.height / 2);
+    const fly = b.animate([
+      { transform: `translate(${cur.e}px, ${cur.f}px) scale(${cur.a})` },
+      { transform: `translate(${tx}px, ${ty}px) scale(${right ? .35 : .8})` },
+    ], { duration: 320, easing: 'ease-in', fill: 'forwards' });
+    fly.onfinish = () => {
+      b.busy = false;
+      if (now !== round) return;
+      pet.classList.remove('near');
+      if (!right) {
+        fly.cancel();
+        b.style.transform = `translate(${tx}px, ${ty}px) scale(.8)`;
+        void b.offsetWidth;
+        sendBack(b);
+        restart(pet, 'nope');
+        boing();
+        say('No, thank you! ' + FOODS[now.food][2][0].toUpperCase() + FOODS[now.food][2].slice(1) + ', please!', true);
+        return;
+      }
+      b.classList.add('gone');
+      now.coming--;
+      const n = ++now.eaten;
+      slots.children[n - 1].classList.add('ate');
+      restart(pet, 'munch');
+      bite(n);
+      if (n < now.n) say(WORDS[n] + '!');
+      else full();
+    };
+  }
+
+  function full() {
+    const { n, food, f } = round;
+    round.over = true;
+    clearTimeout(idleT);
+    say(WORDS[n] + '!');
+    say(amount(n, food) + '! Yum yum! Thank you!');
+    blanket.classList.add('done');
+    setTimeout(() => {
+      if (round.f !== f || !round.over) return;
+      petEl().classList.remove('munch');
+      petEl().classList.add('party');
+      restart(num, 'bump');
+      fanfare();
+      confetti();
+    }, 600);
+    nextT = setTimeout(leave, 5200);
+  }
+  // Let the voice finish before the next friend comes.
+  function leave(tries = 0) {
+    if (talking && tries < 8) { nextT = setTimeout(leave, 500, tries + 1); return; }
+    petEl().className = 'pet out';
+    nextT = setTimeout(newRound, 600);
+  }
+
+  // ---------- A little help ----------
+  // Nobody touching anything? A right snack wiggles, and the animal asks again (twice at most).
+  let idleT = 0, nudges = 0;
+  function idle(reset) {
+    clearTimeout(idleT);
+    if (reset) nudges = 0;
+    idleT = setTimeout(() => {
+      if (!round.over && !drags.size && !document.hidden) {
+        const b = [...blanket.children].find(c => c.dataset.food === round.food && !c.classList.contains('gone') && !c.busy);
+        if (b) { b.classList.remove('in'); restart(b, 'hey'); }
+        if (nudges++ < 2) request();
+      }
+      idle();
+    }, 8000);
+  }
+
+  // ---------- Keyboard: any key feeds one right snack ----------
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('button, a')) return;
+    if (e.key === 'Tab' || e.key === 'Escape' || /^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    wake();
+    heard = true;
+    const b = [...blanket.children].find(c => c.dataset.food === round.food && !c.classList.contains('gone') && !c.busy);
+    if (b && !round.over) feed(b);
+  });
+
+  // ---------- Confetti ----------
+  const cv = document.getElementById('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 120; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+  newRound();
+  window.__feed = { FRIENDS, round: () => round, start: newRound };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
