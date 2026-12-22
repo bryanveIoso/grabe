@@ -1,0 +1,1023 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dino Dig · Find the bones and build a dinosaur</title>
+<meta name="description" content="A gentle fossil dig for little ones: brush away the sand, find the bones and put the dinosaur back together.">
+<meta name="theme-color" content="#f3d08f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%23c98a3d'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%23935c1c'%3EB%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/dig/apple-touch-icon.png">
+<link rel="manifest" href="/dig/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Dino Dig">
+<meta name="application-name" content="Dino Dig">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/dig/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/dig/">
+<meta property="og:title" content="Dino Dig · Find the bones and build a dinosaur">
+<meta property="og:description" content="Brush away the sand, find the bones and put the dinosaur back together!">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* A fossil dig. Brush the sand away to find the bones, drag them onto the dinosaur's outline,
+   and the finished skeleton turns into a living dino. Then there is another one to dig up. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --rim: #c98a3d;
+  --rim-dark: #935c1c;
+  --sand: #f3d08f;
+  --bone: #fff6dc;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--sand);
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+
+/* Layers, back to front: desert, dug-out soil, bones, sand, brush */
+.scene, .soil, #site, #sand, #fx { position: absolute; inset: 0; width: 100%; height: 100%; }
+.soil {
+  background:
+    radial-gradient(circle at 20% 30%, #a97644 0 1.6vmin, transparent 1.8vmin),
+    radial-gradient(circle at 72% 18%, #a97644 0 1.1vmin, transparent 1.3vmin),
+    radial-gradient(circle at 48% 62%, #a97644 0 1.8vmin, transparent 2vmin),
+    radial-gradient(circle at 86% 74%, #a97644 0 1.3vmin, transparent 1.5vmin),
+    radial-gradient(circle at 12% 84%, #a97644 0 1vmin, transparent 1.2vmin),
+    #ba8650;
+  transition: opacity .8s;
+}
+#site { display: block; touch-action: none; }
+#sand { pointer-events: none; transition: opacity .8s; }
+#fx { pointer-events: none; z-index: 9; }
+body:not(.dig) .soil, body:not(.dig) #sand { opacity: 0; }
+.dig #site { cursor: none; }
+.build #site { cursor: grab; }
+
+/* Top bar (same as the other games) */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+}
+[hidden] { display: none !important; }
+
+.top {
+  position: absolute; z-index: 6; inset: 12px 0 auto; pointer-events: none;
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+}
+.controls { pointer-events: auto; }
+.hint, .ctrl { background: color-mix(in srgb, var(--face) 82%, transparent); }
+
+/* One little bone per piece, colored in as she finds them */
+.count { display: flex; gap: 3px; }
+.count svg { width: 26px; height: 26px; transition: transform .4s cubic-bezier(.3, 1.9, .5, 1); }
+.count path { fill: #e2cfae; stroke: #b59a70; stroke-width: 2.2; }
+.count .on { transform: scale(1.12); }
+.count .on path { fill: #ffd93b; stroke: var(--ink); }
+@media (max-width: 420px) { .count svg { width: 21px; height: 21px; } .hint { gap: 5px; } }
+
+/* Bones */
+.bone { fill: var(--bone); }
+.far .bone { fill: #e6d3a8; }
+.rod { fill: none; stroke: var(--bone); stroke-linecap: round; }
+.rim { fill: none; stroke: var(--ink); stroke-linecap: round; }
+.hole { fill: var(--ink); }
+.crack { fill: none; stroke: #cdb27c; stroke-width: 5; stroke-linecap: round; }
+.ghost { opacity: .34; }
+.ghost * { fill: #8a5a2a; stroke: #8a5a2a; }
+.ghost .rod, .ghost .rim, .ghost .crack { fill: none; }
+.ghost > g { transition: opacity .3s; }
+.ghost > .filled { opacity: 0; }
+.ghost > .here { animation: here .5s ease-in-out infinite alternate; }
+@keyframes here { from { opacity: .45; } to { opacity: 2; } }
+.piece .body { transform-box: fill-box; transform-origin: 50% 50%; }
+.piece.got .body { animation: got .6s cubic-bezier(.3, 1.6, .5, 1); }
+.piece.wave .body { animation: wave .28s ease-in-out 4 alternate; }
+@keyframes got { 35% { transform: scale(1.25) rotate(-5deg); } 65% { transform: scale(.95) rotate(3deg); } }
+@keyframes wave { from { transform: rotate(-6deg); } to { transform: rotate(6deg) scale(1.08); } }
+.glow { opacity: 0; transition: opacity .3s; }
+.found .glow { opacity: .55; }
+body:not(.dig) .glow { opacity: 0; }
+.rattle { animation: rattle .12s linear 9 alternate; }
+@keyframes rattle { from { transform: translate(-4px, 0); } to { transform: translate(4px, -3px); } }
+#tray { fill: var(--face); fill-opacity: .88; transition: opacity .5s; }
+body:not(.build) #tray { opacity: 0; }
+
+/* The living dinosaur (same drawings as Build a Dino) */
+#alive { opacity: 0; transition: opacity 1.1s; pointer-events: none; }
+#alive.on { opacity: 1; }
+#bones { transition: opacity 1.1s; }
+#bones.off { opacity: 0; }
+.m { fill: var(--m); }
+.k { fill: var(--k); }
+.s { fill: var(--s); }
+.a { fill: var(--a); }
+.b { fill: var(--b); }
+.art { stroke: var(--ink); stroke-width: 9; stroke-linejoin: round; }
+.line { fill: none; stroke: var(--ink); stroke-width: 7; stroke-linecap: round; }
+.ink { fill: var(--ink); stroke: none; }
+.shine { fill: #fff; stroke: none; }
+.eye { transform-box: fill-box; transform-origin: 50% 50%; animation: blink 4.5s linear infinite; }
+@keyframes blink { 0%, 95%, 100% { transform: none; } 97.5% { transform: scaleY(.1); } }
+#alive .hop, #bones { transform-box: view-box; }
+.hop { transform-origin: 390px 548px; }
+.hop.go { animation: hop 1.3s ease-in-out; }
+@keyframes hop {
+  12% { transform: scale(1.07, .9); } 28% { transform: translateY(-60px) scale(.96, 1.06); } 44% { transform: scale(1.06, .92); }
+  58% { transform: translateY(-40px) rotate(-3deg); } 72% { transform: scale(1.04, .95); } 86% { transform: rotate(2deg); }
+}
+
+/* The brush */
+#brush { position: absolute; left: 0; top: 0; width: 120px; height: 120px; pointer-events: none; z-index: 3; opacity: 0; transition: opacity .25s; }
+.dig #brush.show { opacity: 1; }
+#brush svg { display: block; width: 100%; height: 100%; }
+#brush.sway svg { animation: sway .35s ease-in-out infinite alternate; transform-origin: 14% 86%; }
+@keyframes sway { from { transform: translateX(-14px) rotate(-9deg); } to { transform: translateX(14px) rotate(9deg); } }
+
+/* The end: its name, and another dig */
+#name {
+  position: absolute; z-index: 5; left: 50%; top: 66px; translate: -50% 0; margin: 0; padding: .2em .8em;
+  border-radius: 999px; background: #fff; box-shadow: 0 4px 0 rgba(45, 36, 64, .18); white-space: nowrap;
+  font: 700 clamp(25px, 6vmin, 54px)/1.15 var(--font-display); pointer-events: none;
+}
+#again {
+  position: absolute; z-index: 5; left: 50%; bottom: 18px; translate: -50% 0;
+  display: inline-flex; align-items: center; gap: .35em; height: clamp(62px, 12vmin, 96px); padding: 0 1em;
+  border: 0; border-radius: 999px; background: #ff6b9a; color: #fff; box-shadow: 0 6px 0 #cf3f70; white-space: nowrap;
+  font: 700 clamp(24px, 5vmin, 44px)/1 var(--font-display); cursor: pointer; touch-action: manipulation;
+}
+#again svg { height: 70%; width: auto; }
+#again:active { transform: translateY(4px); box-shadow: 0 2px 0 #cf3f70; }
+#name, #again { transition: opacity .4s, scale .5s cubic-bezier(.3, 1.6, .5, 1); }
+body:not(.done) #name, body:not(.done) #again { opacity: 0; scale: .4; pointer-events: none; visibility: hidden; }
+@media (max-height: 500px) { #name { top: 10px; } #again { bottom: 10px; height: 56px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .piece .body, .hop, .rattle, .ghost > g, #brush svg, .eye { animation: none !important; }
+}
+</style>
+</head>
+<body class="dig">
+<svg class="scene" id="desert" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs><linearGradient id="sky" x2="0" y2="1"><stop offset="0" stop-color="#8fd8fb"/><stop offset="1" stop-color="#fff1d0"/></linearGradient></defs>
+  <rect y="-900" width="1000" height="2400" fill="url(#sky)"/>
+  <circle cx="800" cy="120" r="46" fill="#ffd93b" stroke="#2d2440" stroke-width="4"/>
+  <path d="M-20 330q150-90 330-30t360-20 350 10V1500H-20z" fill="#f7dca6"/>
+  <path d="M-20 390q210-60 460-10t580-20V1500H-20z" fill="#f3d08f"/>
+  <g stroke="#2d2440" stroke-width="4" stroke-linejoin="round" fill="#62bd6c"><path d="M120 372V286q0-20 17-20t17 20v86z"/><path d="M122 336H98q-14 0-14-14v-18h15v16h23zM152 322h18v-22h15v24q0 14-14 14h-19z"/></g>
+  <path d="M300 470q40-14 80 0M660 510q40-14 80 0M90 540q40-14 80 0M520 560q30-10 60 0M850 450q30-10 60 0" fill="none" stroke="#dcae66" stroke-width="5" stroke-linecap="round"/>
+</svg>
+<div class="soil" aria-hidden="true"></div>
+<svg id="site" role="img" aria-label="A sandy dig with dinosaur bones"></svg>
+<canvas id="sand" aria-hidden="true"></canvas>
+<div id="brush" aria-hidden="true"><svg viewBox="0 0 120 120"><g stroke="#2d2440" stroke-width="5" stroke-linejoin="round"><path d="M62 46 98 10q6-5 11 0t0 11L73 57z" fill="#ff7a9c"/><path d="M45 47q6-6 13 0l15 15q6 7 0 13l-8 7-28-28z" fill="#8fd0f0"/><path d="M36 54 65 83Q50 108 10 110 14 72 36 54z" fill="#ffd98a"/></g><path d="M22 98q14-12 24-28M36 101q10-8 16-18M20 84q8-8 14-16" fill="none" stroke="#c98a3d" stroke-width="4" stroke-linecap="round"/></svg></div>
+
+<header class="top">
+  <p class="hint"><i aria-hidden="true">D</i><span class="count" id="count" role="img"></span></p>
+  <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+<p id="name" aria-live="polite"></p>
+<button id="again" type="button">
+  <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M30 6l12 12-4 4-4-3-14 14 1 3q-3 9-15 8-1-12 8-15l3 1 14-14-3-4z" fill="#fff"/></svg>
+  Dig again!
+</button>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- Bones ----------
+  // Every dino is drawn on one 800 x 600 sheet, feet at y = 548, around the same round body
+  // as Build a Dino. The bones are drawn on the same sheet, so they sit inside the living dino.
+  const BODY = { cx: 380, cy: 402, rx: 144, ry: 88 };
+  const eye = (x, y, r = 10) => `<g class="eye"><ellipse class="ink" cx="${x}" cy="${y}" rx="${r}" ry="${r * 1.2}"/><circle class="shine" cx="${x + r * .4}" cy="${y - r * .5}" r="${r * .4}"/></g>`;
+  const cheek = (x, y, r = 13) => `<ellipse fill="#ff8fab" cx="${x}" cy="${y}" rx="${r}" ry="${r * .62}"/>`;
+  const at = (P, t) => { // a point on a curve, and which way it is heading
+    const u = 1 - t, f = i => u * u * u * P[i] + 3 * u * u * t * P[i + 2] + 3 * u * t * t * P[i + 4] + t * t * t * P[i + 6];
+    const d = i => u * u * (P[i + 2] - P[i]) + 2 * u * t * (P[i + 4] - P[i + 2]) + t * t * (P[i + 6] - P[i + 4]);
+    return { x: f(0), y: f(1), a: Math.atan2(d(1), d(0)) * 180 / Math.PI };
+  };
+  const curve = P => `M${P[0]} ${P[1]}C${P.slice(2).join(' ')}`;
+  const rod = (d, w) => `<path class="rim" stroke-width="${w + 13}" d="${d}"/><path class="rod" stroke-width="${w}" d="${d}"/>`;
+  // Back bones along a curve, from size s0 to size s1. Spikes point to the left of travel (up, going right).
+  const spine = (P, n, s0, s1, flip = 1) => rod(curve(P), 7) + Array.from({ length: n }, (_, i) => {
+    const k = n > 1 ? i / (n - 1) : 0, p = at(P, k), s = s0 + (s1 - s0) * k;
+    return `<path class="bone" stroke="#2d2440" stroke-linejoin="round" stroke-width="${(6.5 / s).toFixed(1)}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${p.a.toFixed(1)}) scale(${s.toFixed(2)} ${(s * flip).toFixed(2)})" d="M-6-11 0-27 6-11Q13-11 13-4V5Q13 12 6 12H-6Q-13 12-13 5V-4Q-13-11-6-11z"/>`;
+  }).join('');
+  // A cartoon bone from one point to another
+  const long = (x1, y1, x2, y2, w = 15) => {
+    const L = Math.hypot(x2 - x1, y2 - y1), r = w * .68, a = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+    const s = `<path d="M0 ${-w / 2}H${L}V${w / 2}H0z"/>` + [[0, -r], [0, r], [L, -r], [L, r]].map(([x, y]) => `<circle cx="${x}" cy="${y * .8}" r="${r}"/>`).join('');
+    return `<g transform="translate(${x1} ${y1}) rotate(${a.toFixed(1)})"><g class="bone" stroke="#2d2440" stroke-width="13">${s}</g><g class="bone">${s}</g></g>`;
+  };
+  const foot = (x, y, s = 1) => `<path class="bone" stroke="#2d2440" stroke-width="6.5" stroke-linejoin="round" transform="translate(${x} ${y}) scale(${s})" d="M-17 0Q-20-17-4-18H6Q24-17 29-7 32 0 24 0z"/><path class="crack" transform="translate(${x} ${y}) scale(${s})" d="M8-3V-8M18-3V-7"/>`;
+  const leg = (x, top) => long(x - 4, top, x + 6, 474) + long(x + 5, 490, x, 526, 13) + foot(x, 548);
+  const legs = (x, far, top) => `<g class="far">${leg(far, top)}</g>${leg(x, top)}`;
+  const RIBS = [[284, 372, 60], [316, 352, 92], [348, 341, 112], [382, 337, 118], [416, 341, 112], [448, 353, 88]];
+  const ribs = RIBS.map(([x, y, h]) => rod(`M${x} ${y}q${-h * .26} ${h * .62} ${h * .1} ${h}`, 11)).join('') + spine([256, 384, 310, 318, 440, 316, 500, 386], 8, .95, .95);
+  const tail = (P, n = 8, s0 = .95, s1 = .42) => spine(P, n, s0, s1, -1);
+  const arms = `<g class="far">${long(488, 412, 514, 436, 9)}${long(516, 440, 540, 430, 8)}</g>${long(470, 418, 496, 446, 10)}${long(498, 450, 526, 440, 9)}<path class="rim" stroke-width="6" d="M534 436l11-6M536 442l12 2"/>`;
+  const socket = (x, y, r) => `<circle class="hole" cx="${x}" cy="${y}" r="${r}"/><circle class="shine" cx="${x + r * .3}" cy="${y - r * .35}" r="${r * .26}"/>`;
+  const skull = (d, more) => `<path class="bone" stroke="#2d2440" stroke-width="8" stroke-linejoin="round" d="${d}"/>${more}`;
+  const smile = d => `<path class="rim" stroke-width="6" d="${d}"/>`;
+  const along = (degs, shape) => degs.map((d, i) => {
+    const t = d * Math.PI / 180, x = BODY.cx + BODY.rx * Math.cos(t), y = BODY.cy + BODY.ry * Math.sin(t);
+    const n = Math.atan2(Math.sin(t) / BODY.ry, Math.cos(t) / BODY.rx) * 180 / Math.PI + 90;
+    return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${n.toFixed(1)})">${shape(i)}</g>`;
+  }).join('');
+  const plate = [.62, .82, 1, 1.08, .95, .72];
+  const plates = skin => along([-156, -133, -111, -90, -69, -47], i => `<path class="${skin ? (i % 2 ? 'a' : 'b') : 'bone'}" stroke="#2d2440" stroke-linejoin="round" transform="scale(${plate[i]})" stroke-width="${((skin ? 9 : 7.5) / plate[i]).toFixed(1)}" d="M-20 14-34-34 0-82 34-34 20 14z"/>${skin ? '' : `<path class="crack" d="M0-14V-${(plate[i] * 50).toFixed(0)}"/>`}`);
+
+  // Living dinos: the same drawings as Build a Dino. T. rex and Spinosaurus stand on two legs.
+  const LEG = (x, w = 52) => `<path class="m" d="M${x} 440h${w}v96q0 12-12 12h-${w - 24}q-12 0-12-12z"/><path class="line" d="M${x + 14} 548v-10M${x + w / 2} 548v-10M${x + w - 14} 548v-10"/>`;
+  const FAR = x => `<path class="k" d="M${x} 430h44v94q0 12-12 12h-20q-12 0-12-12z"/>`;
+  const torso = `<ellipse class="m" cx="380" cy="402" rx="144" ry="88"/><g class="s" stroke="none"><circle cx="330" cy="352" r="15"/><circle cx="386" cy="340" r="11"/><circle cx="286" cy="394" r="12"/><circle cx="420" cy="376" r="13"/><circle cx="350" cy="410" r="10"/></g>`;
+  const four = (behind, front = '') => FAR(284) + FAR(462) + behind + torso + LEG(306) + LEG(424) + front;
+  const two = (behind, front = '') => FAR(404) + behind + torso + LEG(326, 62) + front;
+  const LONG_TAIL = `<path class="m" d="M282 366c-60 20-110 62-206 60-14 0-16 18-2 22 90 24 160 10 216 0z"/>`;
+  const ARM = `<path class="k" d="M470 398c22-8 48 0 60 18 12 0 16 12 6 18-4 10-16 10-20 2-20 6-40 2-52-10-8-10-4-24 6-28z"/>`;
+
+  // Pieces are listed back to front. "say" is how the voice says a name.
+  const DINOS = [
+    { id: 'triceratops', name: 'Triceratops', say: 'try-serra-tops', an: 'a', paint: ['#7fb7ff', '#5f9ae6', '#4f8ee8', '#ff9f43', '#ffd84d'],
+      pieces: [
+        ['tail', tail([262, 396, 210, 392, 150, 420, 92, 436])],
+        ['back legs', legs(332, 304, 424)],
+        ['ribs', ribs],
+        ['front legs', legs(450, 484, 424)],
+        ['skull', skull('M620 330A21 21 0 0 1 609 373A21 21 0 0 1 580 406A21 21 0 0 1 539 421A21 21 0 0 1 495 416A21 21 0 0 1 459 391A21 21 0 0 1 439 352A21 21 0 0 1 439 308A21 21 0 0 1 459 269A21 21 0 0 1 495 244A21 21 0 0 1 539 239A21 21 0 0 1 580 254A21 21 0 0 1 609 287A21 21 0 0 1 620 330z',
+          `<path class="crack" d="M470 300q12-28 40-40M464 330v14"/>` + skull('M506 318c4-30 18-56 42-78-2 30-6 56-14 82zM538 322c10-32 28-60 54-82-4 30-12 60-24 88z', '') +
+          skull('M480 330c20-30 80-30 110 0 25 20 50 45 65 70 10 20-5 40-30 38-35-2-85-8-115-28-25-18-40-55-30-80z', socket(566, 362, 19) + smile('M596 414q18 10 38 2')) + skull('M620 372c4-18 12-30 26-40 0 18-2 32-8 46z', ''))],
+      ],
+      skin: () => four(LONG_TAIL, `<path class="a" d="M620 330A21 21 0 0 1 609 373A21 21 0 0 1 580 406A21 21 0 0 1 539 421A21 21 0 0 1 495 416A21 21 0 0 1 459 391A21 21 0 0 1 439 352A21 21 0 0 1 439 308A21 21 0 0 1 459 269A21 21 0 0 1 495 244A21 21 0 0 1 539 239A21 21 0 0 1 580 254A21 21 0 0 1 609 287A21 21 0 0 1 620 330z"/>
+        <circle class="b" cx="464" cy="320" r="11"/><circle class="b" cx="480" cy="284" r="11"/><circle class="b" cx="512" cy="264" r="11"/>
+        <path fill="#fff6dc" d="M506 318c4-30 18-56 42-78-2 30-6 56-14 82z"/><path fill="#fff6dc" d="M538 322c10-32 28-60 54-82-4 30-12 60-24 88z"/>
+        <path class="m" d="M480 330c20-30 80-30 110 0 25 20 50 45 65 70 10 20-5 40-30 38-35-2-85-8-115-28-25-18-40-55-30-80z"/>
+        <path fill="#fff6dc" d="M620 372c4-18 12-30 26-40 0 18-2 32-8 46z"/>
+        ${cheek(574, 398, 14)}${eye(572, 362, 11)}<path class="line" d="M600 412q14 9 28 0"/><circle class="ink" cx="644" cy="398" r="2.6"/>`) },
+    { id: 'trex', name: 'T. rex', say: 'tee rex', an: 'a', paint: ['#7ed957', '#58b86a', '#4fae4a', '#ff9f43', '#ffd84d'],
+      pieces: [
+        ['tail', tail([262, 396, 210, 392, 150, 420, 92, 436])],
+        ['ribs', ribs],
+        ['big legs', legs(354, 424, 424)],
+        ['tiny arms', arms],
+        ['skull', spine([462, 368, 484, 346, 500, 318, 514, 290], 4, .85, .8) +
+          skull('M498 282c30 24 84 38 144 24 14-2 20 14 10 24-34 28-108 26-150-2z', '') +
+          `<path class="bone" stroke="#2d2440" stroke-width="5" stroke-linejoin="round" d="M556 272l8 26 13-24zM588 273l9 26 13-25zM622 273l9 24 13-24z"/>` +
+          skull('M474 262c-10-58 30-92 82-88 14-12 38-10 46 4 50 6 86 26 88 60 2 28-16 38-40 40-50 4-90-4-116 4-24 16-54 8-60-20z', socket(558, 218, 21) + `<ellipse class="hole" cx="622" cy="226" rx="11" ry="14"/><circle class="hole" cx="664" cy="224" r="5"/>`)],
+      ],
+      skin: () => two(LONG_TAIL + `<path class="m" d="M432 372c30-36 46-80 50-130l84 20c0 60-22 116-62 160z"/>
+        <path fill="#c9446a" d="M520 262l138 6-14 48c-40 10-90 0-124-20z"/>
+        <path class="m" d="M498 282c30 24 84 38 144 24 14-2 20 14 10 24-34 28-108 26-150-2z"/>
+        <path fill="#fff" stroke-width="6" d="M556 272l8 22 13-20zM588 273l9 22 13-21zM622 273l9 20 13-20z"/>
+        <path class="m" d="M474 262c-10-58 30-92 82-88 14-12 38-10 46 4 50 6 86 26 88 60 2 28-16 38-40 40-50 4-90-4-116 4-24 16-54 8-60-20z"/>
+        ${cheek(556, 252, 14)}${eye(566, 214, 11)}<path class="line" d="M548 188q16-10 32-2"/><circle class="ink" cx="664" cy="224" r="3.4"/>`, ARM) },
+    { id: 'brachiosaurus', name: 'Brachiosaurus', say: 'brackio-sore-us', an: 'a', paint: ['#b48cf2', '#9169d6', '#8d63d8', '#5fd3b0', '#ffe04d'],
+      pieces: [
+        ['tail', tail([262, 396, 210, 392, 150, 420, 92, 436])],
+        ['back legs', legs(332, 304, 424)],
+        ['long neck', spine([462, 366, 500, 316, 522, 252, 534, 182], 7, .95, .75)],
+        ['ribs', ribs],
+        ['front legs', legs(450, 484, 424)],
+        ['skull', skull('M505 160c-5-40 25-60 60-56 20-8 45-4 55 8 30 4 48 24 42 44-6 20-42 28-82 26-35 0-68-2-75-22z', socket(588, 138, 17) + `<circle class="hole" cx="640" cy="138" r="5"/>` + smile('M606 164q22 8 38-2'))],
+      ],
+      skin: () => four(LONG_TAIL + `<path class="m" d="M426 372c44-60 76-136 90-206h58c-6 86-36 172-70 252z"/>
+        <path class="m" d="M505 160c-5-40 25-60 60-56 20-8 45-4 55 8 30 4 48 24 42 44-6 20-42 28-82 26-35 0-68-2-75-22z"/>
+        ${cheek(594, 160)}${eye(604, 132)}<path class="line" d="M622 160q12 8 24-4"/><circle class="ink" cx="650" cy="134" r="2.6"/>`) },
+    { id: 'stegosaurus', name: 'Stegosaurus', say: 'steggo-sore-us', an: 'a', paint: ['#ffab4c', '#e88f2e', '#e07b12', '#6c9cff', '#a5e36b'],
+      pieces: [
+        ['pointy plates', plates(false)],
+        ['spiky tail', skull('M112 384 78 316l66 52zM162 398l-14-74 58 68zM110 396 44 388l54 36z', '') + tail([268, 396, 220, 398, 170, 396, 112, 388], 6, .9, .6)],
+        ['back legs', legs(332, 304, 424)],
+        ['ribs', ribs],
+        ['front legs', legs(450, 484, 424)],
+        ['skull', spine([506, 396, 530, 398, 550, 402, 580, 414], 3, .85, .8) + skull('M574 402c30-22 86-16 110 12 18 20 2 50-24 52-38 6-72-2-86-18-14-14-14-32 0-46z', socket(622, 422, 16) + `<circle class="hole" cx="676" cy="424" r="4.500"/>` + smile('M640 448q16 6 30-4'))],
+      ],
+      skin: () => plates(true) + four(`<path class="b" d="M112 384 78 316l66 52zM162 398l-14-74 58 68z"/><path class="b" d="M110 396 44 388l54 36z"/><path class="m" d="M280 372c-66 10-114 4-168-10-18-4-24 20-8 28 56 32 116 52 184 56z"/>` + `<path class="m" d="M480 378c46-8 92-2 122 12l-16 52c-30-6-62-6-102 0z"/>
+        <path class="m" d="M574 402c30-22 86-16 110 12 18 20 2 50-24 52-38 6-72-2-86-18-14-14-14-32 0-46z"/>
+        ${cheek(636, 444, 13)}${eye(632, 416)}<path class="line" d="M656 446q10 7 20-3"/><circle class="ink" cx="678" cy="420" r="2.6"/>`) },
+    { id: 'parasaurolophus', name: 'Parasaurolophus', say: 'parra-sore-ollo-fuss', an: 'a', paint: ['#ff9ec4', '#e8749f', '#ec6fa0', '#a07cf0', '#9fe3ff'],
+      pieces: [
+        ['tail', tail([262, 396, 210, 392, 150, 420, 92, 436])],
+        ['back legs', legs(332, 304, 424)],
+        ['ribs', ribs],
+        ['front legs', legs(450, 484, 424)],
+        ['skull', spine([466, 366, 494, 344, 516, 322, 530, 296], 4, .85, .8) +
+          skull('M520 238c-30-36-70-56-112-62-16-2-20 18-6 22 44 4 84 26 112 62z', `<path class="crack" d="M428 188q40 10 70 36"/>`) +
+          skull('M506 270c-5-35 25-55 55-50 25 5 45 20 65 30 30 10 40 32 22 42-22 8-62 8-92 6-30-2-48-8-50-28z', socket(560, 252, 17) + `<circle class="hole" cx="642" cy="266" r="4.500"/>` + smile('M598 284q22 6 38-4'))],
+      ],
+      skin: () => four(LONG_TAIL + `<path class="m" d="M432 372c44-32 72-72 84-102l50 10c-10 50-34 104-68 144z"/>
+        <path class="a" d="M520 238c-30-36-70-56-112-62-16-2-20 18-6 22 44 4 84 26 112 62z"/>
+        <path class="m" d="M506 270c-5-35 25-55 55-50 25 5 45 20 65 30 30 10 40 32 22 42-22 8-62 8-92 6-30-2-48-8-50-28z"/>
+        ${cheek(584, 276, 12)}${eye(576, 246, 9)}<path class="line" d="M612 284q16 6 30-4"/><circle class="ink" cx="648" cy="268" r="2.6"/>`) },
+    { id: 'spinosaurus', name: 'Spinosaurus', say: 'spy-no-sore-us', an: 'a', paint: ['#5fd3b0', '#3aa98a', '#2f9c7d', '#ff7b7f', '#ffd43b'],
+      pieces: [
+        ['tall sail', [[276, 262, 366], [306, 276, 344], [336, 306, 330], [364, 344, 322], [392, 386, 320], [420, 428, 324], [448, 462, 336], [472, 484, 354]].map(([x, tx, y], i) => rod(`M${x} ${y}L${tx} ${[322, 262, 222, 202, 198, 216, 256, 312][i]}`, 11)).join('')],
+        ['tail', tail([262, 396, 210, 392, 150, 420, 92, 436])],
+        ['ribs', ribs],
+        ['big legs', legs(354, 424, 424)],
+        ['tiny arms', arms],
+        ['long skull', spine([464, 368, 488, 346, 504, 326, 520, 304], 4, .85, .8) +
+          skull('M524 312c40 14 120 20 184 8 14-2 18 14 6 20-60 20-150 14-192-8z', '') +
+          `<path class="bone" stroke="#2d2440" stroke-width="5" stroke-linejoin="round" d="M600 294l7 22 11-20zM632 296l7 22 11-20zM664 296l7 21 11-19zM694 294l6 19 10-18z"/>` +
+          skull('M504 286c-8-44 24-68 62-62 22 2 32 18 50 26 34 12 74 8 100 20 18 10 12 28-6 30-50 6-110 0-150 4-26 4-50 2-56-18z', socket(560, 260, 17) + `<circle class="hole" cx="700" cy="276" r="4.500"/>`)],
+      ],
+      skin: () => two(`<path class="a" d="M252 366C250 262 306 192 380 188c76-2 122 66 126 178z"/><path class="line" d="M298 336q-2-50 12-88M344 326q-4-62 4-112M392 324q2-60 4-108M438 330q2-50-6-92M474 344q0-32-10-58"/>` + LONG_TAIL +
+        `<path class="m" d="M432 372c30-30 58-66 70-100l62 26c-10 44-40 84-80 106z"/><path class="m" d="M524 306c40 14 120 20 184 8 14-2 18 20 6 26-60 20-150 14-192-8z"/><path fill="#fff" stroke-width="6" d="M600 294l7 20 11-18zM632 296l7 20 11-18zM664 296l7 19 11-17zM694 294l6 17 10-16z"/><path class="m" d="M504 286c-8-44 24-68 62-62 22 2 32 18 50 26 34 12 74 8 100 20 18 10 12 28-6 30-50 6-110 0-150 4-26 4-50 2-56-18z"/>${cheek(578, 284, 12)}${eye(566, 254)}<circle class="ink" cx="704" cy="276" r="3"/>`, ARM) },
+  ];
+
+  const $ = id => document.getElementById(id);
+  const site = $('site'), sand = $('sand'), sx = sand.getContext('2d'), brush = $('brush'), countEl = $('count');
+  const nameEl = $('name'), againBtn = $('again'), soundBtn = $('soundBtn'), fsBtn = $('fsBtn');
+  const pick = a => a[Math.random() * a.length | 0];
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('dig-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine') {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  const twinkle = () => [1046.5, 1318.5, 1568].forEach((f, k) => tone(f, k * .07, .25, .09));
+  // A friendly little "rawr": a low buzzy slide.
+  function rawr(base = 170) {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime, o = actx.createOscillator(), f = actx.createBiquadFilter(), g = actx.createGain();
+      const lfo = actx.createOscillator(), lg = actx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(base, t);
+      o.frequency.linearRampToValueAtTime(base * 1.5, t + .14);
+      o.frequency.exponentialRampToValueAtTime(base * .7, t + .5);
+      f.type = 'lowpass'; f.frequency.value = 900;
+      lfo.frequency.value = 26; lg.gain.value = base * .1;
+      lfo.connect(lg).connect(o.frequency);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(.16, t + .06);
+      g.gain.exponentialRampToValueAtTime(.001, t + .52);
+      o.connect(f).connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + .55); lfo.start(t); lfo.stop(t + .55);
+    } catch {}
+  }
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  function say(text, rate = .85) {
+    if (!soundOn || !canSpeak) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = rate;
+      u.pitch = 1.2;
+      speechSynthesis.speak(u);
+    } catch {}
+  }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on && canSpeak) { try { speechSynthesis.cancel(); } catch {} }
+    try { localStorage.setItem('dig-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) twinkle(); });
+
+
+  // Sweeping sand: a soft swish of noise, never two at once.
+  let noise = null, swishAt = 0;
+  function swish() {
+    if (!soundOn || !actx || actx.currentTime < swishAt) return;
+    try {
+      if (!noise) {
+        noise = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
+        const d = noise.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      const t = actx.currentTime, src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+      swishAt = t + .13;
+      src.buffer = noise;
+      f.type = 'bandpass'; f.frequency.value = 2200 + Math.random() * 1500; f.Q.value = .8;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(.1, t + .05);
+      g.gain.linearRampToValueAtTime(0, t + .17);
+      src.connect(f).connect(g).connect(actx.destination);
+      src.start(t, Math.random() * .7, .2);
+    } catch {}
+  }
+  const clack = () => { tone(980, 0, .07, .16, 'triangle'); tone(1480, .05, .08, .1, 'triangle'); };
+  // Phones stay silent until the first touch, so the first sentence waits for it.
+  let touched = false, waiting = '';
+  const tell = text => { if (touched) say(text); else waiting = text; };
+  ['pointerup', 'keydown'].forEach(t => addEventListener(t, () => {
+    wake();
+    if (touched) return;
+    touched = true;
+    if (waiting) say(waiting);
+    waiting = '';
+  }, { capture: true }));
+
+  // ---------- Where things go ----------
+  let W = 0, H = 0, tall = false, R = 40;       // size in pixels, upright or not, brush size
+  let dino = null, pieces = [], phase = '', critter = null;
+  const frame = { x: 0, y: 0, s: 1, gx: 0, gy: 0, gs: 1 }; // where the 800 x 600 sheet sits, and where it is going
+  const TOP = 64;
+  // The drawings fill x 30-720 and y 90-560 of the sheet.
+  function fitFrame(x, y, w, h) {
+    const s = Math.min(w / 700, h / 480);
+    frame.gs = s;
+    frame.gx = x + w / 2 - 378 * s;
+    frame.gy = y + h / 2 - 325 * s;
+  }
+  function cells(x, y, w, h, cols, rows) {
+    const out = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) out.push({ x: x + w * (c + .5) / cols, y: y + h * (r + .5) / rows, w: w / cols, h: h / rows });
+    return out;
+  }
+  const fitIn = (p, c, max) => Math.min(c.w * .84 / p.w, c.h * .8 / p.h, max);
+
+  function layout(jump) {
+    W = document.body.clientWidth; H = document.body.clientHeight;
+    tall = H > W;
+    R = Math.max(36, Math.min(W, H) * .085);
+    site.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    $('desert').setAttribute('viewBox', `0 ${tall ? 130 : 0} 1000 600`); // the ground sits under its feet
+    brush.style.width = brush.style.height = R * 2.6 + 'px';
+    const top = TOP, h = H - top - 12, w = W - 24;
+    const tray = tall ? { x: 12, y: top + h * .6, w, h: h * .4 } : { x: 12 + w * .66, y: top, w: w * .34, h };
+    if (phase === 'dig') {
+      const spots = cells(12, top, w, h, tall ? 2 : 3, tall ? 3 : 2);
+      pieces.forEach(p => {
+        const c = spots[p.cell], s = fitIn(p, c, 1.3);
+        Object.assign(p, { gx: c.x + p.jx * (c.w - p.w * s) * .35, gy: c.y + p.jy * (c.h - p.h * s) * .35, gs: s, gr: p.tilt });
+      });
+      critter.place(spots);
+    }
+    if (phase === 'done') {
+      const small = H <= 500, t = small ? 66 : top + Math.min(84, H * .12), b = small ? 78 : Math.min(130, H * .17);
+      fitFrame(16, t, W - 32, H - t - b);
+    } else if (tall) fitFrame(16, top, W - 32, h * .58);
+    else fitFrame(16, top, w * .64, h);
+    if (phase === 'build') {
+      const box = $('tray');
+      for (const k in tray) box.setAttribute({ x: 'x', y: 'y', w: 'width', h: 'height' }[k], tray[k]);
+      const slots = cells(tray.x, tray.y, tray.w, tray.h, tall ? 3 : 2, tall ? 2 : 3);
+      pieces.forEach(p => {
+        const c = slots[p.slot];
+        p.home = { x: c.x, y: c.y, s: fitIn(p, c, frame.gs), w: c.w, h: c.h };
+        if (!p.placed && !p.held) Object.assign(p, { gx: c.x, gy: c.y, gs: p.home.s, gr: 0 });
+      });
+    }
+    if (jump) {
+      Object.assign(frame, { x: frame.gx, y: frame.gy, s: frame.gs });
+      pieces.forEach(p => Object.assign(p, { x: p.gx, y: p.gy, s: p.gs, r: p.gr }));
+    }
+    sizeFx();
+    go();
+  }
+
+  // ---------- Moving: everything glides to where it is going ----------
+  let raf = 0, then = 0;
+  const go = () => { if (!raf) { then = performance.now(); raf = requestAnimationFrame(tick); } };
+  function glide(o, keys, k) {
+    let left = 0;
+    keys.forEach(([a, b, unit]) => {
+      const d = o[b] - o[a];
+      if (Math.abs(d) < .3 / unit) o[a] = o[b]; else { o[a] += d * k; left++; }
+    });
+    return left;
+  }
+  const FRAME = [['x', 'gx', 1], ['y', 'gy', 1], ['s', 'gs', 800]];
+  const PIECE = [...FRAME, ['r', 'gr', 2]];
+  function tick(t) {
+    const dt = Math.min(.05, (t - then) / 1000);
+    then = t;
+    let busy = glide(frame, FRAME, 1 - Math.exp(-dt * 7));
+    pieces.forEach(p => {
+      if (p.placed) Object.assign(p, { gx: frame.x + p.cx * frame.s, gy: frame.y + p.cy * frame.s, gs: frame.s, gr: 0 });
+      if (p.stuck) Object.assign(p, { x: p.gx, y: p.gy, s: p.gs, r: 0 }); // part of the skeleton: moves with it
+      else busy += glide(p, PIECE, 1 - Math.exp(-dt * (p.held ? 30 : 9)));
+      if (p.placed && Math.hypot(p.x - p.gx, p.y - p.gy) < 1) p.stuck = true;
+      p.el.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) rotate(${p.r.toFixed(2)}) scale(${p.s.toFixed(4)})`);
+    });
+    const m = `translate(${frame.x.toFixed(2)} ${frame.y.toFixed(2)}) scale(${frame.s.toFixed(4)})`;
+    $('ghost').setAttribute('transform', m);
+    $('alive').setAttribute('transform', m);
+    busy += drawBits(dt);
+    raf = busy ? requestAnimationFrame(tick) : 0;
+  }
+
+  // ---------- A new dig ----------
+  const BONE = 'M10.500 18.500A5.200 5.200 0 1 1 5.800 11 5.200 5.200 0 1 1 13.500 6.500 5 5 0 0 1 13.500 10.500L21.500 18.500A5 5 0 0 1 25.500 18.500 5.200 5.200 0 1 1 26.200 26.200 5.200 5.200 0 1 1 18.500 25.500 5 5 0 0 1 18.500 21.500L10.500 13.500';
+  let queue = [], idleT = 0, lockUntil = 0, laterT = 0;
+  const later = (fn, ms) => { clearTimeout(laterT); laterT = setTimeout(fn, ms); };
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  function newDig(id) {
+    if (!queue.length) queue = shuffle(DINOS.filter(d => d !== dino));
+    dino = DINOS.find(d => d.id === id) || queue.shift();
+    queue = queue.filter(d => d !== dino);
+    phase = 'dig';
+    document.body.className = 'dig';
+    hold.clear();
+    site.innerHTML = `<rect id="tray" rx="26"/><g id="ghost" class="ghost">${dino.pieces.map(p => `<g>${p[1]}</g>`).join('')}</g>
+      <text id="critter" text-anchor="middle" dominant-baseline="central" style="font-family:var(--font-emoji)"></text>
+      <g id="bones">${dino.pieces.map(() => '<g class="piece"></g>').join('')}</g>
+      <g id="alive"><ellipse cx="385" cy="552" rx="190" ry="16" fill="#2d2440" opacity=".13"/><g class="hop art" style="${['m', 'k', 's', 'a', 'b'].map((k, i) => `--${k}:${dino.paint[i]}`).join(';')}">${dino.skin()}</g></g>`;
+    const cellsLeft = shuffle([0, 1, 2, 3, 4, 5]), slots = shuffle(dino.pieces.map((_, i) => i));
+    const els = site.querySelectorAll('.piece'), ghosts = $('ghost').children;
+    pieces = dino.pieces.map(([label, svg], i) => {
+      const el = els[i], ghost = ghosts[i], b = ghost.getBBox();
+      const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+      el.innerHTML = `<ellipse class="glow" rx="${b.width * .62}" ry="${b.height * .66}" fill="#ffe98a"/><g class="body"><g transform="translate(${-cx} ${-cy})">${svg}</g></g>`;
+      const small = b.width * b.height < 30000;
+      return { label, el, ghost, i, cx, cy, w: b.width + 14, h: b.height + 14, slot: slots[i], cell: cellsLeft.pop(),
+        x: 0, y: 0, s: 1, r: 0, gx: 0, gy: 0, gs: 1, gr: 0,
+        jx: Math.random() - .5, jy: Math.random() - .5, tilt: (Math.random() - .5) * (small ? 60 : 24),
+        dots: samples(ghost, cx, cy), leggy: /^(front|back) legs$/.test(label), found: false, placed: false, stuck: false, held: false };
+    });
+    $('ghost').style.display = 'none';
+    // Somebody else lives in the sand, too.
+    const [emoji, hello] = pick([['🐛', 'Hello, little worm!'], ['🐞', 'Hello, ladybug!'], ['🐌', 'Hello, snail!'], ['🐚', 'Ooh, a shell!'], ['🦎', 'Hello, lizard!']]);
+    const spare = cellsLeft.length ? cellsLeft[0] : -1, el = $('critter');
+    el.textContent = emoji;
+    critter = { found: false, hello, x: 0, y: 0, place(spots) {
+      const c = spots[spare] || { x: (spots[0].x + spots[1].x) / 2, y: spots[0].y + spots[0].h / 2, h: 60 };
+      critter.x = c.x; critter.y = c.y;
+      el.setAttribute('x', c.x); el.setAttribute('y', c.y);
+      el.style.fontSize = Math.max(30, Math.min(64, c.h * .45)) + 'px';
+    } };
+    countEl.innerHTML = pieces.map(() => `<svg viewBox="0 0 32 32"><path d="${BONE}"/></svg>`).join('');
+    showCount();
+    layout(true);
+    fillSand();
+    tell('Let\'s dig! Brush the sand away and find the bones!');
+    rest();
+  }
+  // Points spread over a bone. When most of them are swept clean, the bone is found.
+  function samples(g, cx, cy) {
+    const inv = g.getScreenCTM().inverse(), pts = [];
+    g.querySelectorAll('path, circle, ellipse').forEach(el => {
+      const m = inv.multiply(el.getScreenCTM()), L = el.getTotalLength(), n = Math.max(2, Math.min(14, L / 40 | 0));
+      for (let i = 0; i < n; i++) {
+        const q = el.getPointAtLength(L * (i + .5) / n).matrixTransform(m), x = q.x - cx, y = q.y - cy;
+        if (!pts.some(p => Math.hypot(p.x - x, p.y - y) < 24)) pts.push({ x, y, clear: false });
+      }
+    });
+    return pts;
+  }
+  const spot = (p, d) => { // where a point of a bone is on the screen
+    const a = p.r * Math.PI / 180, c = Math.cos(a) * p.s, s = Math.sin(a) * p.s;
+    return { x: p.x + d.x * c - d.y * s, y: p.y + d.x * s + d.y * c };
+  };
+  function showCount() {
+    const done = pieces.filter(p => phase === 'dig' ? p.found : p.placed).length;
+    [...countEl.children].forEach((el, i) => el.classList.toggle('on', i < done));
+    countEl.setAttribute('aria-label', `${done} of ${pieces.length} bones`);
+    return done;
+  }
+
+  // ---------- Sand ----------
+  function fillSand() {
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    sand.width = W * dpr; sand.height = H * dpr;
+    sx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    sx.globalCompositeOperation = 'source-over';
+    const g = sx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#f7dba4'); g.addColorStop(1, '#eec47d');
+    sx.fillStyle = g;
+    sx.fillRect(0, 0, W, H);
+    sx.lineCap = 'round';
+    sx.lineWidth = 4;
+    sx.strokeStyle = 'rgba(201, 146, 72, .38)';
+    for (let y = 40; y < H; y += 54) for (let x = (y / 54 | 0) % 2 * 60 - 40 + Math.random() * 40; x < W; x += 130 + Math.random() * 60) {
+      sx.beginPath(); sx.moveTo(x, y); sx.quadraticCurveTo(x + 28, y - 16, x + 56, y); sx.stroke();
+    }
+    ['rgba(178, 118, 52, .5)', 'rgba(255, 255, 255, .6)'].forEach(c => {
+      sx.fillStyle = c;
+      for (let i = W * H / 900; i > 0; i--) sx.fillRect(Math.random() * W, Math.random() * H, 2.4, 2.4);
+    });
+    // Bones already found stay out; the others peek through a little.
+    pieces.forEach(p => {
+      if (p.found) { reveal(p); return; }
+      p.dots.forEach(d => { d.clear = false; });
+      const q = spot(p, p.dots[p.dots.length >> 1]);
+      hole(q.x, q.y, 13); hole(q.x + 12, q.y + 5, 10);
+    });
+    if (critter.found) hole(critter.x, critter.y, 44);
+  }
+  function hole(x, y, r) {
+    sx.globalCompositeOperation = 'source-atop'; // a darker edge, only where sand is left
+    sx.fillStyle = '#d6a259';
+    sx.beginPath(); sx.arc(x, y, r + 5, 0, 7); sx.fill();
+    sx.globalCompositeOperation = 'destination-out';
+    sx.beginPath(); sx.arc(x, y, r, 0, 7); sx.fill();
+  }
+  const reveal = p => p.dots.forEach(d => { const q = spot(p, d); hole(q.x, q.y, Math.max(26, R * .8)); });
+
+  function sweep(x, y, r = R) {
+    hole(x, y, r);
+    swish();
+    if (!calm) for (let i = 0; i < 3; i++) grain(x + (Math.random() - .5) * r * 1.6, y + (Math.random() - .5) * r);
+    pieces.forEach(p => {
+      if (p.found) return;
+      let n = 0;
+      p.dots.forEach(d => {
+        if (!d.clear) { const q = spot(p, d); if (Math.hypot(q.x - x, q.y - y) < r) d.clear = true; }
+        if (d.clear) n++;
+      });
+      if (n >= p.dots.length * .7) found(p);
+    });
+    if (!critter.found && Math.hypot(critter.x - x, critter.y - y) < r * .9) {
+      critter.found = true;
+      hole(critter.x, critter.y, 44);
+      [0, 5, 9].forEach((s, k) => tone(660 * Math.pow(2, s / 12), k * .08, .16, .1, 'triangle'));
+      say(critter.hello);
+    }
+  }
+  function found(p) {
+    p.found = true;
+    reveal(p);
+    p.el.classList.add('found', 'got');
+    const n = showCount();
+    [0, .1].forEach((t, k) => tone([523.25, 587.33, 659.25, 783.99, 880, 1046.5][n - 1] * (k ? 1.5 : 1), t, .35, .15));
+    for (let i = 0; i < 10; i++) star(p.x + (Math.random() - .5) * p.w * p.s, p.y + (Math.random() - .5) * p.h * p.s);
+    say(`You found the ${p.label}!`);
+    if (n === pieces.length) { hold.clear(); lockUntil = performance.now() + 2600; later(startBuild, 2000); }
+  }
+
+  // ---------- Putting it together ----------
+  function startBuild() {
+    phase = 'build';
+    document.body.className = 'build';
+    brush.className = '';
+    $('critter').style.display = 'none';
+    $('ghost').style.display = '';
+    pieces.forEach(p => p.el.classList.remove('got'));
+    showCount();
+    layout();
+    Object.assign(frame, { x: frame.gx, y: frame.gy, s: frame.gs });
+    say('You found all the bones! Now put the dinosaur together!');
+    rest();
+  }
+  function place(p) {
+    if (p.placed) return;
+    Object.assign(p, { placed: true, held: false });
+    p.ghost.classList.remove('here');
+    p.ghost.classList.add('filled');
+    // Back in its own layer, under any bones still to place.
+    const bones = $('bones');
+    pieces.filter(q => q.placed).reverse().forEach(q => bones.prepend(q.el));
+    clack();
+    const n = showCount();
+    tone([523.25, 587.33, 659.25, 783.99, 880, 1046.5][n - 1], .1, .35, .15);
+    for (let i = 0; i < 8; i++) star(frame.x + (p.cx + (Math.random() - .5) * p.w) * frame.s, frame.y + (p.cy + (Math.random() - .5) * p.h) * frame.s);
+    if (n === pieces.length) { hold.clear(); lockUntil = performance.now() + 4500; later(finish, 900); }
+    else say(p.label + '!');
+    go();
+  }
+  function showHome(p) {
+    pieces.forEach(q => q.ghost.classList.toggle('here', q === p));
+  }
+
+  // ---------- It's alive! ----------
+  function finish() {
+    phase = 'done';
+    document.body.className = 'done';
+    pieces.forEach(p => { p.stuck = true; });
+    nameEl.textContent = dino.name + '!';
+    layout();
+    const bones = $('bones');
+    if (!calm) bones.classList.add('rattle');
+    for (let i = 0; i < 8; i++) tone(700 + Math.random() * 700, i * .12, .06, .09, 'triangle');
+    later(() => {
+      showSkin(true);
+      hop();
+      confetti();
+      later(() => say(`It's ${dino.an} ${dino.say}! You did it!`), 600);
+    }, 1150);
+    clearTimeout(idleT);
+  }
+  let skinOn = false;
+  function showSkin(on) {
+    skinOn = on;
+    $('alive').classList.toggle('on', on);
+    $('bones').classList.toggle('off', on);
+  }
+  function hop() {
+    rawr(dino.id === 'trex' ? 120 : 175);
+    const h = site.querySelector('.hop');
+    h.classList.remove('go'); void h.getBoundingClientRect(); h.classList.add('go');
+  }
+  function again() {
+    if (phase !== 'done') return;
+    wake();
+    clearTimeout(laterT);
+    clack();
+    showSkin(false);
+    newDig();
+  }
+  againBtn.addEventListener('click', again);
+
+  // ---------- Fingers ----------
+  const hold = new Map(); // finger -> last place it swept, or the bone it is carrying
+  const xy = e => { const r = site.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const moveBrush = (x, y) => { brush.style.transform = `translate(${x - R * .5}px, ${y - R * 2.1}px)`; brush.className = 'show'; };
+
+  site.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    e.preventDefault();
+    wake();
+    rest();
+    const q = xy(e);
+    try { site.setPointerCapture(e.pointerId); } catch {}
+    if (phase === 'dig') {
+      if (pieces.every(p => p.found)) return;
+      hold.set(e.pointerId, q);
+      moveBrush(q.x, q.y);
+      sweep(q.x, q.y, R * 1.15);
+      go();
+    } else if (phase === 'build') {
+      // The nearest bone still in the tray: no need to hit it exactly.
+      const p = pieces.filter(p => !p.placed && !p.held && Math.abs(q.x - p.x) < p.home.w * .55 && Math.abs(q.y - p.y) < p.home.h * .55)
+        .sort((a, b) => Math.hypot(a.x - q.x, a.y - q.y) - Math.hypot(b.x - q.x, b.y - q.y))[0];
+      if (!p) return;
+      p.held = true;
+      p.gs = frame.gs;
+      hold.set(e.pointerId, { p, x0: q.x, y0: q.y, dx: p.x - q.x, dy: p.y - q.y, moved: false });
+      $('bones').appendChild(p.el);
+      showHome(p);
+      tone(620, 0, .12, .1);
+      say(p.label + '!');
+      go();
+    } else if (phase === 'done' && performance.now() > lockUntil - 1500) {
+      // Peek at the bones, then back again
+      showSkin(!skinOn);
+      if (skinOn) hop(); else { clack(); say('Peekaboo, bones!'); }
+    }
+  });
+  site.addEventListener('pointermove', e => {
+    const q = xy(e), h = hold.get(e.pointerId);
+    if (phase === 'dig') {
+      if (e.pointerType === 'mouse' || h) moveBrush(q.x, q.y);
+      if (!h) return;
+      const n = Math.ceil(Math.hypot(q.x - h.x, q.y - h.y) / (R * .5));
+      for (let i = 1; i <= n && hold.has(e.pointerId); i++) sweep(h.x + (q.x - h.x) * i / n, h.y + (q.y - h.y) * i / n);
+      if (hold.has(e.pointerId)) hold.set(e.pointerId, q);
+      rest();
+      go();
+    } else if (h && h.p) {
+      if (Math.hypot(q.x - h.x0, q.y - h.y0) > 10) h.moved = true;
+      h.p.gx = q.x + h.dx; h.p.gy = q.y + h.dy;
+      if (h.moved && close(h.p)) { hold.delete(e.pointerId); place(h.p); }
+      rest();
+      go();
+    }
+  });
+  // Close enough to click into place while still dragging / close enough when let go
+  const off = p => Math.hypot(p.gx - frame.x - p.cx * frame.s, p.gy - frame.y - p.cy * frame.s);
+  const SNAP = () => Math.max(56, frame.s * 135);
+  const close = p => off(p) < Math.max(20, frame.s * 40);
+  function lift(e) {
+    const h = hold.get(e.pointerId);
+    hold.delete(e.pointerId);
+    if (phase === 'dig' && e.pointerType !== 'mouse' && !hold.size) brush.className = '';
+    if (!h || !h.p || h.p.placed) return;
+    const p = h.p;
+    p.held = false;
+    if (h.moved && off(p) < SNAP()) { place(p); return; }
+    // Front legs and back legs look the same, so either pair fits either place.
+    const twin = h.moved && p.leggy && pieces.find(q => q !== p && q.leggy && !q.placed && !q.held && Math.hypot(p.gx - frame.x - q.cx * frame.s, p.gy - frame.y - q.cy * frame.s) < SNAP());
+    if (twin) {
+      const was = { x: p.x, y: p.y, s: p.s };
+      Object.assign(p, { x: twin.x, y: twin.y, s: twin.s });
+      Object.assign(twin, was);
+      [p.home, twin.home] = [twin.home, p.home];
+      [p.slot, twin.slot] = [twin.slot, p.slot];
+      Object.assign(p, { gx: p.home.x, gy: p.home.y, gs: p.home.s });
+      p.ghost.classList.remove('here');
+      place(twin);
+      return;
+    }
+    // A tap shows where the bone goes; a second tap sends it there.
+    if (!h.moved) { if (p.tapped) { place(p); return; } pieces.forEach(q => { q.tapped = q === p; }); wave(p); }
+    else { tone(330, 0, .18, .1); showHome(p); }
+    Object.assign(p, { gx: p.home.x, gy: p.home.y, gs: p.home.s });
+    go();
+  }
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => site.addEventListener(t, lift));
+  addEventListener('contextmenu', e => e.preventDefault());
+  function wave(p) {
+    p.el.classList.remove('wave'); void p.el.getBoundingClientRect(); p.el.classList.add('wave');
+  }
+
+  // ---------- Keyboard: every key digs a bit, places a bone, or starts the next dig ----------
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('button, a')) return;
+    if (e.key === 'Tab' || e.key === 'Escape' || /^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    if (performance.now() < lockUntil) return;
+    rest();
+    if (phase === 'dig') {
+      const p = pieces.find(p => !p.found);
+      for (let i = 0; i < 3 && !p.found; i++) {
+        const d = p.dots.find(d => !d.clear), q = spot(p, d);
+        moveBrush(q.x, q.y);
+        sweep(q.x, q.y, R * 1.15);
+      }
+      go();
+    } else if (phase === 'build') {
+      const p = pieces.find(p => !p.placed && !p.held);
+      if (p) place(p);
+    } else again();
+  });
+
+  // ---------- A nudge when nothing happens for a while ----------
+  function rest() {
+    clearTimeout(idleT);
+    idleT = setTimeout(() => {
+      if (hold.size || document.hidden) { rest(); return; }
+      if (phase === 'dig') {
+        const p = pieces.find(p => !p.found);
+        if (p) { const q = spot(p, p.dots.find(d => !d.clear)); moveBrush(q.x, q.y); brush.className = 'show sway'; }
+      } else if (phase === 'build') {
+        const p = pieces.find(p => !p.placed);
+        if (p) { wave(p); showHome(p); tell(`Where does the ${p.label} go?`); }
+      }
+      rest();
+    }, 8000);
+  }
+
+  // ---------- Flying sand, stars and confetti ----------
+  const fx = $('fx'), cx = fx.getContext('2d');
+  let bits = [], dirty = false;
+  function sizeFx() {
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    fx.width = W * dpr; fx.height = H * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  const rnd = n => (Math.random() - .5) * n;
+  const grain = (x, y) => { if (bits.length < 260) bits.push({ x, y, vx: rnd(240), vy: -60 - Math.random() * 160, g: 700, r: 0, vr: 0, w: 5, h: 5, c: pick(['#e2b066', '#f7dba4', '#cf9a50']), life: .6 }); };
+  const star = (x, y) => { if (!calm) bits.push({ star: true, x, y, vx: rnd(160), vy: rnd(160) - 40, g: 0, r: rnd(3), vr: rnd(6), w: 10 + Math.random() * 12, h: 0, c: pick(['#ffd93b', '#fff', '#ffb04d']), life: .9 }); };
+  function confetti() {
+    if (calm) return;
+    for (let i = 0; i < 120; i++) bits.push({ x: Math.random() * W, y: -20 - Math.random() * H * .5, vx: rnd(120), vy: 120 + Math.random() * 180, g: 60, r: rnd(6), vr: rnd(16), w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43']), life: 6 });
+    go();
+  }
+  function drawBits(dt) {
+    if (!bits.length && !dirty) return 0;
+    cx.clearRect(0, 0, W, H);
+    dirty = bits.length > 0;
+    bits.forEach(b => {
+      b.life -= dt; b.vy += b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.r += b.vr * dt;
+      cx.save();
+      cx.globalAlpha = Math.max(0, Math.min(1, b.life * 3));
+      cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c;
+      if (b.star) {
+        cx.beginPath();
+        for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, q = i % 2 ? b.w * .45 : b.w; cx.lineTo(Math.sin(a) * q, -Math.cos(a) * q); }
+        cx.closePath(); cx.fill(); cx.lineWidth = 2; cx.strokeStyle = '#2d2440'; cx.stroke();
+      } else cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
+      cx.restore();
+    });
+    bits = bits.filter(b => b.life > 0 && b.y < H + 40);
+    return 1;
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+
+  addEventListener('resize', () => {
+    if (document.body.clientWidth === W && document.body.clientHeight === H) return;
+    hold.clear();
+    pieces.forEach(p => { p.held = false; });
+    layout(true);
+    if (phase === 'dig') fillSand();
+  });
+  newDig(location.hash.slice(1));
+  window.__dig = { DINOS, newDig, state: () => ({ phase, id: dino.id, frame, pieces, spots: pieces.map(p => p.dots.map(d => spot(p, d))) }) };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
+
