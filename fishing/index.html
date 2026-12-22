@@ -1,0 +1,803 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Go Fishing · Catch the number you hear</title>
+<meta name="description" content="A number game for little ones: listen for a number, then catch the fish wearing it.">
+<meta name="theme-color" content="#bfeaff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%231f86b5'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%23125f85'%3EF%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/fishing/apple-touch-icon.png">
+<link rel="manifest" href="/fishing/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Go Fishing">
+<meta name="application-name" content="Go Fishing">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/fishing/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/fishing/">
+<meta property="og:title" content="Go Fishing · Catch the number you hear">
+<meta property="og:description" content="Catch number three! Listen for the number, then tap the fish wearing it.">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* A friend sits in a boat and calls out a number ("Catch number three!").
+   Tap the fish wearing that number: the hook goes to it, it is reeled in and pops into a
+   window on the side of the boat. Five fish make a trip; then they all jump back in the water. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #bfeaff;
+  --rim: #1f86b5;
+  --rim-dark: #125f85;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: #2b86c5;
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* Top bar (same as the other games) */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+}
+[hidden] { display: none !important; }
+
+.num b { font: 700 17px/1 var(--font-display); color: var(--rim-dark); }
+
+/* Sky, boat, pond and fish are one drawing, measured in screen pixels by layout() */
+#pond { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.stage { position: relative; height: 100%; padding: 12px max(14px, env(safe-area-inset-right, 0px)) 10px max(14px, env(safe-area-inset-left, 0px)); pointer-events: none; }
+.top > *, .ask { pointer-events: auto; }
+.top .hint { pointer-events: none; }
+
+.cloud { animation: drift 60s linear infinite alternate; }
+.cloud.b { animation-duration: 80s; animation-direction: alternate-reverse; }
+@keyframes drift { from { transform: translateX(-6%); } to { transform: translateX(10%); } }
+.wave { animation: wave 5s linear infinite; }
+.wave.b { animation-duration: 8s; animation-direction: reverse; }
+@keyframes wave { to { transform: translateX(-120px); } }
+.weed { animation: sway 4s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes sway { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+.bub { fill: rgba(255, 255, 255, .35); stroke: #fff; stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: rise 1.4s ease-out both; }
+@keyframes rise { from { transform: scale(.3); } to { transform: translate(var(--dx), -90px); opacity: 0; } }
+.drop { fill: #e6f8ff; stroke: #2d8fc4; stroke-width: 2; animation: splash .7s ease-out both; }
+@keyframes splash { 45% { transform: translate(calc(var(--dx) * .6), var(--dy)); } to { transform: translate(var(--dx), 14px); opacity: 0; } }
+
+.fish { cursor: pointer; }
+.fish:focus { outline: none; }
+.fish:focus-visible .badge { stroke: var(--ink); stroke-width: 8; }
+.fish .tail { transform-origin: -62px 0; animation: tail .7s ease-in-out infinite alternate; }
+.fish.hooked .tail { animation-duration: .12s; }
+@keyframes tail { from { transform: scaleX(1); } to { transform: scaleX(.72); } }
+.fish .wig { transform-origin: 0 0; }
+.fish.nope .wig { animation: nope .6s ease; }
+.fish.hey .wig { animation: hey .8s ease 2; }
+@keyframes nope { 20%, 60% { transform: translateX(-14px) rotate(-7deg); } 40%, 80% { transform: translateX(14px) rotate(7deg); } }
+@keyframes hey { 30% { transform: scale(1.2) rotate(-7deg); } 65% { transform: scale(1.14) rotate(7deg); } }
+.digit { font-family: var(--font-display); font-weight: 700; fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+
+.friend { transform-box: fill-box; transform-origin: 50% 100%; }
+.friend.yay { animation: yay .5s ease 2; }
+.friend.party { animation: dance .45s ease-in-out infinite alternate; }
+@keyframes yay { 50% { transform: translateY(-9%) scale(1.03); } }
+@keyframes dance { from { transform: rotate(-5deg); } to { transform: rotate(5deg) translateY(-6%); } }
+.port.got .in { transform-box: fill-box; transform-origin: center; animation: got .45s cubic-bezier(.3, 1.8, .5, 1); }
+@keyframes got { from { transform: scale(.2); } }
+
+/* Speech bubble: tap it to hear the number again */
+.ask {
+  position: absolute; top: 74px; left: 56%;
+  display: flex; align-items: center; gap: .22em; padding: .14em .34em .18em; border: 0; border-radius: .42em;
+  background: #fff; color: var(--rim-dark); cursor: pointer;
+  box-shadow: 0 5px 0 rgba(45, 36, 64, .14);
+  font: 700 clamp(48px, 15vmin, 118px)/1 var(--font-display);
+}
+.ask::after { content: ""; position: absolute; left: -.13em; bottom: .3em; width: .34em; height: .34em; background: #fff; border-radius: .06em; transform: rotate(45deg); }
+.ask svg { width: .62em; height: .62em; flex: none; color: var(--rim); }
+.ask b { min-width: .62em; text-align: center; }
+.ask.in { animation: got .5s cubic-bezier(.3, 1.6, .5, 1) both; }
+.ask.gone { visibility: hidden; }
+@media (orientation: portrait) { .ask { left: auto; right: 16px; } }
+@media (orientation: landscape) and (max-height: 500px) { .ask { top: 62px; } }
+
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cloud, .wave, .weed, .friend.party, .friend.yay, .fish .tail { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<svg id="pond" role="group" aria-label="Pond">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fd3fb"/><stop offset="1" stop-color="#e2f7ff"/></linearGradient>
+    <linearGradient id="deep" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5cc9ee"/><stop offset="1" stop-color="#2b86c5"/></linearGradient>
+  </defs>
+  <g id="back"></g>
+  <g id="boat"></g>
+  <g id="water"></g>
+  <g id="fishes"></g>
+  <path id="line" fill="none" stroke="#2d2440" stroke-width="2.5"/>
+  <g id="hook"><circle cy="-15" r="8" fill="#ff5a5f" stroke="#2d2440" stroke-width="3"/><path d="M0-7V8a8 8 0 1 1-16 0l0-3" fill="none" stroke="#2d2440" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g id="fx"></g>
+</svg>
+
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">3</i><span class="say" id="hintText">Catch the number you hear</span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl num" id="maxBtn" type="button"><b id="maxNum">1–5</b><span>Numbers to 5</span></button>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+  <button class="ask" id="ask" type="button" aria-label="Say the number again">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M16 9a4.5 4.5 0 0 1 0 6M18.6 6.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+    <b id="num">?</b>
+  </button>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- The friends ----------
+  // Drawn like the Coloring pictures (same shapes), already colored in.
+  const FRIENDS = [
+    {"id":"turtle","label":"Baby turtle","vb":"171 290 511 256","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#5fd3b0\" d=\"M240 452 196 448q-8 4 0 10l46 16z\"/><path fill=\"#46b996\" d=\"M268 462c-34 4-66 24-84 46-8 12 4 22 18 16 30-12 62-28 86-46z\"/><path fill=\"#46b996\" d=\"M500 460c30-4 62 6 88 26 10 8 2 20-10 16-30-8-58-18-82-30z\"/><path fill=\"#5fd3b0\" d=\"M478 456c14-24 32-46 48-60-10-50 24-98 76-96 52 2 78 52 68 92-8 34-40 56-74 58-22 2-40-4-56-14-14 10-30 20-44 30z\"/><path fill=\"#ffe28a\" d=\"M222 446q153 52 306 0q14 22-6 32q-147 46-294 0q-20-10-6-32z\"/><path fill=\"#ff9f43\" d=\"M222 446c0-140 306-140 306 0q-153 40-306 0z\"/><path fill=\"#ffd43b\" d=\"M338 340h76l32 46-28 46h-84l-28-46z\"/><path fill=\"#ffd43b\" d=\"M296 356 324 386 300 434q-28-2-56-10c2-30 22-56 52-68z\"/><path fill=\"#ffd43b\" d=\"M454 356 426 386 450 434q28-2 56-10c-2-30-22-56-52-68z\"/><path fill=\"#5fd3b0\" d=\"M452 466c40-10 96 14 126 50 10 12-2 24-16 18-36-12-76-24-108-40z\"/><ellipse fill=\"#ff8fab\" cx=\"600\" cy=\"398\" rx=\"17\" ry=\"10\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"626\" cy=\"362\" rx=\"14\" ry=\"17\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"631\" cy=\"355\" r=\"5.5\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"622\" cy=\"370\" r=\"2.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M636 398q14 12 28-2\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"664\" cy=\"368\" r=\"2.6\"/></g>","sea":true},
+    {"id":"brachiosaurus","label":"Brachiosaurus","vb":"55 90 618 468","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#58b86a\" d=\"M282 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#58b86a\" d=\"M452 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M436 372c34-60 66-136 80-206h58c-6 86-36 172-80 252z\"/><path fill=\"#7ed957\" d=\"M505 160c-5-40 25-60 60-56 20-8 45-4 55 8 30 4 48 24 42 44-6 20-42 28-82 26-35 0-68-2-75-22z\"/><path fill=\"#7ed957\" d=\"M262 398c-70 10-122 40-192 72-10 6-4 18 8 14 72-14 142-24 202-34z\"/><ellipse fill=\"#7ed957\" cx=\"380\" cy=\"410\" rx=\"136\" ry=\"82\"/><path fill=\"#7ed957\" d=\"M300 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M440 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M314 548v-10M325 548v-10M336 548v-10M454 548v-10M465 548v-10M476 548v-10\"/><circle fill=\"#4fae4a\" cx=\"342\" cy=\"368\" r=\"17\"/><circle fill=\"#4fae4a\" cx=\"396\" cy=\"352\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"296\" cy=\"398\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"430\" cy=\"384\" r=\"10\"/><ellipse fill=\"#ff8fab\" cx=\"594\" cy=\"160\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"604\" cy=\"132\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"608\" cy=\"127\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M622 160q12 8 24-4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"650\" cy=\"134\" r=\"2.6\"/></g>"},
+    {"id":"triceratops","label":"Triceratops","vb":"79 209 589 349","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e88f2e\" d=\"M286 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#e88f2e\" d=\"M466 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M252 398c-70 12-120 40-160 70-8 8 2 18 12 12 46-16 106-26 166-36z\"/><ellipse fill=\"#ffab4c\" cx=\"372\" cy=\"402\" rx=\"146\" ry=\"88\"/><path fill=\"#b48cf2\" d=\"M620 330A21 21 0 0 1 609 373A21 21 0 0 1 580 406A21 21 0 0 1 539 421A21 21 0 0 1 495 416A21 21 0 0 1 459 391A21 21 0 0 1 439 352A21 21 0 0 1 439 308A21 21 0 0 1 459 269A21 21 0 0 1 495 244A21 21 0 0 1 539 239A21 21 0 0 1 580 254A21 21 0 0 1 609 287A21 21 0 0 1 620 330z\"/><circle fill=\"#ffd84d\" cx=\"464\" cy=\"320\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"480\" cy=\"284\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"512\" cy=\"264\" r=\"11\"/><path fill=\"#fff6dc\" d=\"M506 318c4-30 18-56 42-78-2 30-6 56-14 82z\"/><path fill=\"#fff6dc\" d=\"M538 322c10-32 28-60 54-82-4 30-12 60-24 88z\"/><path fill=\"#ffab4c\" d=\"M480 330c20-30 80-30 110 0 25 20 50 45 65 70 10 20-5 40-30 38-35-2-85-8-115-28-25-18-40-55-30-80z\"/><path fill=\"#fff6dc\" d=\"M620 372c4-18 12-30 26-40 0 18-2 32-8 46z\"/><path fill=\"#ffab4c\" d=\"M304 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M464 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M318 548v-10M330 548v-10M342 548v-10M478 548v-10M490 548v-10M502 548v-10\"/><circle fill=\"#e07b12\" cx=\"330\" cy=\"356\" r=\"16\"/><circle fill=\"#e07b12\" cx=\"384\" cy=\"342\" r=\"11\"/><circle fill=\"#e07b12\" cx=\"280\" cy=\"392\" r=\"12\"/><circle fill=\"#e07b12\" cx=\"400\" cy=\"384\" r=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"574\" cy=\"398\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"362\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"357\" r=\"4.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M600 412q14 9 28 0\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"644\" cy=\"398\" r=\"2.6\"/></g>"},
+    {"id":"stegosaurus","label":"Stegosaurus","vb":"49 235 634 323","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#ffb3c4\" d=\"M252 381 231 365 201 374 208 405 232 415z\"/><path fill=\"#ff7a9c\" d=\"M289 342 272 312 233 305 227 344 249 370z\"/><path fill=\"#ffb3c4\" d=\"M348 321 345 280 307 253 281 291 293 331z\"/><path fill=\"#ff7a9c\" d=\"M417 323 429 283 403 245 365 272 362 313z\"/><path fill=\"#ffb3c4\" d=\"M476 349 497 322 488 284 450 293 435 323z\"/><path fill=\"#ff7a9c\" d=\"M520 393 543 381 547 349 517 343 497 360z\"/><path fill=\"#fff6dc\" d=\"M96 404 76 360l40 34z\"/><path fill=\"#fff6dc\" d=\"M132 412l-8-50 32 42z\"/><path fill=\"#5f9ae6\" d=\"M262 430h44v96q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#5f9ae6\" d=\"M488 430h44v96q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#7fb7ff\" d=\"M232 418c-60 0-110-8-162-24-12-4-16 12-4 18 54 28 114 42 176 46z\"/><path fill=\"#7fb7ff\" d=\"M520 398c40 0 70 10 92 22l-12 36c-20-4-40-6-70-4z\"/><path fill=\"#7fb7ff\" d=\"M210 460c-10-130 120-160 210-145 80 15 140 65 140 145z\"/><path fill=\"#7fb7ff\" d=\"M585 405c25-15 65-10 83 10 12 15 0 35-20 37-28 4-53-2-63-12-10-10-10-25 0-35z\"/><path fill=\"#7fb7ff\" d=\"M282 446h52v90q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"#7fb7ff\" d=\"M470 446h52v90q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M296 548v-10M308 548v-10M320 548v-10M484 548v-10M496 548v-10M508 548v-10\"/><circle fill=\"#4f8ee8\" cx=\"330\" cy=\"380\" r=\"15\"/><circle fill=\"#4f8ee8\" cx=\"400\" cy=\"360\" r=\"11\"/><circle fill=\"#4f8ee8\" cx=\"460\" cy=\"400\" r=\"13\"/><circle fill=\"#4f8ee8\" cx=\"270\" cy=\"420\" r=\"10\"/><ellipse fill=\"#ff8fab\" cx=\"630\" cy=\"438\" rx=\"10\" ry=\"6\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"628\" cy=\"418\" rx=\"7\" ry=\"9\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"631\" cy=\"414\" r=\"3\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M646 440q8 6 16-2\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"662\" cy=\"420\" r=\"2.2\"/></g>"},
+    {"id":"monkey","label":"Monkey","vb":"252 117 306 472","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#b9824f\" d=\"M466 436c70 0 94-50 76-90-12-26-46-24-48 0-1 12 14 16 18 6 2-8 14-6 16 6 10 34-14 62-62 62z\"/><ellipse fill=\"#b9824f\" cx=\"400\" cy=\"400\" rx=\"82\" ry=\"90\"/><ellipse fill=\"#f6d7b0\" cx=\"400\" cy=\"416\" rx=\"50\" ry=\"58\"/><path fill=\"#b9824f\" d=\"M344 470c-6 40-8 70-4 90h44c0-24 2-50 8-80zM456 470c6 40 8 70 4 90h-44c0-24-2-50-8-80z\"/><ellipse fill=\"#f6d7b0\" cx=\"352\" cy=\"562\" rx=\"30\" ry=\"16\"/><ellipse fill=\"#f6d7b0\" cx=\"448\" cy=\"562\" rx=\"30\" ry=\"16\"/><path fill=\"#b9824f\" d=\"M334 352c-34 30-46 80-42 122h30c-2-34 6-70 30-96zM466 352c34 30 46 80 42 122h-30c2-34-6-70-30-96z\"/><circle fill=\"#f6d7b0\" cx=\"307\" cy=\"480\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"493\" cy=\"480\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"300\" cy=\"226\" r=\"38\"/><circle fill=\"#b9824f\" cx=\"500\" cy=\"226\" r=\"38\"/><circle fill=\"#f6d7b0\" cx=\"300\" cy=\"226\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"500\" cy=\"226\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"400\" cy=\"236\" r=\"96\"/><path fill=\"#f6d7b0\" d=\"M400 196c36-34 84-14 72 30 20 34 2 84-72 86-74-2-92-52-72-86-12-44 36-64 72-30z\"/><ellipse fill=\"#ff8fab\" cx=\"350\" cy=\"276\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#ff8fab\" cx=\"450\" cy=\"276\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"372\" cy=\"234\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"376\" cy=\"229\" r=\"4\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"428\" cy=\"234\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"432\" cy=\"229\" r=\"4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"392\" cy=\"262\" r=\"3\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"408\" cy=\"262\" r=\"3\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M376 280q24 20 48 0\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M392 140q8-18 22-12\"/></g>"},
+    {"id":"bear","label":"Bear","vb":"233 120 333 450","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><ellipse fill=\"#c48a5a\" cx=\"400\" cy=\"430\" rx=\"112\" ry=\"106\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"450\" rx=\"66\" ry=\"66\"/><ellipse fill=\"#c48a5a\" cx=\"298\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(24 298 420)\"/><ellipse fill=\"#c48a5a\" cx=\"502\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(-24 502 420)\"/><path fill=\"#ffb938\" d=\"M352 444c0-16 96-16 96 0 18 20 20 70-6 92-24 14-60 14-84 0-26-22-24-72-6-92z\"/><path fill=\"#ffd84d\" d=\"M352 444c0-16 96-16 96 0l-2 14c-8 6-12 2-14 14-4 10-14 8-14-2-2-8-12-8-16 0-4 14-16 14-18 2-2-10-10-12-18-6-8 4-12-6-14-22z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M372 508h56\"/><ellipse fill=\"#c48a5a\" cx=\"326\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#c48a5a\" cx=\"474\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#f3d2a8\" cx=\"326\" cy=\"532\" rx=\"22\" ry=\"15\"/><ellipse fill=\"#f3d2a8\" cx=\"474\" cy=\"532\" rx=\"22\" ry=\"15\"/><circle fill=\"#c48a5a\" cx=\"318\" cy=\"168\" r=\"38\"/><circle fill=\"#c48a5a\" cx=\"482\" cy=\"168\" r=\"38\"/><circle fill=\"#f3d2a8\" cx=\"318\" cy=\"168\" r=\"19\"/><circle fill=\"#f3d2a8\" cx=\"482\" cy=\"168\" r=\"19\"/><circle fill=\"#c48a5a\" cx=\"400\" cy=\"240\" r=\"100\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"282\" rx=\"50\" ry=\"38\"/><ellipse fill=\"#2d2440\" cx=\"400\" cy=\"266\" rx=\"18\" ry=\"12\"/><ellipse fill=\"#ff8fab\" cx=\"334\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"466\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"362\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"366\" cy=\"221\" r=\"4\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"438\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"442\" cy=\"221\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M400 278v12M380 296q20 16 40 0\"/></g>"},
+    {"id":"parasaurolophus","label":"Parasaurolophus","vb":"45 166 605 384","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e8b84d\" d=\"M300 430h40v96q0 12-12 12h-18q-12 0-10-12z\"/><path fill=\"#e8b84d\" d=\"M476 420c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z\"/><path fill=\"#ffd166\" d=\"M250 380c-70 0-130 20-190 60-10 8-2 20 10 16 60-16 130-26 190-26z\"/><path fill=\"#ffd166\" d=\"M440 380c30-40 50-80 60-110l50 10c-10 50-30 100-60 140z\"/><path fill=\"#ff7a9c\" d=\"M504 238c-30-36-70-56-112-62-16-2-20 18-6 22 44 4 84 26 112 62z\"/><path fill=\"#ffd166\" d=\"M490 270c-5-35 25-55 55-50 25 5 45 20 65 30 30 10 40 32 22 42-22 8-62 8-92 6-30-2-48-8-50-28z\"/><ellipse fill=\"#ffd166\" cx=\"360\" cy=\"400\" rx=\"136\" ry=\"82\"/><path fill=\"#f4a23c\" d=\"M300 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#f4a23c\" d=\"M360 318c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#f4a23c\" d=\"M420 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#ffd166\" d=\"M276 430h72v98q0 12-12 12h-48q-12 0-12-12z\"/><path fill=\"#ffd166\" d=\"M456 436c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M294 540v-10M312 540v-10M330 540v-10\"/><ellipse fill=\"#ff8fab\" cx=\"568\" cy=\"276\" rx=\"12\" ry=\"7\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"560\" cy=\"246\" rx=\"9\" ry=\"11\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"563\" cy=\"242\" r=\"3.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M596 284q16 6 30-4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"632\" cy=\"268\" r=\"2.6\"/></g>"},
+    {"id":"elephant","label":"Elephant","vb":"162 202 528 356","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#9aa6c2\" d=\"M240 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#9aa6c2\" d=\"M420 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M214 360c-20 10-30 30-34 56l8 2c4-20 12-36 28-46z\"/><path fill=\"#b8c2d9\" d=\"M176 410c-6 8-6 20 2 26 8-4 12-14 10-24z\"/><ellipse fill=\"#b8c2d9\" cx=\"350\" cy=\"380\" rx=\"148\" ry=\"104\"/><path fill=\"#b8c2d9\" d=\"M262 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M402 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M276 548v-10M290 548v-10M304 548v-10M416 548v-10M430 548v-10M444 548v-10\"/><path fill=\"#b8c2d9\" d=\"M600 320c26 30 34 70 32 110 0 22 22 30 34 14l14 10c-14 34-70 32-72-18-2-36-8-60-36-84z\"/><circle fill=\"#b8c2d9\" cx=\"540\" cy=\"296\" r=\"84\"/><path fill=\"#fffaf0\" d=\"M584 352c14 16 32 18 46 10-18-2-30-10-38-20z\"/><path fill=\"#b8c2d9\" d=\"M490 230c-50-20-100 10-100 70s50 100 100 80c30-12 40-50 36-80-4-34-10-60-36-70z\"/><path fill=\"#ffc4d0\" d=\"M488 256c-30-10-64 10-64 46s32 62 62 50c18-8 24-32 22-50-2-22-4-40-20-46z\"/><ellipse fill=\"#ff8fab\" cx=\"576\" cy=\"320\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"282\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"277\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M556 340q12 10 26 4\"/></g>"}
+  ];
+
+  const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
+    'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+  const Word = n => WORDS[n][0].toUpperCase() + WORDS[n].slice(1);
+  // Fish colors: body, fins, pattern. They have nothing to do with the number, so only the number helps.
+  const COATS = [
+    ['#ff9f43', '#ff7a2e', 'bands'], ['#ff8fab', '#f0608a', 'dots'], ['#ffd43b', '#f5ad1b', ''], ['#8ce07a', '#4fb84f', 'dots'],
+    ['#b79bff', '#8b66ea', 'bands'], ['#ff7b7f', '#dd4a55', ''], ['#5fe0cf', '#25b3a2', 'bands'],
+  ];
+  const TRIP = 5; // fish per trip, one for each window in the boat
+
+  const $ = id => document.getElementById(id);
+  const pond = $('pond'), ask = $('ask'), num = $('num'), boatEl = $('boat'), fishes = $('fishes'), lineEl = $('line'), hookEl = $('hook'), fx = $('fx');
+  const soundBtn = $('soundBtn'), fsBtn = $('fsBtn'), maxBtn = $('maxBtn');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = a => a[Math.random() * a.length | 0];
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('fishing-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine') {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  const plip = () => { tone(520, 0, .1, .1); tone(780, .07, .12, .08); };
+  const boing = () => { tone(300, 0, .16, .14); tone(220, .14, .24, .14); };
+  const reelIn = () => { for (let k = 0; k < 9; k++) tone(420 + k * 45, k * .09, .06, .07, 'square'); };
+  const caughtTune = n => [0, 4, 7].forEach((s, k) => tone(523.25 * Math.pow(2, ([0, 2, 4, 5, 7][n - 1] + s) / 12), k * .09, .4, .14, 'triangle'));
+  const fanfare = () => [0, 4, 7, 12, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .13, .5, .12));
+  function splashSound() {
+    if (!soundOn || !actx) return;
+    try {
+      const len = actx.sampleRate * .35 | 0, buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+      const s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+      s.buffer = buf; f.type = 'bandpass'; f.frequency.value = 1300; f.Q.value = .7; g.gain.value = .3;
+      s.connect(f).connect(g).connect(actx.destination);
+      s.start();
+    } catch {}
+  }
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // Words wait their turn, so every number is heard even when taps come fast.
+  // fresh = true drops whatever is still waiting (never the word being said).
+  let line = [], talking = false, watchdog = 0;
+  function say(text, fresh = false, rate = .85) {
+    if (!soundOn || !canSpeak) return;
+    if (fresh) line = [];
+    line.push([text, rate]);
+    if (!talking) next();
+  }
+  function next() {
+    const item = line.shift();
+    talking = !!item;
+    if (!item) return;
+    let over = false;
+    const done = () => { if (over) return; over = true; clearTimeout(watchdog); next(); };
+    try {
+      const u = new SpeechSynthesisUtterance(item[0]);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = item[1];
+      u.pitch = 1.2;
+      u.onstart = () => { heard = true; };
+      u.onend = u.onerror = done;
+      watchdog = setTimeout(done, 1200 + item[0].length * 120); // some phones forget to say "done"
+      speechSynthesis.speak(u);
+    } catch { done(); }
+  }
+  function hush() { line = []; talking = false; clearTimeout(watchdog); if (canSpeak) { try { speechSynthesis.cancel(); } catch {} } }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on) hush();
+    try { localStorage.setItem('fishing-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); showNumber(); if (soundOn) request(); });
+
+  // Browsers keep the voice quiet until the first tap, so the first request may go unheard: say it then.
+  let heard = false;
+  addEventListener('pointerup', () => { wake(); if (!heard && !busy) { hush(); request(); } heard = true; }, { capture: true, once: true });
+
+  // ---------- How high the numbers go (5, 10 or 20) ----------
+  let max = 5;
+  try { max = [5, 10, 20].find(n => n === +localStorage.getItem('fishing-max')) || 5; } catch {}
+  const pondSize = () => ({ 5: 4, 10: 5, 20: 6 })[max];
+  function showMax() {
+    $('maxNum').textContent = '1–' + max;
+    maxBtn.querySelector('span').textContent = 'Numbers to ' + max;
+    maxBtn.setAttribute('aria-label', 'Numbers up to ' + max + '. Tap to change');
+  }
+  showMax();
+  maxBtn.addEventListener('click', () => {
+    max = { 5: 10, 10: 20, 20: 5 }[max];
+    try { localStorage.setItem('fishing-max', max); } catch {}
+    showMax();
+    newTrip();
+  });
+
+  // ---------- Where everything goes, in screen pixels ----------
+  let W = 0, H = 0, waterY = 0, boat = { x: 0, s: 1 }, cells = [], fishS = 1;
+  const cloud = (x, y, s, c) => `<g class="cloud ${c}"><path transform="translate(${x} ${y}) scale(${s})" d="M-50 20c-22 0-24-32-2-35 3-22 34-28 45-11 11-21 47-17 50 7 22 0 26 32 3 36z" fill="#fff" stroke="#2d2440" stroke-width="4" stroke-linejoin="round"/></g>`;
+  const waves = (y, h) => { let d = `M-10 ${y}`; for (let x = -10; x < W + 140; x += 60) d += `q15-${h} 30 0t30 0`; return d; };
+
+  function layout() {
+    W = innerWidth; H = innerHeight;
+    const tall = H > W;
+    waterY = Math.round(H * (tall ? .39 : H < 500 ? .49 : .44));
+    boat = { s: Math.min(W * (tall ? .6 : .4) / 400, (waterY - 66) / 240, 1.5), x: W * (tall ? .33 : .29) };
+    pond.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const sun = Math.max(26, Math.min(W, H) * .06), u = Math.min(1.5, Math.max(.6, Math.min(W, H) / 700)), sand = Math.min(60, H * .07);
+    $('back').innerHTML = `<rect width="${W}" height="${waterY + 20}" fill="url(#sky)"/>` +
+      `<circle cx="${W * (tall ? .12 : .93)}" cy="${84 + sun}" r="${sun}" fill="#ffd93b" stroke="#2d2440" stroke-width="4"/>` +
+      cloud(W * .12, waterY * (tall ? .5 : .42), u * .9, '') + cloud(W * .8, waterY * .74, u * .75, 'b') +
+      `<path d="M-10 ${waterY - 26 * u}Q${W * .2} ${waterY - 78 * u} ${W * .45} ${waterY - 22 * u}T${W + 10} ${waterY - 44 * u}V${waterY + 20}H-10z" fill="#9be48a" stroke="#5fae55" stroke-width="3"/>` +
+      `<g class="wave b"><path d="${waves(waterY - 6, 12)}V${H + 10}H-10z" fill="#8bdcf5"/></g>`;
+    const weed = (x, h, c) => `<path class="weed" d="M${x} ${H}q${-h * .22} ${-h * .3} 0 ${-h * .55}t0 ${-h * .5}q${h * .2} ${h * .3} ${h * .08} ${h * .55}t${h * .1} ${h * .5}z" fill="${c}" stroke="#2d2440" stroke-width="3" stroke-linejoin="round"/>`;
+    $('water').innerHTML = `<g class="wave"><path d="${waves(waterY + 8, 16)}V${H + 10}H-10z" fill="url(#deep)" opacity=".93"/><path d="${waves(waterY + 8, 16)}" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".85"/></g>` +
+      `<path d="M-10 ${H - sand * .6}Q${W * .25} ${H - sand * 1.3} ${W * .5} ${H - sand * .7}T${W + 10} ${H - sand * .8}V${H + 10}H-10z" fill="#ffe2a0" stroke="#e3b862" stroke-width="3"/>` +
+      weed(W * .04, 120 * u, '#4fc08a') + weed(W * .09, 80 * u, '#7ed957') + weed(W * .95, 130 * u, '#4fc08a') + weed(W * .9, 76 * u, '#7ed957') +
+      `<path transform="translate(${W * .66} ${H - sand * .4}) scale(${u * .55})" d="M0-30 9-10 30-8 14 7 19 28 0 17-19 28-14 7-30-8-9-10z" fill="#ff8a5c" stroke="#2d2440" stroke-width="6" stroke-linejoin="round"/>`;
+
+    // One roomy patch of water per fish, so they never cover each other.
+    const n = pondSize(), top = waterY + 34 * boat.s + 14, h = H - sand * .5 - top, w = W - 12;
+    const grid = c => { const rows = Math.ceil(n / c); return { c, rows, s: Math.min(w / c * .76 / 214, h / rows * .8 / 158, 1.5) }; };
+    const grids = Array.from({ length: n }, (_, i) => grid(i + 1)), big = Math.max(...grids.map(g => g.s));
+    const g = grids.find(g => g.s === big || (g.c > 1 && g.s > big * .82)); // few columns, big fish
+    fishS = g.s;
+    cells = [];
+    for (let r = 0; r < g.rows; r++) {
+      const inRow = Math.min(g.c, n - r * g.c), cw = w / inRow, ch = h / g.rows;
+      for (let c = 0; c < inRow; c++) cells.push({
+        x: 6 + cw * (c + .5), y: top + ch * (r + .5),
+        ax: Math.max(0, (cw - 214 * fishS) / 2 * .92), ay: Math.max(0, (ch - 150 * fishS) / 2 * .8),
+      });
+    }
+  }
+  addEventListener('resize', () => { layout(); fishList.forEach(f => f.cell = cells[f.slot] || cells[0]); });
+
+  // ---------- The boat ----------
+  let boatOff = 0; // slides the boat in and out
+  const TIP = [246, -168], ports = [-124, -62, 0, 62, 124];
+  const portAt = i => ({ x: boat.x + boatOff + ports[i] * boat.s, y: waterY - 26 * boat.s });
+  const tipAt = () => ({ x: boat.x + boatOff + TIP[0] * boat.s, y: waterY + TIP[1] * boat.s + bobNow });
+  let bobNow = 0;
+  function drawBoat(f) {
+    const [vx, vy, vw, vh] = f.vb.split(' ').map(Number), k = Math.min(250 / vw, 178 / vh), h = vh * k, w = vw * k;
+    const y = -58 + h * .2 - h;
+    boatEl.innerHTML = `<g class="ride"><g class="friend"><svg x="${-20 - w / 2}" y="${y}" width="${w}" height="${h}" viewBox="${vx} ${vy} ${vw} ${vh}" overflow="visible">${f.svg}</svg></g>` +
+      `<path d="M148-52Q196-92 ${TIP}" fill="none" stroke="#2d2440" stroke-width="13" stroke-linecap="round"/><path d="M148-52Q196-92 ${TIP}" fill="none" stroke="#c48a5a" stroke-width="6" stroke-linecap="round"/>` +
+      `<g stroke="#2d2440" stroke-width="7" stroke-linejoin="round"><path d="M-186-62H196Q186 6 138 34H-128Q-176 6-186-62Z" fill="#ff6b6b"/><path d="M-170-2Q-156 22-128 34H138Q164 20 178-2Z" fill="#fff"/><rect x="-198" y="-74" width="406" height="20" rx="10" fill="#ffd166"/></g>` +
+      ports.map((x, i) => `<g class="port" transform="translate(${x} -26)"><circle r="24" fill="#fff6dc" stroke="#2d2440" stroke-width="6"/><g class="in"></g></g>`).join('') + '</g>';
+  }
+  function fillPort(i, f) {
+    const p = boatEl.querySelectorAll('.port')[i];
+    if (!p) return;
+    p.classList.toggle('got', !!f);
+    p.querySelector('.in').innerHTML = f ? `<circle r="21" fill="${f.coat[0]}"/><text class="digit" font-size="${f.n > 9 ? 26 : 32}" y="2">${f.n}</text>` : '';
+  }
+
+  // ---------- Fish ----------
+  let fishList = [];
+  function fishArt(n, [body, fin, pat]) {
+    const id = 'fb' + (fishArt.id = (fishArt.id || 0) + 1);
+    const deco = pat === 'bands' ? `<path d="M-52-60q-16 60 0 120M42-60q14 60 0 120" stroke="#fff" stroke-width="13" fill="none" opacity=".85"/>`
+      : pat === 'dots' ? `<g fill="${fin}" opacity=".7"><circle cx="-58" cy="-14" r="7"/><circle cx="-54" cy="16" r="5"/><circle cx="-30" cy="-44" r="6"/><circle cx="24" cy="-44" r="7"/><circle cx="-24" cy="46" r="5"/><circle cx="26" cy="44" r="6"/></g>` : '';
+    return `<g class="wig"><g class="skin"><clipPath id="${id}"><ellipse rx="78" ry="56"/></clipPath><g stroke="#2d2440" stroke-width="6" stroke-linejoin="round">` +
+      `<path class="tail" d="M-62 0C-84-14-96-44-116-42-124-22-108-10-108 0-108 10-124 22-116 42-96 44-84 14-62 0Z" fill="${fin}"/>` +
+      `<path d="M-34-48C-18-82 18-84 34-66 28-60 30-52 34-46Z" fill="${fin}"/><path d="M-20 50C-22 68-10 76 6 74 4 66 8 58 14 50Z" fill="${fin}"/>` +
+      `<ellipse rx="78" ry="56" fill="${body}"/></g><g clip-path="url(#${id})">${deco}</g><ellipse rx="78" ry="56" fill="none" stroke="#2d2440" stroke-width="6"/>` +
+      `<circle cx="54" cy="-13" r="10" fill="#fff" stroke="#2d2440" stroke-width="4"/><circle cx="56" cy="-13" r="5" fill="#2d2440"/><path d="M52 13q8 8 17 2" fill="none" stroke="#2d2440" stroke-width="5" stroke-linecap="round"/></g>` +
+      `<circle class="badge" cx="0" r="38" fill="#fffdf8" stroke="#2d2440" stroke-width="5"/><text class="digit" font-size="${n > 9 ? 48 : 60}" y="3">${n}</text></g>`;
+  }
+  function addFish(n, slot) {
+    const free = COATS.filter(c => !fishList.some(f => f.coat === c));
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    const f = { n, slot, cell: cells[slot], coat: pick(free.length ? free : COATS), el, p: Math.random() * 6.3, q: Math.random() * 6.3, v: .75 + Math.random() * .35, dir: 1, face: 1, x: 0, y: 0, tilt: 0, size: 1, mode: 'swim', off: 0 };
+    el.setAttribute('class', 'fish');
+    el.setAttribute('role', 'button');
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('aria-label', 'Fish number ' + n);
+    el.innerHTML = fishArt(n, f.coat);
+    f.skin = el.querySelector('.skin');
+    fishes.appendChild(el);
+    fishList.push(f);
+    // Swim in from the nearer side
+    const side = f.cell.x < W / 2 ? -1 : 1, off = side < 0 ? -(f.cell.x + f.cell.ax + 130 * fishS) : W - f.cell.x + f.cell.ax + 130 * fishS;
+    f.off = off; // shrinks to nothing in frame()
+    f.face = f.dir = -side;
+    return f;
+  }
+  function dropFish(f) { f.el.remove(); fishList = fishList.filter(x => x !== f); }
+
+  // ---------- Clockwork: one loop moves the fish, the hook and anything on its way somewhere ----------
+  let tweens = [], last = 0;
+  const tween = (ms, step) => new Promise(done => tweens.push({ ms, step, done, t: 0 }));
+  const hook = { x: 0, y: 0, aim: null, held: false };
+  const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  const restAt = () => { const t = tipAt(); return { x: t.x, y: waterY + 34 * boat.s + 26 }; };
+  function frame(now) {
+    const dt = Math.min(50, now - last); last = now;
+    bobNow = calm ? 0 : Math.sin(now / 700) * 4 * boat.s;
+    for (const w of tweens.slice()) {
+      w.t = Math.min(1, w.t + dt / w.ms);
+      w.step(w.t);
+      if (w.t === 1) { tweens.splice(tweens.indexOf(w), 1); w.done(); }
+    }
+    boatEl.setAttribute('transform', `translate(${boat.x + boatOff} ${waterY + bobNow}) scale(${boat.s}) rotate(${calm ? 0 : (Math.sin(now / 900) * 1.2).toFixed(2)})`);
+    for (const f of fishList) {
+      if (f.mode === 'swim') {
+        const roam = calm ? .4 : 1;
+        f.off *= Math.exp(-dt / 600);
+        f.p += dt / 1000 * f.v * .62 * Math.min(1, 95 / (f.cell.ax + 1) + .25); f.q += dt / 1000 * f.v * .8;
+        f.x = f.cell.x + f.cell.ax * roam * Math.sin(f.p) + f.off;
+        f.y = f.cell.y + f.cell.ay * roam * Math.sin(f.q);
+        if (Math.abs(f.off) > 30) f.dir = f.off < 0 ? 1 : -1; else if (Math.abs(Math.cos(f.p)) > .12) f.dir = Math.cos(f.p) > 0 ? 1 : -1;
+      }
+      f.face += (f.dir - f.face) * Math.min(1, dt / 90);
+      f.el.setAttribute('transform', `translate(${f.x.toFixed(1)} ${f.y.toFixed(1)}) scale(${(fishS * f.size).toFixed(3)})`);
+      const sx = Math.abs(f.face) < .12 ? .12 * (f.dir || 1) : f.face;
+      f.skin.setAttribute('transform', `rotate(${f.tilt.toFixed(1)}) scale(${sx.toFixed(3)} 1)`);
+    }
+    if (!hook.held) {
+      const to = hook.aim || restAt(), k = Math.min(1, dt / 130);
+      hook.x += (to.x - hook.x) * k; hook.y += (to.y - hook.y) * k;
+    }
+    const t = tipAt(), sag = Math.min(40, Math.abs(hook.x - t.x) * .15);
+    lineEl.setAttribute('d', `M${t.x} ${t.y}Q${(t.x + hook.x) / 2} ${(t.y + hook.y) / 2 + sag} ${hook.x} ${hook.y - 23}`);
+    hookEl.setAttribute('transform', `translate(${hook.x} ${hook.y})`);
+    requestAnimationFrame(frame);
+  }
+
+  function puff(x, y, cls, count) {
+    if (calm) return;
+    for (let i = 0; i < count; i++) {
+      const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      c.setAttribute('cx', x + (Math.random() - .5) * 26); c.setAttribute('cy', y); c.setAttribute('r', 4 + Math.random() * 7);
+      c.setAttribute('class', cls);
+      c.style.setProperty('--dx', (Math.random() - .5) * (cls === 'drop' ? 150 : 40) + 'px');
+      c.style.setProperty('--dy', -30 - Math.random() * 70 + 'px');
+      c.style.animationDelay = Math.random() * .15 + 's';
+      c.addEventListener('animationend', () => c.remove());
+      fx.appendChild(c);
+    }
+  }
+  const splash = x => { puff(x, waterY + 6, 'drop', 9); splashSound(); };
+
+  // ---------- A trip: five numbers to catch ----------
+  let trip = {}, trips = 0, order = [], busy = true, target = 0, misses = 0, shown = true, total = 0;
+
+  function restart(el, cls) { el.classList.remove(cls); void el.getBoundingClientRect(); el.classList.add(cls); }
+  const missing = () => { // numbers not in the pond, the ones still to catch first
+    const out = shuffle(Array.from({ length: max }, (_, i) => i + 1).filter(n => !fishList.some(f => f.n === n) && n !== trip.last));
+    return out.sort((a, b) => trip.got.includes(a) - trip.got.includes(b));
+  };
+
+  function newTrip() {
+    const me = trip = { got: [], coats: [], last: 0 };
+    busy = true;
+    clearTimeout(idleT);
+    tweens = []; hook.held = false; hook.aim = null;
+    boatOff = 0;
+    fishes.innerHTML = ''; fx.innerHTML = ''; fishList = [];
+    layout();
+    if (!order.length) {
+      order = shuffle(FRIENDS.slice());
+      if (order[0] === trip.friend) order.push(order.shift());
+      if (!trips) order.sort((a, b) => (b.id === 'turtle') - (a.id === 'turtle')); // Hue's turtle goes first
+    }
+    trips++;
+    ask.classList.add('gone');
+    drawBoat(order.shift());
+    const from = -(boat.x + 260 * boat.s);
+    boatOff = from;
+    const r = restAt(); hook.x = r.x; hook.y = r.y;
+    for (let i = 0; i < pondSize(); i++) addFish(missing()[0], i);
+    tween(1200, t => { boatOff = from * Math.pow(1 - t, 3); }).then(() => { if (me === trip) nextNumber(); });
+  }
+
+  function nextNumber() {
+    const left = fishList.filter(f => !trip.got.includes(f.n));
+    target = pick(left).n;
+    misses = 0;
+    busy = false;
+    // The first three show the number too. After that it's a listening game, with the number as a hint.
+    shown = total < 3;
+    showNumber();
+    ask.classList.remove('gone');
+    restart(ask, 'in');
+    request();
+    idle(true);
+  }
+  function showNumber() { num.textContent = shown || !soundOn || !canSpeak ? target : '?'; }
+  function reveal() { if (!shown) { shown = true; showNumber(); restart(ask, 'in'); } }
+  function request(fresh = false) { if (!busy) say('Catch number ' + WORDS[target] + '!', fresh); }
+  const nudge = () => { const f = fishList.find(f => f.n === target); if (f) restart(f.el, 'hey'); };
+  ask.addEventListener('click', () => { if (busy) return; restart(ask, 'in'); request(true); idle(true); });
+
+  async function tryFish(f) {
+    if (busy || f.mode !== 'swim') return;
+    const me = trip, right = f.n === target;
+    busy = true;
+    heard = true;
+    clearTimeout(idleT);
+    f.mode = 'held';
+    f.el.classList.remove('hey', 'nope');
+    // The hook drops to the fish's mouth
+    hook.held = true;
+    const a = { x: hook.x, y: hook.y }, m = mouthOf(f);
+    plip();
+    await tween(320, t => { hook.x = a.x + (m.x - a.x) * ease(t); hook.y = a.y + (m.y - a.y) * ease(t); });
+    if (me !== trip) return;
+    puff(m.x, m.y, 'bub', 4);
+
+    if (!right) {
+      misses++;
+      boing();
+      restart(f.el, 'nope');
+      hook.held = false;
+      hook.aim = null;
+      busy = false;
+      reveal();
+      say(`That's number ${WORDS[f.n]}. Let's find number ${WORDS[target]}!`, true);
+      if (misses > 1) setTimeout(() => { if (me === trip && !busy) nudge(); }, 900);
+      idle(true);
+      setTimeout(() => { f.mode = 'swim'; }, 650);
+      return;
+    }
+
+    // Got it! Reel it up out of the water...
+    const n = trip.got.push(f.n);
+    trip.coats.push(f.coat);
+    trip.last = f.n;
+    total++;
+    f.el.classList.add('hooked');
+    fishes.appendChild(f.el);
+    say(`${Word(f.n)}! You caught number ${WORDS[f.n]}!`, true);
+    reelIn();
+    shown = true; showNumber();
+    const from = { x: hook.x, y: hook.y }, turn = f.dir, up = tipAt();
+    let wet = true;
+    await tween(1000, t => {
+      const k = ease(t);
+      f.tilt = -72 * turn * Math.min(1, t * 3);
+      hook.x = from.x + (up.x - from.x) * k; hook.y = from.y + (up.y + 34 - from.y) * k;
+      const o = mouthOffset(f);
+      f.x = hook.x - o.x; f.y = hook.y - o.y;
+      if (wet && f.y < waterY) { wet = false; splash(f.x); }
+    });
+    if (me !== trip) return;
+    // ...and hop into the next window of the boat
+    hook.held = false;
+    const s = { x: f.x, y: f.y };
+    await tween(520, t => {
+      const p = portAt(n - 1);
+      f.x = s.x + (p.x - s.x) * t; f.y = s.y + (p.y - s.y) * t - Math.sin(t * Math.PI) * 60 * boat.s;
+      f.tilt = -72 * turn * (1 - t); f.size = 1 - t * .72;
+    });
+    if (me !== trip) return;
+    dropFish(f);
+    fillPort(n - 1, f);
+    caughtTune(n);
+    restart(boatEl.querySelector('.friend'), 'yay');
+    ask.classList.add('gone');
+    if (n === TRIP) return full(me);
+    addFish(missing()[0], f.slot);
+    await tween(900, () => {});
+    if (me === trip) nextNumber();
+  }
+  const mouthOffset = f => {
+    const a = f.tilt * Math.PI / 180, x = 72 * f.dir * fishS, y = 8 * fishS;
+    return { x: x * Math.cos(a) - y * Math.sin(a), y: x * Math.sin(a) + y * Math.cos(a) };
+  };
+  const mouthOf = f => { const o = mouthOffset(f); return { x: f.x + o.x, y: f.y + o.y }; };
+
+  // All five windows full: party, then everyone goes home
+  async function full(me) {
+    say('Five fish! Great fishing!');
+    boatEl.querySelector('.friend').classList.remove('yay');
+    boatEl.querySelector('.friend').classList.add('party');
+    fanfare();
+    confetti();
+    await tween(3200, () => {});
+    if (me !== trip) return;
+    say('Bye bye, fishies!');
+    for (let i = 0; i < TRIP; i++) {
+      const p = portAt(i), to = { x: p.x + (i - 1) * 46 * boat.s + 60 * boat.s, y: waterY + 30 };
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.innerHTML = fishArt(trip.got[i], trip.coats[i]);
+      fillPort(i, null);
+      fx.appendChild(g);
+      tween(700, t => g.setAttribute('transform', `translate(${p.x + (to.x - p.x) * t} ${p.y + (to.y - p.y) * t - Math.sin(t * Math.PI) * 130 * boat.s}) rotate(${-50 + 100 * t}) scale(${boat.s * (.3 + t * .3)})`))
+        .then(() => { g.remove(); if (me === trip) splash(to.x); });
+      await tween(260, () => {});
+      if (me !== trip) return;
+    }
+    await tween(1300, () => {});
+    // Let the voice finish, then sail away
+    for (let k = 0; talking && k < 8 && me === trip; k++) await tween(400, () => {});
+    if (me !== trip) return;
+    fishList.forEach(f => { const go = f.cell.x < W / 2 ? -1 : 1; tween(1100, t => { f.off = go * W * .7 * t * t; }); });
+    await tween(1200, t => { boatOff = (W - boat.x + 260 * boat.s) * t * t; });
+    if (me === trip) newTrip();
+  }
+
+  // ---------- Touch: tap a fish, or drop the hook in the water and slide it to one ----------
+  function fishNear(x, y, reach) {
+    let best = null, d0 = Infinity;
+    for (const f of fishList) {
+      if (f.mode !== 'swim') continue;
+      const d = Math.hypot((x - f.x) / 1.35, y - f.y);
+      if (d < Math.max(44, 72 * fishS) * reach && d < d0) { best = f; d0 = d; }
+    }
+    return best;
+  }
+  let finger = null;
+  pond.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    e.preventDefault();
+    wake();
+    if (busy) { if (e.clientY > waterY) puff(e.clientX, e.clientY, 'bub', 2); return; }
+    idle(true);
+    const f = fishNear(e.clientX, e.clientY, 1);
+    if (f) { finger = null; hook.aim = null; tryFish(f); return; }
+    if (e.clientY < waterY) return;
+    finger = e.pointerId;
+    hook.aim = { x: e.clientX, y: e.clientY };
+    puff(e.clientX, e.clientY, 'bub', 4);
+    plip();
+  });
+  addEventListener('pointermove', e => {
+    if (e.pointerId === finger && !busy) hook.aim = { x: e.clientX, y: Math.max(waterY + 30, e.clientY) };
+  });
+  function letGo(e) {
+    if (e.pointerId !== finger) return;
+    finger = null;
+    hook.aim = null;
+    const f = e.type === 'pointerup' && !busy && fishNear(e.clientX, e.clientY, 1.15);
+    if (f) tryFish(f);
+  }
+  addEventListener('pointerup', letGo);
+  addEventListener('pointercancel', letGo);
+
+  // ---------- A little help ----------
+  // Nobody touching anything? Show the number, wiggle the right fish and ask again (twice at most).
+  let idleT = 0, nudges = 0;
+  function idle(reset) {
+    clearTimeout(idleT);
+    if (reset) nudges = 0;
+    idleT = setTimeout(() => {
+      if (!busy && finger === null && !document.hidden) {
+        reveal();
+        nudge();
+        if (nudges++ < 2) request();
+      }
+      idle();
+    }, 9000);
+  }
+
+  // ---------- Keyboard: a number key catches that fish, any other key asks again ----------
+  let typed = '', typeT = 0, askedAt = 0;
+  function typeDigit(d) {
+    clearTimeout(typeT);
+    typed += d;
+    const goal = String(target);
+    if (goal.length > typed.length && goal.startsWith(typed)) { typeT = setTimeout(tryTyped, 1500); return; } // "1" may become "12"
+    tryTyped();
+  }
+  function tryTyped() {
+    clearTimeout(typeT);
+    const f = fishList.find(f => f.n === +typed);
+    typed = '';
+    if (f) tryFish(f); else plip();
+  }
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if (e.key === 'Tab' || e.key === 'Escape' || /^F\d+$/.test(e.key)) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      const on = document.activeElement;
+      if (on?.closest?.('button, a')) return;
+      const f = fishList.find(f => f.el === on);
+      if (f) { e.preventDefault(); wake(); tryFish(f); return; }
+    }
+    e.preventDefault();
+    wake();
+    if (busy) return;
+    if (/^\d$/.test(e.key)) { typeDigit(e.key); return; }
+    if (Date.now() - askedAt < 2500) return plip();
+    askedAt = Date.now();
+    heard = true;
+    reveal(); nudge(); request(true); idle(true);
+  });
+
+  // ---------- Confetti ----------
+  const cv = document.getElementById('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 120; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+  newTrip();
+  requestAnimationFrame(t => { last = t; frame(t); });
+  window.__fishing = { trip: () => trip, target: () => target, fish: () => fishList, busy: () => busy, start: newTrip };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
