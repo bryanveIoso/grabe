@@ -1,0 +1,38 @@
+{
+  "name": "Block Tower",
+  "short_name": "Block Tower",
+  "description": "Stack the blocks from biggest to littlest, then knock the tower down.",
+  "id": "/blocks/",
+  "start_url": "/blocks/",
+  "scope": "/blocks/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffefd2",
+  "theme_color": "#ffefd2",
+  "icons": [
+    {
+      "src": "/blocks/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/blocks/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/blocks/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/blocks/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
