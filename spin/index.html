@@ -1,0 +1,1236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spin a Dino · Baby dinosaurs in 3D</title>
+<meta name="description" content="Ten cute baby dinosaurs in 3D. Spin one all the way around to hear a fun fact, and collect its stars.">
+<meta name="theme-color" content="#d9f3ff">
+<link rel="icon" href="/spin/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/spin/apple-touch-icon.png">
+<link rel="manifest" href="/spin/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Spin a Dino">
+<meta name="application-name" content="Spin a Dino">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/spin/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/spin/">
+<meta property="og:title" content="Spin a Dino · Baby dinosaurs in 3D">
+<meta property="og:description" content="Spin a cute baby dinosaur all the way around to hear a fun fact!">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&display=swap">
+<style>
+/* Baby dinosaurs in 3D. Drag to spin one; a gold ring fills up around its feet, and each time
+   it goes all the way around it tells you another fun fact and wins a star. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --sky: #a9e1ff;   /* each dino sets its own sky, rim and rim-dark */
+  --sky2: #eefaff;
+  --rim: #4aa8e8;
+  --rim-dark: #2479b8;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--sky2);
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.scene { position: fixed; inset: 0; z-index: -1; background: radial-gradient(circle at 50% 42%, var(--sky2), var(--sky) 78%); transition: opacity .4s; }
+
+/* Top bar (same as the other games) */
+.top { grid-area: top; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 14px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; box-shadow: 0 3px 0 var(--rim-dark);
+}
+.hint > i svg { width: 18px; height: 18px; }
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap; text-decoration: none;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+[hidden] { display: none !important; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+}
+
+/* Wide screens: the dino beside its fact, everyone else in a row underneath */
+.stage {
+  height: 100%;
+  display: grid;
+  grid-template: "top top" auto "yard info" minmax(0, 1fr) "shelf shelf" auto / minmax(0, 1fr) clamp(250px, 32vw, 460px);
+  gap: 8px 18px;
+  padding: 12px max(14px, env(safe-area-inset-right, 0px)) 16px max(14px, env(safe-area-inset-left, 0px));
+}
+.yard { grid-area: yard; position: relative; min-width: 0; min-height: 0; touch-action: none; cursor: grab; }
+.yard.held { cursor: grabbing; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.oops { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; font: 600 22px/1.3 var(--font-display); }
+
+/* "Drag me" hand, gone after the first spin */
+.hand { position: absolute; left: 50%; bottom: 9%; width: clamp(56px, 13vmin, 96px); margin-left: calc(clamp(56px, 13vmin, 96px) / -2); pointer-events: none; filter: drop-shadow(0 4px 3px rgba(45, 36, 64, .25)); animation: swipe 2.2s ease-in-out infinite; transition: opacity .3s; }
+.hand.gone { opacity: 0; }
+@keyframes swipe { 0%, 100% { transform: translateX(-95%) rotate(-10deg); } 50% { transform: translateX(95%) rotate(10deg); } }
+
+.info { grid-area: info; align-self: center; display: flex; flex-direction: column; gap: clamp(8px, 2vmin, 18px); min-width: 0; }
+.info h1 { margin: 0; font: 700 min(clamp(26px, min(3.7vw, 7vmin), 54px), 54vw / var(--len, 10), 780px / var(--len, 10))/1.05 var(--font-display); white-space: nowrap; }
+.pron { margin: .25em 0 0; font: 800 clamp(14px, 2.3vmin, 20px)/1.2 var(--font-ui); color: var(--ink-soft); }
+.stars { display: flex; gap: 6px; }
+.star { width: clamp(48px, 8.5vmin, 68px); aspect-ratio: 1; padding: 4px; border: 0; background: none; cursor: pointer; }
+.star svg { width: 100%; height: 100%; overflow: visible; }
+.star path { fill: rgba(255, 255, 255, .75); stroke: rgba(45, 36, 64, .28); stroke-width: 2.5; stroke-linejoin: round; stroke-dasharray: 4 4; }
+.star.got path { fill: #ffd02e; stroke: #c98a00; stroke-dasharray: none; }
+.star.now svg { transform: scale(1.16) rotate(-6deg); }
+.star svg { transition: transform .25s cubic-bezier(.3, 1.7, .45, 1); }
+.star.new svg { animation: win .8s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes win { from { transform: scale(0) rotate(-200deg); } }
+.fact {
+  display: block; width: 100%; padding: .8em .9em .85em; border: 0; border-radius: 26px; text-align: left; cursor: pointer;
+  background: var(--face); color: var(--ink); box-shadow: 0 6px 0 color-mix(in srgb, var(--rim) 55%, transparent);
+  font: 600 clamp(19px, min(2.2vw, 4.4vmin), 32px)/1.25 var(--font-display); text-wrap: pretty;
+}
+.fact svg { width: 1.15em; height: 1.15em; vertical-align: -.2em; margin-right: .3em; color: var(--rim-dark); }
+.fact:active { transform: translateY(3px); }
+.fact.new { animation: got .45s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes got { from { transform: scale(.85); } }
+
+.shelf { grid-area: shelf; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: clamp(5px, 1vw, 12px); justify-self: center; width: min(100%, 170vh); }
+.pal { position: relative; aspect-ratio: 1; min-width: 0; padding: 4%; border: 0; border-radius: 22%; background: color-mix(in srgb, var(--face) 78%, transparent); box-shadow: 0 4px 0 rgba(45, 36, 64, .12); cursor: pointer; }
+.pal canvas { width: 100%; height: 100%; display: block; }
+.pal:active { transform: scale(.94); }
+.pal[aria-pressed="true"] { background: var(--face); box-shadow: 0 0 0 4px var(--rim), 0 7px 0 var(--rim-dark); }
+.pal .done { position: absolute; right: -4%; top: -6%; width: 36%; opacity: 0; transform: scale(0); transition: .4s cubic-bezier(.3, 1.7, .45, 1); }
+.pal.all .done { opacity: 1; transform: none; }
+.pal.wait::after { content: ""; position: absolute; inset: 32%; border-radius: 50%; border: 4px solid rgba(45, 36, 64, .12); border-top-color: var(--rim); animation: turn 1s linear infinite; }
+@keyframes turn { to { transform: rotate(1turn); } }
+
+/* Upright phones and tablets: name, dino, fact, then two rows of friends */
+@media (max-aspect-ratio: 1/1) {
+  .stage { grid-template: "top" auto "yard" minmax(0, 1fr) "info" auto "shelf" auto / minmax(0, 1fr); gap: 10px; }
+  .info { gap: 8px; }
+  .names { display: contents; }
+  .info h1 { font-size: clamp(25px, 7.4vw, 56px); text-align: center; }
+  .pron { margin-top: -4px; text-align: center; }
+  .stars { justify-content: center; }
+  .fact { min-height: 4.3em; font-size: clamp(18px, 4.7vw, 34px); padding: .6em .8em .7em; }
+  .shelf { grid-template-columns: repeat(5, minmax(0, 1fr)); width: min(100%, 52vh); }
+}
+/* Phones held sideways: save height */
+@media (orientation: landscape) and (max-height: 500px) {
+  .stage { gap: 4px 12px; padding-block: 6px 9px; }
+  .pron { display: none; }
+  .fact { border-radius: 18px; font-size: 17px; }
+  .info { gap: 4px; }
+  .shelf { width: min(100%, 150vh); }
+}
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+@media (prefers-reduced-motion: reduce) {
+  .hand, .star.new svg, .fact.new, .pal.wait::after { animation: none; }
+}
+</style>
+</head>
+<body>
+<div class="scene" aria-hidden="true"></div>
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 3v5h-5"/></svg></i><span>Spin me around!</span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+  <div class="yard" id="yard">
+    <canvas id="view" role="img" aria-label="A baby dinosaur in 3D. Drag to spin it."></canvas>
+    <svg class="hand" id="hand" viewBox="0 0 64 64" aria-hidden="true"><path d="M24 34V12a5 5 0 0 1 10 0v16l13 3c5 1 8 5 7 10l-2 11c-1 5-5 8-10 8H31c-4 0-7-2-9-5L11 40c-3-5 3-10 7-6z" fill="#fff" stroke="#2d2440" stroke-width="4" stroke-linejoin="round"/></svg>
+  </div>
+  <section class="info">
+    <div class="names"><h1 id="name"></h1><p class="pron" id="pron"></p></div>
+    <div class="stars" id="stars" role="group" aria-label="Fun facts"></div>
+    <button class="fact" id="fact" type="button" aria-live="polite"></button>
+  </section>
+  <nav class="shelf" id="shelf" aria-label="Pick a dinosaur"></nav>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+<script>
+/* ---------- The dino workshop ----------
+   Every dino is a list of soft blobs that melt together like clay (a "signed distance field").
+   This function turns a list into a smooth 3D mesh with colors, soft shading and a floor shadow.
+   It runs in a background worker so the page never freezes, so it must not use anything outside itself.
+
+   Units: the floor is y = 0 and the dino looks towards +z. Blobs are mirrored left and right
+   unless they say solo. Options for a blob:
+     c  color (key in the dino's colors)          k  how softly it melts into the blobs before it
+     h / t / a  how much it moves with the head, tail, arms or wings (0 to 1)
+     skin: false  keeps spots and belly paint off it */
+function dinoLab() {
+  const { sqrt, abs, min, max, hypot, sin, cos, exp, floor, ceil, round, PI } = Math;
+  const lin = hex => [1, 3, 5].map(i => Math.pow(parseInt(hex.slice(i, i + 2), 16) / 255, 2.2));
+
+  // ----- Blob shapes -----
+  // Egg: center, radii, tilt (tip = nose down/up, lean = towards the side)
+  const egg = (p, r, o = {}) => {
+    const [px, py, pz] = p, [rx, ry, rz] = r;
+    const ca = cos(o.tip || 0), sa = sin(o.tip || 0), cb = cos(o.lean || 0), sb = sin(o.lean || 0);
+    const m = max(rx, ry, rz);
+    return { ...o, lo: [px - m, py - m, pz - m], hi: [px + m, py + m, pz + m], d(x, y, z) {
+      x -= px; y -= py; z -= pz;
+      const x1 = cb * x + sb * y, y1 = -sb * x + cb * y;
+      const y2 = ca * y1 + sa * z, z2 = -sa * y1 + ca * z;
+      const a = x1 / rx, b = y2 / ry, c = z2 / rz, k0 = sqrt(a * a + b * b + c * c);
+      if (k0 < 1e-4) return -min(rx, ry, rz);
+      const e = a / rx, f = b / ry, g = c / rz;
+      return k0 * (k0 - 1) / sqrt(e * e + f * f + g * g);
+    } };
+  };
+  // Sausage from one point to another, with its own thickness at each end
+  const bone = (p, q, r1, r2, o = {}) => {
+    const [ax, ay, az] = p, bx = q[0] - ax, by = q[1] - ay, bz = q[2] - az;
+    const l2 = bx * bx + by * by + bz * bz, rr = r1 - r2, a2 = l2 - rr * rr, il2 = 1 / l2, s = Math.sign(rr) * rr * rr;
+    return { ...o, lo: [0, 1, 2].map(i => min(p[i] - r1, q[i] - r2)), hi: [0, 1, 2].map(i => max(p[i] + r1, q[i] + r2)), d(x, y, z) {
+      const px = x - ax, py = y - ay, pz = z - az, yy = px * bx + py * by + pz * bz, zz = yy - l2;
+      const cx = px * l2 - bx * yy, cy = py * l2 - by * yy, cz = pz * l2 - bz * yy, x2 = cx * cx + cy * cy + cz * cz;
+      const y2 = yy * yy * l2, z2 = zz * zz * l2, k = s * x2;
+      if (Math.sign(zz) * a2 * z2 > k) return sqrt(x2 + z2) * il2 - r2;
+      if (Math.sign(yy) * a2 * y2 < k) return sqrt(x2 + y2) * il2 - r1;
+      return (sqrt(x2 * a2 * il2) + yy * rr) * il2 - r1;
+    } };
+  };
+  // Flat triangle with puffy round edges: plates, wings, feathers
+  const flap = (A, B, C, r, o = {}) => {
+    const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const E = [sub(B, A), sub(C, B), sub(A, C)], V = [A, B, C], n = cross(E[0], sub(C, A)), nn = dot(n, n);
+    const S = E.map(e => cross(e, n)), L = E.map(e => 1 / dot(e, e));
+    return { ...o, lo: [0, 1, 2].map(i => min(A[i], B[i], C[i]) - r), hi: [0, 1, 2].map(i => max(A[i], B[i], C[i]) + r), d(x, y, z) {
+      let inside = true, best = 1e9;
+      for (let i = 0; i < 3; i++) {
+        const v = V[i], e = E[i], s = S[i], px = x - v[0], py = y - v[1], pz = z - v[2];
+        if (s[0] * px + s[1] * py + s[2] * pz > 0) inside = false;
+        const t = max(0, min(1, (px * e[0] + py * e[1] + pz * e[2]) * L[i]));
+        const qx = px - e[0] * t, qy = py - e[1] * t, qz = pz - e[2] * t;
+        best = min(best, qx * qx + qy * qy + qz * qz);
+      }
+      if (inside) { const q = n[0] * (x - A[0]) + n[1] * (y - A[1]) + n[2] * (z - A[2]); best = q * q / nn; }
+      return sqrt(best) - r;
+    } };
+  };
+
+  // ----- Pieces many dinos share -----
+  // A chubby leg with a round foot and three toenails
+  const leg = (x, z, top, r, o = {}) => {
+    const c = o.c || 'm', f = r * 1.12;
+    return [
+      bone([x * .9, top, z], [x, r * .75, z + .02], r * 1.15, r * .95, { c, k: .16 }),
+      egg([x, r * .55, z + r * .3], [f, r * .62, f * 1.2], { c, k: .07 }),
+      ...[-1, 0, 1].map(i => egg([x + i * f * .58, r * .32, z + r * .3 + f * (i ? .98 : 1.16)], [r * .27, r * .26, r * .22], { c: 'nail', k: .012, skin: false })),
+    ];
+  };
+  // A row of little bumps
+  const bumps = (pts, r, o) => pts.map((p, i) => egg(p, [r, r, r].map(v => v * (1 - .05 * abs(i - pts.length / 2))), { k: .03, skin: false, ...o }));
+  // Paint: colors the skin near a point without changing the shape
+  const dab = (p, r, c, soft = .14) => ({ e: egg(p, typeof r === 'number' ? [r, r, r] : r), c, soft });
+  const blush = p => dab(p, .1, 'blush', .7);
+
+  // ----- The ten babies ----- (build is only run for the one being made)
+  const NAIL = '#fff6df', BLUSH = '#ff8fa8';
+  const DINOS = {
+    trex: () => ({
+      colors: { m: '#79cf62', b: '#fff1c4', s: '#4ea84a', bump: '#ffb347' },
+      blobs: [
+        egg([0, .82, 0], [.47, .55, .45]), egg([0, .55, -.1], [.5, .42, .48], { k: .2 }),
+        bone([0, .52, -.35], [0, .3, -.88], .33, .17, { k: .2, t: .5 }), bone([0, .3, -.88], [0, .4, -1.24], .17, .07, { k: .1, t: 1 }),
+        ...leg(.3, .06, .42, .19),
+        bone([.36, .98, .3], [.41, .84, .52], .1, .085, { k: .06, a: 1 }), egg([.38, .81, .59], [.032, .032, .032], { c: 'nail', k: .01, a: 1, skin: false }), egg([.45, .82, .57], [.032, .032, .032], { c: 'nail', k: .01, a: 1, skin: false }),
+        egg([0, 1.62, .1], [.56, .5, .5], { k: .16, h: 1 }), egg([0, 1.48, .45], [.43, .3, .34], { k: .16, h: 1 }),
+        ...bumps([[0, 2.13, .02], [0, 2.0, -.24], [0, 1.76, -.4]], .085, { c: 'bump', h: 1 }),
+        ...bumps([[0, 1.2, -.42], [0, .96, -.52], [0, .74, -.62]], .08, { c: 'bump' }), ...bumps([[0, .56, -.8], [0, .45, -1.0]], .06, { c: 'bump', t: .7 }),
+      ],
+      paint: [dab([0, .74, .42], [.36, .52, .3], 'b'), dab([0, 1.28, .6], [.4, .14, .5], 'b'), dab([.42, 1.98, -.12], .13, 's'), dab([.55, 1.7, -.22], .1, 's'), dab([.5, .92, -.2], .13, 's'), dab([.46, .6, -.42], .11, 's'), dab([.3, 1.12, -.36], .1, 's'), blush([.45, 1.46, .5])],
+      head: [0, 1.6, .1], neck: [0, 1.25, 0], tail: [0, .5, -.3], arm: [.36, .98, .3],
+      eye: { p: [.36, 1.72, .5], r: .135 }, nose: [.13, 1.62, .74], smile: { y: 1.44, c: [0, .3], A: 1.15, up: .1 },
+    }),
+    triceratops: () => ({
+      colors: { m: '#62b4f0', b: '#e9f7ff', s: '#3d8fd6', frill: '#ff9ab8', edge: '#ffd35c', horn: '#fff3d6' },
+      blobs: [
+        egg([0, .7, -.25], [.5, .45, .62]),
+        ...leg(.29, .14, .5, .18), ...leg(.3, -.62, .5, .18),
+        bone([0, .68, -.72], [0, .34, -1.18], .24, .08, { k: .16, t: .8 }),
+        egg([0, 1.42, .3], [.76, .68, .1], { tip: -.28, k: .05, h: 1, c: 'frill', skin: false }),
+        ...[0, 1, 2, 3, 4, 5, 6].map(i => { const w = -.62 + i * .37, x = .76 * cos(w), y = .68 * sin(w); return egg([x, 1.42 + y * cos(.28), .3 - y * sin(.28)], [.115, .115, .09], { c: 'edge', k: .02, h: 1, skin: false }); }),
+        egg([0, 1.12, .56], [.48, .43, .42], { k: .07, h: 1 }), egg([0, .98, .88], [.33, .27, .27], { k: .14, h: 1 }),
+        egg([0, .97, 1.12], [.17, .17, .12], { k: .03, h: 1, c: 'horn', skin: false }),
+        bone([.23, 1.42, .74], [.33, 1.78, .98], .095, .035, { c: 'horn', k: .02, h: 1, skin: false }),
+        bone([0, 1.2, 1.02], [0, 1.4, 1.14], .085, .035, { c: 'horn', k: .02, h: 1, skin: false }),
+      ],
+      paint: [dab([.4, 1.0, -.2], .12, 's'), dab([.3, 1.06, -.55], .1, 's'), dab([.5, .8, -.55], .12, 's'), dab([.16, 1.14, -.3], .07, 's'), blush([.41, 1.0, .82])],
+      head: [0, 1.1, .5], neck: [0, .9, .2], tail: [0, .66, -.7], arm: [0, 0, 0],
+      eye: { p: [.34, 1.2, .84], r: .125 }, nose: [.12, 1.12, 1.1], smile: { y: .9, c: [0, .78], A: 1.35, up: .09, from: .24 },
+    }),
+    brachiosaurus: () => ({
+      colors: { m: '#b18cf0', b: '#f6eaff', s: '#8a62d6' },
+      blobs: [
+        egg([0, .82, -.22], [.49, .45, .6]),
+        ...leg(.29, .16, .6, .18), ...leg(.28, -.55, .48, .18),
+        bone([0, .72, -.65], [0, .36, -1.12], .27, .13, { k: .2, t: .5 }), bone([0, .36, -1.12], [0, .42, -1.42], .13, .06, { k: .08, t: 1 }),
+        bone([0, 1.02, .12], [0, 1.6, .42], .3, .2, { k: .2, h: .3 }), bone([0, 1.6, .42], [0, 2.1, .5], .2, .19, { k: .1, h: .75 }),
+        egg([0, 2.36, .56], [.41, .37, .4], { k: .12, h: 1 }), egg([0, 2.24, .85], [.32, .23, .26], { k: .12, h: 1 }),
+        egg([0, 2.68, .52], [.17, .13, .17], { k: .1, h: 1 }),
+      ],
+      paint: [dab([0, 1.1, .5], [.2, .5, .16], 'b'), dab([0, 1.75, .74], [.17, .4, .14], 'b'), dab([.4, 1.1, -.3], .13, 's'), dab([.22, 1.24, -.52], .1, 's'), dab([.48, .88, -.5], .12, 's'), dab([.14, 1.32, -.2], .08, 's'), dab([.2, 1.62, .28], .08, 's'), dab([.17, 1.9, .34], .07, 's'), blush([.35, 2.22, .84])],
+      head: [0, 2.35, .56], neck: [0, 1.2, .2], tail: [0, .7, -.6], arm: [0, 0, 0],
+      eye: { p: [.29, 2.42, .87], r: .12 }, nose: [.09, 2.36, 1.08], smile: { y: 2.19, c: [0, .75], A: 1.1, up: .07 },
+    }),
+    stegosaurus: () => ({
+      colors: { m: '#ffa455', b: '#fff0cf', s: '#ee7f2d', plate: '#3fc7b4', plate2: '#8be5d0', horn: '#fff3d6' },
+      blobs: [
+        egg([0, .76, -.2], [.46, .5, .66]),
+        ...leg(.28, .16, .45, .17), ...leg(.29, -.56, .5, .19),
+        bone([0, .72, -.68], [0, .48, -1.14], .26, .14, { k: .2, t: .5 }), bone([0, .48, -1.14], [0, .58, -1.46], .14, .07, { k: .08, t: 1 }),
+        bone([.06, .56, -1.26], [.23, .74, -1.32], .065, .028, { c: 'horn', k: .015, t: .9, skin: false }), bone([.05, .6, -1.42], [.2, .78, -1.5], .06, .028, { c: 'horn', k: .015, t: 1, skin: false }),
+        bone([0, .82, .3], [0, .95, .6], .27, .24, { k: .16, h: .5 }),
+        egg([0, 1.04, .74], [.43, .39, .41], { k: .12, h: 1 }), egg([0, .92, 1.02], [.32, .24, .27], { k: .13, h: 1 }),
+        ...[[.22, 1.12, .15, 0], [-.04, 1.24, .21, 0], [-.31, 1.25, .235, 0], [-.58, 1.1, .2, 0], [-.82, .88, .15, .2], [-1.04, .72, .1, .6]].flatMap(([z, y, s, t], i) => {
+          const x = (i % 2 ? -1 : 1) * .07, u = x * .7, lean = z < -.6 ? -.45 : z > .1 ? .3 : 0;
+          const top = [x + u, y + s * 2.1, z + lean * s * 1.8], o = { c: i % 2 ? 'plate2' : 'plate', k: .02, t, solo: true, skin: false };
+          return [flap([x, y + s * .7, z - s * 1.05], [x, y + s * .7, z + s * 1.05], top, .045, o), flap([x, y + s * .7, z - s * 1.05], [x, y + s * .7, z + s * 1.05], [x, y - .12, z], .045, o)];
+        }),
+      ],
+      paint: [dab([.42, .98, -.05], .1, 's'), dab([.44, .84, -.4], .13, 's'), dab([.32, 1.1, -.42], .08, 's'), dab([.3, .72, -.86], .09, 's'), blush([.38, .94, 1.0])],
+      head: [0, 1.02, .72], neck: [0, .85, .3], tail: [0, .7, -.65], arm: [0, 0, 0],
+      eye: { p: [.31, 1.12, 1.04], r: .12 }, nose: [.09, 1.03, 1.26], smile: { y: .88, c: [0, .9], A: 1.15, up: .08 },
+    }),
+    parasaurolophus: () => ({
+      colors: { m: '#ff8d8d', b: '#fff0dd', s: '#ea5f6c', crest: '#8f7bf0', bill: '#ffc27a' },
+      blobs: [
+        egg([0, .8, 0], [.44, .53, .43]), egg([0, .56, -.1], [.47, .42, .46], { k: .2 }),
+        bone([0, .54, -.35], [0, .32, -.86], .3, .16, { k: .2, t: .5 }), bone([0, .32, -.86], [0, .4, -1.2], .16, .06, { k: .1, t: 1 }),
+        ...leg(.29, .06, .42, .185),
+        bone([.33, 1.0, .26], [.42, .76, .48], .1, .09, { k: .06, a: 1 }),
+        egg([0, 1.56, .1], [.49, .45, .46], { k: .16, h: 1 }), egg([0, 1.42, .4], [.34, .25, .3], { k: .14, h: 1 }),
+        egg([0, 1.36, .62], [.35, .13, .2], { k: .08, h: 1, c: 'bill', skin: false }),
+        bone([0, 1.86, .2], [0, 2.16, -.22], .17, .15, { k: .08, h: 1, c: 'crest', skin: false }), bone([0, 2.16, -.22], [0, 2.22, -.66], .15, .11, { k: .06, h: 1, c: 'crest', skin: false }),
+      ],
+      paint: [dab([0, .74, .4], [.33, .5, .28], 'b'), dab([.48, 1.7, -.18], .1, 's'), dab([.36, 1.8, -.24], .08, 's'), dab([.44, .95, -.16], .11, 's'), dab([.44, .66, -.38], .12, 's'), dab([.26, 1.06, -.34], .1, 's'), blush([.4, 1.42, .44])],
+      head: [0, 1.55, .1], neck: [0, 1.2, 0], tail: [0, .5, -.3], arm: [.33, 1.0, .26],
+      eye: { p: [.33, 1.62, .46], r: .13 }, nose: [.12, 1.47, .72], smile: { y: 1.345, c: [0, .35], A: 1.2, up: .05 },
+    }),
+    pteranodon: () => ({
+      colors: { m: '#38c2b2', b: '#eafff4', s: '#1f9c92', wing: '#8fe8d6', beak: '#ffcf4a', crest: '#ff7d62' },
+      blobs: [
+        egg([0, .68, 0], [.38, .45, .36]),
+        ...leg(.2, .06, .3, .14, { c: 'beak' }),
+        egg([0, .5, -.36], [.13, .09, .2], { k: .1, t: 1 }),
+        egg([0, 1.3, .08], [.45, .41, .42], { k: .14, h: 1 }),
+        bone([0, 1.2, .38], [0, 1.1, .98], .2, .06, { k: .05, h: 1, c: 'beak', skin: false }),
+        bone([0, 1.56, -.08], [0, 1.94, -.66], .17, .06, { k: .06, h: 1, c: 'crest', skin: false }),
+        bone([.28, .88, 0], [.76, 1.14, -.04], .1, .085, { k: .08, a: 1 }), bone([.76, 1.14, -.04], [1.36, 1.1, -.14], .085, .05, { k: .05, a: 1 }),
+        flap([.24, .86, -.02], [.76, 1.1, -.05], [.3, .42, -.08], .035, { c: 'wing', k: .04, a: 1, skin: false }),
+        flap([.76, 1.1, -.05], [.3, .42, -.08], [.78, .6, -.1], .035, { c: 'wing', k: .04, a: 1, skin: false }),
+        flap([.76, 1.1, -.05], [1.34, 1.08, -.14], [.78, .6, -.1], .035, { c: 'wing', k: .04, a: 1, skin: false }),
+      ],
+      paint: [dab([0, .62, .34], [.28, .44, .26], 'b'), dab([.4, 1.52, -.12], .09, 's'), dab([.46, 1.32, -.16], .07, 's'), dab([.26, .92, -.28], .09, 's'), blush([.37, 1.17, .36])],
+      head: [0, 1.28, .08], neck: [0, 1.0, 0], tail: [0, .5, -.3], arm: [.28, .88, 0],
+      eye: { p: [.3, 1.36, .4], r: .12 }, nose: [.055, 1.27, .62], smile: { y: 1.13, c: [0, .2], A: 1.2, up: .1, from: .62 },
+    }),
+    velociraptor: () => ({
+      colors: { m: '#f5bd4f', b: '#fff6dc', s: '#e08a2c', f1: '#3f9fe0', f2: '#ff7866', f3: '#7fd0f5' },
+      blobs: [
+        egg([0, .8, 0], [.38, .48, .39]), egg([0, .6, -.12], [.4, .37, .44], { k: .2 }),
+        bone([0, .62, -.38], [0, .66, -.98], .25, .1, { k: .2, t: .5 }),
+        ...[[-.5, 'f2'], [0, 'f1'], [.5, 'f2']].map(([w, c]) => egg([sin(w) * .17, .69, -1.02 - cos(w) * .16], [.09, .045, .26], { c, k: .03, t: 1, skin: false, solo: true })).slice(1),
+        egg([-.1, .69, -1.12], [.09, .045, .24], { c: 'f2', k: .03, t: 1, skin: false, solo: true }),
+        ...leg(.24, .04, .42, .155),
+        bone([.31, .98, .22], [.45, .8, .42], .09, .08, { k: .06, a: 1 }),
+        egg([.45, .84, .2], [.05, .2, .1], { c: 'f1', k: .03, a: 1, lean: .35, tip: .5, skin: false }), egg([.5, .74, .3], [.05, .19, .09], { c: 'f3', k: .03, a: 1, lean: .35, tip: .5, skin: false }),
+        egg([0, 1.5, .08], [.48, .44, .45], { k: .15, h: 1 }), egg([0, 1.37, .45], [.31, .22, .36], { k: .15, h: 1 }),
+        ...[[1.9, .1, .3, 'f1'], [1.86, -.13, .8, 'f2'], [1.7, -.33, 1.25, 'f3']].map(([y, z, w, c]) => egg([0, y, z], [.07, .22, .1], { c, k: .03, h: 1, tip: -w, skin: false })),
+      ],
+      paint: [dab([0, .72, .36], [.28, .46, .26], 'b'), dab([0, 1.18, .6], [.28, .12, .5], 'b'), dab([.4, 1.72, -.14], .1, 's'), dab([.47, 1.5, -.2], .08, 's'), dab([.38, .96, -.16], .1, 's'), dab([.37, .7, -.36], .1, 's'), dab([.22, .84, -.5], .08, 's'), blush([.38, 1.34, .4])],
+      head: [0, 1.48, .08], neck: [0, 1.15, 0], tail: [0, .6, -.35], arm: [.31, .98, .22],
+      eye: { p: [.32, 1.58, .43], r: .125 }, nose: [.08, 1.47, .8], smile: { y: 1.33, c: [0, .32], A: 1.25, up: .1 },
+    }),
+    ankylosaurus: () => ({
+      colors: { m: '#a9cf5a', b: '#fbf6cf', s: '#7fae38', shell: '#c98f5c', knob: '#ffe0a3' },
+      blobs: [
+        egg([0, .56, -.2], [.58, .4, .66]),
+        egg([0, .7, -.24], [.64, .36, .7], { k: .03, c: 'shell', skin: false }),
+        ...leg(.36, .2, .36, .165), ...leg(.36, -.6, .36, .165),
+        ...[[.2, .2], [.2, -.1], [.2, -.4], [.19, -.68]].map(([x, z], i) => egg([x, [.98, 1.05, 1.03, .9][i], z], [.095, .09, .095], { c: 'knob', k: .02, skin: false })),
+        ...[[.43, .1], [.45, -.2], [.42, -.5]].map(([x, z], i) => egg([x, [.88, .93, .88][i], z], [.085, .08, .085], { c: 'knob', k: .02, skin: false })),
+        ...[.22, -.06, -.34, -.62].map((z, i) => bone([[.55, .6, .58, .48][i], .66, z], [[.7, .78, .76, .64][i], .7, z - .05], .085, .035, { c: 'knob', k: .02, skin: false })),
+        bone([0, .58, -.8], [0, .42, -1.24], .2, .11, { k: .1, t: .5 }),
+        egg([.13, .44, -1.4], [.18, .15, .19], { k: .06, t: 1, c: 'shell', skin: false }), egg([0, .45, -1.5], [.13, .12, .13], { k: .06, t: 1, c: 'knob', skin: false }),
+        egg([0, .86, .62], [.46, .4, .41], { k: .06, h: 1 }), egg([0, .74, .9], [.35, .25, .25], { k: .13, h: 1 }),
+        bone([.36, 1.1, .46], [.52, 1.24, .36], .09, .035, { c: 'knob', k: .02, h: 1, skin: false }), bone([.4, .72, .46], [.55, .64, .38], .08, .035, { c: 'knob', k: .02, h: 1, skin: false }),
+        ...[[0, 1.25, .64], [.16, 1.22, .5]].map(p => egg(p, [.075, .06, .075], { c: 'knob', k: .02, h: 1, skin: false })),
+      ],
+      paint: [blush([.4, .75, .9])],
+      head: [0, .85, .6], neck: [0, .75, .25], tail: [0, .55, -.75], arm: [0, 0, 0],
+      eye: { p: [.33, .94, .92], r: .12 }, nose: [.1, .86, 1.12], smile: { y: .7, c: [0, .75], A: 1.2, up: .08 },
+    }),
+    spinosaurus: () => ({
+      colors: { m: '#5b8df0', b: '#fff0d2', s: '#3d68cf', sail: '#ff9a4d', stripe: '#ffd35c' },
+      blobs: [
+        egg([0, .78, 0], [.44, .52, .43]), egg([0, .56, -.12], [.47, .42, .48], { k: .2 }),
+        egg([0, 1.02, -.42], [.06, .62, .5], { c: 'sail', k: .04, tip: -.35, sail: true, skin: false }),
+        bone([0, .52, -.38], [0, .3, -.92], .3, .16, { k: .2, t: .5 }), bone([0, .3, -.92], [0, .4, -1.28], .16, .07, { k: .1, t: 1 }),
+        ...leg(.29, .06, .42, .185),
+        bone([.33, .96, .28], [.4, .8, .5], .1, .085, { k: .06, a: 1 }),
+        egg([0, 1.56, .12], [.47, .43, .44], { k: .15, h: 1 }), egg([0, 1.42, .52], [.29, .2, .42], { k: .15, h: 1 }), egg([0, 1.42, .86], [.24, .17, .15], { k: .1, h: 1 }),
+        egg([0, 1.98, .16], [.055, .12, .17], { c: 'sail', k: .04, h: 1, skin: false }),
+      ],
+      paint: [dab([0, .72, .4], [.33, .5, .28], 'b'), dab([0, 1.25, .7], [.25, .12, .5], 'b'), dab([.42, 1.76, -.08], .1, 's'), dab([.47, 1.54, -.16], .08, 's'), dab([.44, .86, -.14], .1, 's'), dab([.45, .6, -.36], .11, 's'), blush([.37, 1.4, .46])],
+      stripes: { c: 'stripe', y: .55, z: -.32 },
+      head: [0, 1.55, .12], neck: [0, 1.2, 0], tail: [0, .5, -.3], arm: [.33, .96, .28],
+      eye: { p: [.31, 1.65, .47], r: .125 }, nose: [.08, 1.56, .92], smile: { y: 1.38, c: [0, .45], A: 1.4, up: .08 },
+    }),
+    pachycephalosaurus: () => ({
+      colors: { m: '#f59ac6', b: '#fff2ee', s: '#e06aa6', dome: '#ffd766', knob: '#fff1c9' },
+      blobs: [
+        egg([0, .78, 0], [.43, .52, .42]), egg([0, .55, -.1], [.46, .41, .46], { k: .2 }),
+        bone([0, .52, -.35], [0, .3, -.86], .3, .16, { k: .2, t: .5 }), bone([0, .3, -.86], [0, .4, -1.2], .16, .07, { k: .1, t: 1 }),
+        ...leg(.29, .06, .42, .185),
+        bone([.33, .97, .28], [.4, .8, .5], .1, .085, { k: .06, a: 1 }),
+        egg([0, 1.52, .1], [.5, .42, .46], { k: .15, h: 1 }), egg([0, 1.38, .44], [.34, .25, .3], { k: .14, h: 1 }),
+        egg([0, 1.76, .02], [.445, .39, .42], { k: .06, h: 1 }),
+        ...[-.75, -.25, .25, .75, 1.25].map(w => egg([.455 * cos(w), 1.74 + .05 * sin(w), .02 - .43 * sin(w)], [.08, .08, .08], { c: 'knob', k: .02, h: 1, skin: false })),
+        egg([.08, 1.63, .66], [.045, .045, .045], { c: 'knob', k: .02, h: 1, skin: false }),
+      ],
+      paint: [dab([0, 2.02, 0], [.62, .3, .62], 'dome', .9), dab([0, .72, .4], [.32, .5, .28], 'b'), dab([0, 1.17, .5], [.3, .12, .4], 'b'), dab([.48, 1.46, -.2], .09, 's'), dab([.42, .92, -.16], .11, 's'), dab([.44, .62, -.38], .11, 's'), dab([.24, 1.04, -.34], .09, 's'), blush([.4, 1.36, .44])],
+      head: [0, 1.52, .1], neck: [0, 1.2, 0], tail: [0, .5, -.3], arm: [.33, .97, .28],
+      eye: { p: [.33, 1.56, .46], r: .125 }, nose: [.1, 1.47, .73], smile: { y: 1.34, c: [0, .3], A: 1.15, up: .09 },
+    }),
+    // The flowers and pebbles on the little island
+    garden: () => {
+      const blobs = [];
+      [[.35, '#ff7f9f'], [1.25, '#ffffff'], [2.3, '#b18cf0'], [3.7, '#ffffff'], [4.6, '#ff9f5a'], [5.5, '#ff7f9f']].forEach(([w, c], i) => {
+        const x = sin(w) * 1.3, z = cos(w) * 1.3, o = { solo: true, k: .008 };
+        for (let j = 0; j < 5; j++) { const v = j * PI * .4; blobs.push(egg([x + sin(v) * .062, .05, z + cos(v) * .062], [.046, .03, .046], { ...o, c: 'p' + i })); }
+        blobs.push(egg([x, .065, z], [.036, .036, .036], { ...o, c: 'y' }));
+      });
+      [[.8, .07], [2.75, .09], [2.9, .055], [4.15, .06], [5.95, .08]].forEach(([w, r]) => blobs.push(egg([sin(w) * 1.32, r * .3, cos(w) * 1.32], [r * 1.2, r * .75, r], { solo: true, k: .01, c: 'stone' })));
+      return { colors: { p0: '#ff7f9f', p1: '#ffffff', p2: '#b18cf0', p3: '#ffffff', p4: '#ff9f5a', p5: '#ff7f9f', y: '#ffd02e', stone: '#d9d6e4' }, blobs, paint: [], cell: .016, plain: true };
+    },
+  };
+
+  // ----- Clay to mesh -----
+  return function make(id) {
+    const D = DINOS[id](), B = D.blobs, n = B.length;
+    const pal = Object.fromEntries(Object.entries({ nail: NAIL, blush: BLUSH, ...D.colors }).map(([k, v]) => [k, lin(v)]));
+    B.forEach(b => { b.k = b.k || .1; b.rgb = pal[b.c || 'm']; b.h = b.h || 0; b.t = b.t || 0; b.a = b.a || 0; });
+    const lo = [1e9, 0, 1e9], hi = [-1e9, -1e9, -1e9];
+    B.forEach(b => {
+      for (let i = 0; i < 3; i++) { lo[i] = min(lo[i], b.lo[i]); hi[i] = max(hi[i], b.hi[i]); }
+      if (!b.solo) { lo[0] = min(lo[0], -b.hi[0]); hi[0] = max(hi[0], -b.lo[0]); }
+    });
+    const all = B.map((_, i) => i);
+    // How far is this point from the clay? (negative = inside)
+    const dist = (x, y, z, list) => {
+      let d = 1e9; const ax = abs(x);
+      for (let i = 0; i < list.length; i++) {
+        const b = B[list[i]], e = b.d(b.solo ? x : ax, y, z), k = b.k, g = k - abs(d - e);
+        d = d < e ? d : e;
+        if (g > 0) d -= g * g / k * .25;
+      }
+      return d;
+    };
+    const cell = D.cell || max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 116;
+    const S = 6, O = lo.map(v => v - cell * 2.5);
+    O[1] = -cell * 1.5;
+    const Bn = [0, 1, 2].map(i => ceil((hi[i] - O[i] + cell * 3) / cell / S)), N = Bn.map(v => v * S + 1);
+    const at = (i, j, k) => i + N[0] * (j + N[1] * k);
+    const field = new Float32Array(N[0] * N[1] * N[2]).fill(1), known = new Uint8Array(field.length);
+    // Look at coarse blocks first and only measure closely near the surface.
+    const lists = new Map(), hd = S * cell * .87;
+    for (let bk = 0; bk < Bn[2]; bk++) for (let bj = 0; bj < Bn[1]; bj++) for (let bi = 0; bi < Bn[0]; bi++) {
+      const cx = O[0] + (bi + .5) * S * cell, cy = O[1] + (bj + .5) * S * cell, cz = O[2] + (bk + .5) * S * cell;
+      const far = dist(cx, cy, cz, all);
+      if (abs(far) > hd * 3.5) {
+        if (far < 0) for (let k = 0; k <= S; k++) for (let j = 0; j <= S; j++) for (let i = 0; i <= S; i++) { const q = at(bi * S + i, bj * S + j, bk * S + k); if (!known[q]) field[q] = -1; }
+        continue;
+      }
+      let least = 1e9;
+      const ds = B.map(b => { const e = b.d(b.solo ? cx : abs(cx), cy, cz); least = min(least, e); return e; });
+      const list = all.filter(i => ds[i] < least + hd * 3 + .2);
+      lists.set(bi + Bn[0] * (bj + Bn[1] * bk), list);
+      for (let k = 0; k <= S; k++) for (let j = 0; j <= S; j++) for (let i = 0; i <= S; i++) {
+        const q = at(bi * S + i, bj * S + j, bk * S + k);
+        if (known[q]) continue;
+        known[q] = 1;
+        const y = O[1] + (bj * S + j) * cell;
+        // flat feet: nothing goes below the floor
+        field[q] = max(dist(O[0] + (bi * S + i) * cell, y, O[2] + (bk * S + k) * cell, list), -y);
+      }
+    }
+    // Surface nets: one point in every cell the surface passes through, joined up into squares.
+    const P = [], Q = [], L = [], vid = new Int32Array(field.length).fill(-1);
+    const c8 = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]];
+    const e12 = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+    const f = new Float64Array(8);
+    for (const [key, list] of lists) {
+      const b0 = key % Bn[0], b1 = floor(key / Bn[0]) % Bn[1], b2 = floor(key / Bn[0] / Bn[1]);
+      for (let k = b2 * S; k < b2 * S + S; k++) for (let j = b1 * S; j < b1 * S + S; j++) for (let i = b0 * S; i < b0 * S + S; i++) {
+        let neg = 0;
+        for (let c = 0; c < 8; c++) { f[c] = field[at(i + c8[c][0], j + c8[c][1], k + c8[c][2])]; if (f[c] < 0) neg++; }
+        if (!neg || neg === 8) continue;
+        let x = 0, y = 0, z = 0, m = 0;
+        for (const [a, b] of e12) if (f[a] < 0 !== f[b] < 0) {
+          const t = f[a] / (f[a] - f[b]), A = c8[a], C = c8[b];
+          x += A[0] + (C[0] - A[0]) * t; y += A[1] + (C[1] - A[1]) * t; z += A[2] + (C[2] - A[2]) * t; m++;
+        }
+        vid[at(i, j, k)] = P.length / 3;
+        P.push(O[0] + (i + x / m) * cell, O[1] + (j + y / m) * cell, O[2] + (k + z / m) * cell);
+        L.push(list);
+      }
+    }
+    for (const [key] of lists) {
+      const b0 = key % Bn[0], b1 = floor(key / Bn[0]) % Bn[1], b2 = floor(key / Bn[0] / Bn[1]);
+      for (let k = b2 * S; k < b2 * S + S; k++) for (let j = b1 * S; j < b1 * S + S; j++) for (let i = b0 * S; i < b0 * S + S; i++) {
+        const s = field[at(i, j, k)] < 0;
+        const quad = (a, b, c, d) => { a = vid[a]; b = vid[b]; c = vid[c]; d = vid[d]; if (min(a, b, c, d) >= 0) Q.push(a, b, c, a, c, d); };
+        if (j && k && s !== field[at(i + 1, j, k)] < 0) quad(at(i, j, k), at(i, j - 1, k), at(i, j - 1, k - 1), at(i, j, k - 1));
+        if (i && k && s !== field[at(i, j + 1, k)] < 0) quad(at(i, j, k), at(i - 1, j, k), at(i - 1, j, k - 1), at(i, j, k - 1));
+        if (i && j && s !== field[at(i, j, k + 1)] < 0) quad(at(i, j, k), at(i - 1, j, k), at(i - 1, j - 1, k), at(i, j - 1, k));
+      }
+    }
+
+    // ----- Smooth, paint and shade every point -----
+    const V = [], IDX = Q; // V: position 3, normal 3, color 3, shade 1, head/tail/arm 3
+    const g = [0, 0, 0], E = .004;
+    const slope = (x, y, z, list) => {
+      g[0] = dist(x + E, y, z, list) - dist(x - E, y, z, list);
+      g[1] = dist(x, y + E, z, list) - dist(x, y - E, z, list);
+      g[2] = dist(x, y, z + E, list) - dist(x, y, z - E, list);
+      const l = hypot(g[0], g[1], g[2]) || 1; g[0] /= l; g[1] /= l; g[2] /= l;
+    };
+    const smooth = (a, b, x) => { x = max(0, min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+    const own = new Float64Array(n);
+    const shade = (x, y, z) => {
+      let occ = 0, w = 1;
+      for (let i = 1; i <= 5; i++) { const h = .015 + i * i * .014; occ += (h - max(-.05, min(dist(x + g[0] * h, y + g[1] * h, z + g[2] * h, all), y + g[1] * h + .02))) * w; w *= .72; }
+      return max(.0, min(1, 1 - 1.15 * occ));
+    };
+    for (let v = 0; v < P.length; v += 3) {
+      let x = P[v], y = P[v + 1], z = P[v + 2]; const list = L[v / 3], ax = abs(x);
+      slope(x, y, z, list);
+      if (y > cell) { const d = max(-cell, min(cell, dist(x, y, z, list))); x -= g[0] * d; y -= g[1] * d; z -= g[2] * d; }
+      else { y = max(0, y); }
+      let least = 1e9;
+      for (const i of list) { const b = B[i]; own[i] = b.d(b.solo ? x : ax, y, z); if (own[i] < least) least = own[i]; }
+      let r = 0, gg = 0, bb = 0, sum = 0, skin = 0, h = 0, t = 0, a = 0, ws = 0;
+      for (const i of list) {
+        const b = B[i], w = exp((least - own[i]) / .005), u = exp((least - own[i]) / .05);
+        r += b.rgb[0] * w; gg += b.rgb[1] * w; bb += b.rgb[2] * w; sum += w; if (b.skin !== false) skin += w;
+        h += b.h * u; t += b.t * u; a += b.a * u; ws += u;
+        if (b.sail && D.stripes) { // stripes that fan out along the sail
+          const ang = Math.atan2(y - D.stripes.y, z - D.stripes.z), on = smooth(-.4, .5, sin(ang * 13)) * w, c = pal[D.stripes.c];
+          r += (c[0] - b.rgb[0]) * on; gg += (c[1] - b.rgb[1]) * on; bb += (c[2] - b.rgb[2]) * on;
+        }
+      }
+      r /= sum; gg /= sum; bb /= sum; skin /= sum;
+      for (const p of D.paint) {
+        const q = p.e.d(ax, y, z), soft = p.soft * .16 + .012;
+        const on = skin * (1 - smooth(-soft, soft, q)) * (p.c === 'blush' ? .75 : 1);
+        if (on > 0) { const c = pal[p.c]; r += (c[0] - r) * on; gg += (c[1] - gg) * on; bb += (c[2] - bb) * on; }
+      }
+      V.push(x, y, z, g[0], g[1], g[2], r, gg, bb, shade(x, y, z), h / ws, t / ws, a / ws);
+    }
+
+    const out = { id, cell };
+    if (!D.plain) {
+      // Slide along a line towards the head until it touches the skin.
+      const land = (from, to) => {
+        let d = to.map((v, i) => v - from[i]); const l = hypot(...d); d = d.map(v => v / l);
+        let s = 0;
+        for (let i = 0; i < 90 && s < l; i++) { const e = dist(from[0] + d[0] * s, from[1] + d[1] * s, from[2] + d[2] * s, all); if (e < .0015) break; s += e * .8; }
+        return from.map((v, i) => v + d[i] * s);
+      };
+      const ball = (c, r, col, sh = 1) => {
+        const base = V.length / 13;
+        for (let i = 0; i <= 8; i++) for (let j = 0; j <= 10; j++) {
+          const u = i / 8 * PI, w = j / 5 * PI, nx = sin(u) * cos(w), ny = cos(u), nz = sin(u) * sin(w);
+          V.push(c[0] + nx * r, c[1] + ny * r, c[2] + nz * r, nx, ny, nz, ...col, sh, 1, 0, 0);
+          if (i < 8 && j < 10) { const q = base + i * 11 + j; IDX.push(q, q + 1, q + 11, q + 1, q + 12, q + 11); }
+        }
+      };
+      const dark = lin('#4a2f45');
+      // Nostrils
+      [1, -1].forEach(s => { const [x, y, z] = D.nose; ball(land([s * x, y + .1, z + .8], [s * x, y, z - .35]), .021, dark); });
+      // A thin smile, laid on the skin
+      const m = D.smile, M = 40, ring = 6, r0 = .0155;
+      const pts = [];
+      for (let i = 0; i <= M; i++) {
+        const u = i / M * 2 - 1, w = u * m.A, y = m.y + m.up * u * u, R = m.from ? m.from + .5 : 1.1;
+        pts.push(land([m.c[0] + sin(w) * R, y, m.c[1] + cos(w) * R], [m.c[0], y, m.c[1]]));
+      }
+      const base = V.length / 13;
+      pts.forEach((p, i) => {
+        const a = pts[max(0, i - 1)], b = pts[min(M, i + 1)], T = b.map((v, q) => v - a[q]), tl = hypot(...T) || 1;
+        const t = T.map(v => v / tl); slope(p[0], p[1], p[2], all);
+        const U = [g[0], g[1], g[2]], W = [t[1] * U[2] - t[2] * U[1], t[2] * U[0] - t[0] * U[2], t[0] * U[1] - t[1] * U[0]];
+        for (let j = 0; j < ring; j++) {
+          const w = j / ring * 2 * PI, N3 = [0, 1, 2].map(q => U[q] * cos(w) * .5 + W[q] * sin(w));
+          V.push(p[0] + N3[0] * r0, p[1] + N3[1] * r0, p[2] + N3[2] * r0, U[0], U[1], U[2], ...dark, .9, 1, 0, 0);
+          if (i < M) { const q = base + i * ring + j, q2 = base + i * ring + (j + 1) % ring; IDX.push(q, q2, q + ring, q2, q2 + ring, q + ring); }
+        }
+      });
+      ball(pts[0], r0 * 1.25, dark, .9); ball(pts[M], r0 * 1.25, dark, .9);
+      // Eyes sit flat on the skin: center, facing direction, size
+      const H = D.head, e = D.eye;
+      const far = e.p.map((v, i) => H[i] + (v - H[i]) * 2.4), q = land(far, H);
+      slope(q[0], q[1], q[2], all);
+      out.eye = { c: q.map((v, i) => v + g[i] * e.r * .07), n: [g[0], g[1] * .85, g[2] + .1], r: e.r };
+      // Soft shadow on the ground, 96 x 96, looking up from the floor
+      const W = 96, SH = new Uint8Array(W * W);
+      out.mid = (lo[2] + hi[2]) / 2;
+      let wide = 0, tall = 0;
+      for (let i = 0; i < V.length; i += 13) { wide = max(wide, hypot(V[i], V[i + 2] - out.mid)); tall = max(tall, V[i + 1]); }
+      out.scale = min(2.3 / tall, 1.42 / wide);
+      out.high = tall * out.scale; out.wide = wide * out.scale;
+      const half = 1.75 / out.scale;
+      for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+        const x = ((i + .5) / W * 2 - 1) * half, z = ((j + .5) / W * 2 - 1) * half + out.mid;
+        let occ = 0, w = 1;
+        for (let k = 1; k <= 6; k++) { const h = k * k * .022; occ += max(0, h - max(0, dist(x, h, z, all))) * w; w *= .7; }
+        SH[j * W + i] = 255 * (1 - min(1, occ * 1.9));
+      }
+      out.shadow = SH;
+      out.neck = D.neck; out.tail = D.tail; out.arm = D.arm; out.wings = id === 'pteranodon';
+    } else { out.mid = 0; out.scale = 1; }
+    out.verts = new Float32Array(V); out.index = new Uint32Array(IDX);
+    return out;
+  };
+}
+</script>
+<script>
+(() => {
+  'use strict';
+
+  // ---------- The dinos ----------
+  // Fun facts are said out loud, so each is one short line in the dino's own voice.
+  const DINOS = [
+    { id: 'trex', name: 'T. rex', say: 'Tee rex', pron: 'tie-RAN-oh-SOR-us REKS', sky: ['#b5e8ff', '#f4fff0'], rim: ['#5dba52', '#3a8a34'], voice: 150, facts: [
+      'When I hatched from my egg, I was only as big as a chicken!',
+      'Baby T. rexes like me probably had soft, fluffy feathers.',
+      'When I lost a tooth, a new one grew in. Again and again!'] },
+    { id: 'triceratops', name: 'Triceratops', pron: 'try-SER-ah-tops', sky: ['#ffd9e4', '#fff8f0'], rim: ['#4aa3e0', '#2475b0'], voice: 130, facts: [
+      'My name means three-horned face. Count my horns: one, two, three!',
+      'My head grew longer than your bed!',
+      'I had hundreds of teeth for chomping plants.'] },
+    { id: 'brachiosaurus', name: 'Brachiosaurus', pron: 'BRAK-ee-oh-SOR-us', sky: ['#cfe9ff', '#fdf6ff'], rim: ['#9a72e6', '#6d47bb'], voice: 95, facts: [
+      'My long neck helped me munch leaves way up high in the trees.',
+      'My front legs were longer than my back legs.',
+      'When I grew up, I was as heavy as four elephants!'] },
+    { id: 'stegosaurus', name: 'Stegosaurus', pron: 'STEG-oh-SOR-us', sky: ['#bdeee6', '#fdfbe9'], rim: ['#f08a36', '#bd5f12'], voice: 120, facts: [
+      'I had seventeen bony plates standing up along my back.',
+      'The spikes on my tail helped keep me safe.',
+      'I was very big, but my brain was only as big as a hot dog!'] },
+    { id: 'parasaurolophus', name: 'Parasaurolophus', pron: 'PAR-ah-sor-OL-oh-fus', sky: ['#dcd6ff', '#fff6f0'], rim: ['#ee6d78', '#b9434f'], voice: 210, toot: true, facts: [
+      'My crest was hollow, so I could toot it like a trumpet. Toot toot!',
+      'I could walk on four legs, or stand up on two.',
+      'When my teeth wore out, new ones took their place.'] },
+    { id: 'pteranodon', name: 'Pteranodon', say: 'Terra no don', pron: 'teh-RAN-oh-don', sky: ['#a9dcff', '#fff5e4'], rim: ['#27a899', '#14776c'], voice: 300, facts: [
+      "Surprise! I'm not a dinosaur. I'm a flying reptile, and dinosaurs are my cousins.",
+      'I had no teeth at all. I scooped up fish with my beak!',
+      'My wings grew wider than a car is long.'] },
+    { id: 'velociraptor', name: 'Velociraptor', pron: 'veh-LOS-ih-RAP-tor', sky: ['#bfe3ff', '#fff9ea'], rim: ['#e89a2a', '#b06c0c'], voice: 260, facts: [
+      'I was only about as big as a turkey!',
+      'I had feathers on my arms, just like a bird.',
+      'My name tells you that I was quick. Zoom!'] },
+    { id: 'ankylosaurus', name: 'Ankylosaurus', pron: 'an-KY-loh-SOR-us', sky: ['#ffe3bd', '#fbffee'], rim: ['#86b13a', '#5b8018'], voice: 110, facts: [
+      'I wore bony armor all over my back, like a knight.',
+      'I had a big club at the end of my tail. Bonk!',
+      'I ate plants that grew down low, near the ground.'] },
+    { id: 'spinosaurus', name: 'Spinosaurus', pron: 'SPY-noh-SOR-us', sky: ['#a8ece9', '#f1fffb'], rim: ['#4d7fe8', '#2b55b5'], voice: 140, facts: [
+      'The sail on my back was as tall as a grown-up!',
+      'I loved the water, and I loved to eat fish.',
+      'I grew even longer than T. rex!'] },
+    { id: 'pachycephalosaurus', name: 'Pachycephalosaurus', pron: 'PAK-ee-SEF-ah-loh-SOR-us', sky: ['#fff0b8', '#fff7fb'], rim: ['#e56fae', '#ad3f7c'], voice: 180, facts: [
+      'The bone on top of my head was super thick, like a helmet!',
+      'My name means thick-headed lizard.',
+      'I ate leaves, and maybe nuts and fruit too.'] },
+  ];
+  const FACTS = 3, TAU = Math.PI * 2;
+
+  const $ = id => document.getElementById(id);
+  const yard = $('yard'), view = $('view'), hand = $('hand'), nameEl = $('name'), pronEl = $('pron'), starsEl = $('stars'), factEl = $('fact'), shelf = $('shelf');
+  const soundBtn = $('soundBtn'), fsBtn = $('fsBtn');
+  const pick = a => a[Math.random() * a.length | 0];
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('spin-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine', slide = 0) {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  const starSound = () => [659.25, 783.99, 1046.5, 1318.5].forEach((f, k) => tone(f, k * .08, .35, .12));
+  // A friendly little baby "rawr" (or a toot, for the one with the trumpet on its head)
+  function call(d) {
+    if (d.toot) { tone(233, 0, .22, .13, 'triangle'); tone(311, .2, .45, .13, 'triangle'); return; }
+    tone(d.voice * 1.5, 0, .16, .12, 'triangle', d.voice * 2.5);
+    tone(d.voice * 2.5, .13, .32, .12, 'triangle', d.voice * 1.3);
+  }
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  function say(text) {
+    if (!soundOn || !canSpeak) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text.replace(/T\. rexes/g, 'Tee rexes').replace(/T\. rex/g, 'Tee rex'));
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = .88;
+      u.pitch = 1.25;
+      speechSynthesis.speak(u);
+    } catch {}
+  }
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on && canSpeak) { try { speechSynthesis.cancel(); } catch {} }
+    try { localStorage.setItem('spin-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) starSound(); });
+
+  // ---------- 3D drawing ----------
+  const gl = view.getContext('webgl2', { antialias: true, alpha: true });
+  if (!gl) {
+    hand.remove();
+    yard.insertAdjacentHTML('beforeend', '<p class="oops">This browser can\'t show 3D dinos. Try updating it, or open the game on another device.</p>');
+  }
+  const VS = `#version 300 es
+  layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aC; layout(location=3) in vec3 aW;
+  uniform int uKind;                       // 0 dino, 1 eye, 2 island
+  uniform mat4 uVP; uniform mat3 uSpin;    // camera, and how far the dino is turned
+  uniform vec3 uNeck, uTail, uArm, uHeadTurn, uEyeC, uEyeR, uEyeU, uEyeN;
+  uniform vec4 uMove;                      // tail wag, arm swing, squash, hop
+  uniform float uWings, uScale, uMid;
+  out vec3 vN, vW, vL; out vec4 vC;
+  mat3 rx(float a){float c=cos(a),s=sin(a);return mat3(1,0,0, 0,c,s, 0,-s,c);}
+  mat3 ry(float a){float c=cos(a),s=sin(a);return mat3(c,0,-s, 0,1,0, s,0,c);}
+  mat3 rz(float a){float c=cos(a),s=sin(a);return mat3(c,s,0, -s,c,0, 0,0,1);}
+  void main(){
+    vec3 p=aP,n=aN,w=aW; vL=aP;
+    if(uKind==1){ p=uEyeC+uEyeR*aP.x+uEyeU*aP.y+uEyeN*aP.z; n=normalize(uEyeR*aP.x/dot(uEyeR,uEyeR)+uEyeU*aP.y/dot(uEyeU,uEyeU)+uEyeN*aP.z/dot(uEyeN,uEyeN)); w=vec3(1,0,0); }
+    if(uKind!=2){
+      mat3 m=ry(uMove.x*w.y); p=uTail+m*(p-uTail); n=m*n;
+      float side=p.x<0.?-1.:1.; vec3 arm=vec3(uArm.x*side,uArm.yz);
+      m=uWings>.5?rz(side*uMove.y*w.z):rx(uMove.y*w.z*side); p=arm+m*(p-arm); n=m*n;
+      vec3 t=uHeadTurn*w.x; m=ry(t.y)*rx(t.x)*rz(t.z); p=uNeck+m*(p-uNeck); n=m*n;
+      p.y*=uMove.z; p.xz*=1./sqrt(uMove.z);
+      p.z-=uMid; p*=uScale; p.y+=uMove.w;
+    }
+    p=uSpin*p; vN=uSpin*n; vW=p; vC=aC;
+    gl_Position=uVP*vec4(p,1);
+  }`;
+  const FS = `#version 300 es
+  precision highp float; precision highp int;
+  in vec3 vN, vW, vL; in vec4 vC; out vec4 o;
+  uniform int uKind; uniform vec3 uCam; uniform float uRing, uGlow, uLift; uniform sampler2D uShadow; uniform mat3 uSpin;
+  void main(){
+    vec3 N=normalize(vN),V=normalize(uCam-vW),L=normalize(vec3(-.5,.85,.62)); vec3 c=vC.rgb; float ao=vC.a, gloss=.16, tight=38.;
+    if(uKind==1){                          // big shiny eyes
+      vec2 e=vL.xy; float r=length(e);
+      c=mix(vec3(.035,.018,.05),vec3(.2,.09,.16),smoothstep(.05,-.85,e.y)*smoothstep(1.,.5,r));
+      float a=1.-smoothstep(.27,.32,length(e-vec2(.3,.38))), b=1.-smoothstep(.12,.16,length(e-vec2(-.34,-.34)));
+      if(vL.z<0.) a=b=0.;
+      ao=1.; gloss=.5; tight=90.;
+      vec3 k=c*(.7+.5*max(dot(N,L),0.))+max(a,b*.8)+gloss*pow(max(dot(N,normalize(L+V)),0.),tight);
+      o=vec4(pow(k,vec3(1./2.2)),1); return;
+    }
+    if(uKind==2 && vC.a<0.){               // the island: grass on top, earth below
+      float top=smoothstep(.55,.9,N.y), r=length(vW.xz);
+      float s=texture(uShadow,vL.xz/3.5+.5).r; s=mix(1.,s,(1.-uLift*.75)*smoothstep(1.75,1.5,length(vL.xz)));
+      vec3 grass=mix(vec3(.30,.66,.20),vec3(.42,.76,.27),smoothstep(-.3,.3,sin(vL.x*5.)*sin(vL.z*5.)));
+      vec3 earth=mix(vec3(.50,.27,.14),vec3(.62,.36,.19),smoothstep(-.2,.2,sin(vL.y*26.+sin(atan(vL.x,vL.z)*7.)*1.2)));
+      c=mix(earth,grass,max(top,smoothstep(-.13,-.10,vL.y+.035*sin(atan(vL.x,vL.z)*16.))));
+      float band=smoothstep(1.475,1.49,r)*smoothstep(1.615,1.6,r)*top;
+      float turn=fract(atan(vW.x,vW.z)/6.2831853+1.);
+      vec3 gold=mix(vec3(1.,.62,.04),vec3(1.,.9,.45),uGlow);
+      c=mix(c,mix(vec3(.8,.92,.68),gold,step(turn,uRing)),band*mix(.55,1.,step(turn,uRing)));
+      ao=s; gloss=.0;
+    }
+    float d=dot(N,L), k=smoothstep(-.35,1.,d);
+    vec3 sky=mix(vec3(.72,.63,.58),vec3(.72,.80,.95),N.y*.5+.5);
+    vec3 lit=c*(vec3(1.04,.98,.88)*k*mix(ao,1.,.35)+sky*.52*mix(ao,1.,.12));
+    lit+=c*c*vec3(.30,.13,.08)*smoothstep(-.55,.1,d)*smoothstep(.75,.1,d);      // light glowing through soft edges
+    lit+=gloss*pow(max(dot(N,normalize(L+V)),0.),tight)*ao;
+    lit+=(uKind==2?.04:.2)*pow(1.-max(dot(N,V),0.),3.)*vec3(.85,.93,1.)*ao;
+    lit=lit/(1.+max(lit-.75,0.)*.55);
+    o=vec4(pow(lit,vec3(1./2.2)),1);
+  }`;
+
+  let U = null, ball = null, island = null, garden = null;
+  function program() {
+    const p = gl.createProgram();
+    [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]].forEach(([t, src]) => {
+      const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    });
+    gl.linkProgram(p); gl.useProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(p));
+    U = new Proxy({}, { get: (o, k) => o[k] ??= gl.getUniformLocation(p, k) });
+    gl.enable(gl.DEPTH_TEST);
+    gl.clearColor(0, 0, 0, 0);
+  }
+  function upload(verts, index) {
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+    [[3, 0], [3, 12], [4, 24], [3, 40]].forEach(([size, off], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, size, gl.FLOAT, false, 52, off); });
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return { vao, n: index.length };
+  }
+  // Spin a line around to make a round shape (the island), or a ball (the eyes)
+  function lathe(line, round, shade) {
+    const v = [], ix = [], M = 96;
+    line.forEach(([r, y], i) => {
+      const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)];
+      let nr = -(b[1] - a[1]), ny = b[0] - a[0]; const l = Math.hypot(nr, ny) || 1; nr /= l; ny /= l;
+      if (round) { nr = r; ny = y; }
+      for (let j = 0; j <= M; j++) {
+        const w = j / M * TAU;
+        v.push(r * Math.sin(w), y, r * Math.cos(w), nr * Math.sin(w), ny, nr * Math.cos(w), 1, 1, 1, shade, 0, 0, 0);
+        if (i < line.length - 1 && j < M) { const q = i * (M + 1) + j; ix.push(q, q + 1, q + M + 1, q + 1, q + M + 2, q + M + 1); }
+      }
+    });
+    return upload(new Float32Array(v), new Uint32Array(ix));
+  }
+  const arc = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
+  function setup() {
+    program();
+    ball = lathe(arc(20, t => [Math.sin(t * Math.PI), Math.cos(t * Math.PI)]), true, 1);
+    island = lathe([[0, 0], [.8, 0], [1.6, 0], ...arc(8, t => [1.66 + .09 * Math.sin(t * Math.PI / 2), -.09 + .09 * Math.cos(t * Math.PI / 2)]),
+      ...arc(14, t => [1.75 * Math.cos(t * 1.5) ** .8, -.12 - .62 * Math.sin(t * Math.PI / 2)]), [0, -.74]], false, -1);
+  }
+
+  // ---------- Meshes arrive from the workshop one by one ----------
+  const models = {};
+  function arrived(m) {
+    if (m.id === 'garden') { garden = upload(m.verts, m.index); return; }
+    const mesh = upload(m.verts, m.index), tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 96, 96, 0, gl.RED, gl.UNSIGNED_BYTE, m.shadow);
+    [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(([k, v]) => gl.texParameteri(gl.TEXTURE_2D, k, v));
+    // The eye's own axes: out of the face, up, and across
+    const norm = v => { const l = Math.hypot(...v); return v.map(q => q / l); };
+    const N = norm(m.eye.n), up = norm([0, 1, 0].map((v, i) => v - N[i] * N[1])), R = [up[1] * N[2] - up[2] * N[1], up[2] * N[0] - up[0] * N[2], up[0] * N[1] - up[1] * N[0]];
+    models[m.id] = { ...m, verts: null, index: null, mesh, tex, N, up, R };
+    portrait(m.id);
+    if (m.id === DINOS[cur].id) born = performance.now();
+  }
+  function startWorkshop() {
+    const order = [DINOS[cur].id, 'garden', ...DINOS.map(d => d.id).filter(id => id !== DINOS[cur].id)];
+    const slow = () => { // no workers here: make one dino at a time between frames
+      const make = dinoLab(); let i = 0;
+      const step = () => { if (i >= order.length) return; arrived(make(order[i++])); setTimeout(step, 60); };
+      setTimeout(step, 60);
+    };
+    try {
+      const src = `const make = (${dinoLab.toString()})(); onmessage = e => { const m = make(e.data); postMessage(m, [m.verts.buffer, m.index.buffer]); };`;
+      const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+      let left = order.length;
+      w.onmessage = e => { arrived(e.data); if (!--left) w.terminate(); };
+      w.onerror = () => { if (left === order.length) { w.terminate(); slow(); } };
+      order.forEach(id => w.postMessage(id));
+    } catch { slow(); }
+  }
+
+  // ---------- Camera and one picture ----------
+  const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
+  // Look at the middle of the scene from a tilt, far enough back that a box of half-size hw x hh fits.
+  function camera(aspect, tilt, midY, hw, hh) {
+    const fy = 1 / Math.tan(.26), n = 1, f = 60;
+    const dist = Math.max(hh * fy, hw * fy / aspect) + .9;
+    const c = Math.cos(tilt), s = Math.sin(tilt);
+    const proj = new Float32Array([fy / aspect, 0, 0, 0, 0, fy, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]);
+    const look = new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, -midY * c, -midY * s - dist, 1]);
+    gl.uniformMatrix4fv(U.uVP, false, mul(proj, look));
+    gl.uniform3f(U.uCam, 0, midY + dist * s, dist * c);
+  }
+  function spinTo(a) { const c = Math.cos(a), s = Math.sin(a); gl.uniformMatrix3fv(U.uSpin, false, [c, 0, -s, 0, 1, 0, s, 0, c]); }
+  function drawDino(m, pose) {
+    gl.uniform3fv(U.uNeck, m.neck); gl.uniform3fv(U.uTail, m.tail); gl.uniform3fv(U.uArm, m.arm);
+    gl.uniform3fv(U.uHeadTurn, pose.head);
+    gl.uniform4f(U.uMove, pose.tail, pose.arm, pose.squash, pose.hop);
+    gl.uniform1f(U.uWings, m.wings ? 1 : 0); gl.uniform1f(U.uScale, m.scale * pose.size); gl.uniform1f(U.uMid, m.mid);
+    gl.uniform1i(U.uKind, 0);
+    gl.bindVertexArray(m.mesh.vao); gl.drawElements(gl.TRIANGLES, m.mesh.n, gl.UNSIGNED_INT, 0);
+    gl.uniform1i(U.uKind, 1);
+    gl.bindVertexArray(ball.vao);
+    for (const s of [1, -1]) {
+      const r = m.eye.r, flip = v => [v[0] * s, v[1], v[2]], size = (v, k) => v.map(q => q * k);
+      gl.uniform3fv(U.uEyeC, flip(m.eye.c));
+      gl.uniform3fv(U.uEyeN, size(flip(m.N), r * .43));
+      gl.uniform3fv(U.uEyeU, size(flip(m.up), r * 1.14 * Math.max(.09, pose.eyes)));
+      gl.uniform3fv(U.uEyeR, size(flip(m.R), r * s)); // s again: the sparkle is on the same side of both eyes
+      gl.drawElements(gl.TRIANGLES, ball.n, gl.UNSIGNED_INT, 0);
+    }
+  }
+  const STILL = { head: [0, 0, 0], tail: .25, arm: 0, squash: 1, hop: 0, size: 1, eyes: 1 };
+
+  // The little pictures on the shelf are photos of the real 3D dinos.
+  function photo(id, px, turn = .62, pose = STILL) {
+    const m = models[id], c = document.createElement('canvas');
+    c.width = c.height = px;
+    if (view.width < px || view.height < px) { view.width = Math.max(view.width, px); view.height = Math.max(view.height, px); }
+    gl.viewport(0, 0, px, px);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    camera(1, .16, m.high / 2, m.wide * (m.wings ? .98 : .8) - .1, m.high / 2);
+    spinTo(turn);
+    drawDino(m, pose);
+    c.getContext('2d').drawImage(view, 0, view.height - px, px, px, 0, 0, px, px);
+    return c;
+  }
+  function portrait(id) {
+    const b = shelf.querySelector(`[data-id="${id}"]`);
+    b.classList.remove('wait');
+    b.querySelector('canvas').replaceWith(photo(id, 240));
+  }
+
+  // ---------- Spinning ----------
+  let cur = 0, yaw = .6, tilt = .24, speed = 0, held = null, lastX = 0, lastY = 0, lastT = 0, moved = 0;
+  let turned = 0, glow = 0, hopAt = -9, born = 0, blinkAt = 2, still = 0, running = true, fingerSpeed = 0;
+  function turnBy(a) {
+    yaw += a;
+    turned += Math.abs(a);
+    still = 0;
+    if (turned > .8) hand.classList.add('gone');
+  }
+  yard.addEventListener('pointerdown', e => {
+    if (held !== null || e.button) return;
+    held = e.pointerId; lastX = e.clientX; lastY = e.clientY; lastT = e.timeStamp; moved = 0; speed = fingerSpeed = 0;
+    try { yard.setPointerCapture(held); } catch {}
+    yard.classList.add('held');
+    wake();
+  });
+  yard.addEventListener('pointermove', e => {
+    if (e.pointerId !== held) return;
+    const dx = e.clientX - lastX, dy = e.clientY - lastY, r = Math.min(yard.clientWidth, yard.clientHeight * 1.2);
+    moved += Math.abs(dx) + Math.abs(dy);
+    const a = dx / r * Math.PI * 1.25, dt = Math.max(4, e.timeStamp - lastT) / 1000;
+    turnBy(a);
+    fingerSpeed = fingerSpeed * .5 + a / dt * .5;
+    tilt = Math.max(-.12, Math.min(.95, tilt + dy / r * 1.6));
+    lastX = e.clientX; lastY = e.clientY; lastT = e.timeStamp;
+  });
+  function letGo(e) {
+    if (e.pointerId !== held) return;
+    held = null;
+    yard.classList.remove('held');
+    if (e.type === 'pointerup' && moved < 12) poke();
+    else if (e.timeStamp - lastT < 90) speed = Math.max(-9, Math.min(9, fingerSpeed)); // keeps spinning after a flick
+  }
+  yard.addEventListener('pointerup', letGo);
+  yard.addEventListener('pointercancel', letGo);
+  yard.addEventListener('dragstart', e => e.preventDefault());
+
+  // A tap: hop and call
+  function poke() { hopAt = clock; call(DINOS[cur]); still = 0; }
+
+  // ---------- Facts and stars ----------
+  let got = {}, fact = 0, saidAt = -9, clock = 0;
+  try { got = JSON.parse(localStorage.getItem('spin-stars')) || {}; } catch {}
+  const has = (id, i) => ((got[id] || 0) >> i) & 1;
+  const full = id => got[id] === (1 << FACTS) - 1;
+  const STAR = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4l6 13 14 1.7-10.4 9.6L36.5 43 24 35.6 11.5 43l2.9-14.7L4 18.7 18 17z"/></svg>';
+  const SPEAKER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M16 9a4.5 4.5 0 0 1 0 6M18.6 6.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+  function showStars(fresh = -1) {
+    const d = DINOS[cur];
+    [...starsEl.children].forEach((b, i) => {
+      b.classList.toggle('got', !!has(d.id, i));
+      b.classList.toggle('now', i === fact);
+      b.classList.toggle('new', i === fresh);
+      b.setAttribute('aria-label', has(d.id, i) ? 'Fun fact ' + (i + 1) : 'Spin to win star ' + (i + 1));
+    });
+    [...shelf.children].forEach((b, i) => {
+      b.setAttribute('aria-pressed', String(i === cur));
+      b.classList.toggle('all', full(b.dataset.id));
+    });
+  }
+  function tell(i, intro = '') {
+    const d = DINOS[cur], isNew = !has(d.id, i), was = full(d.id);
+    fact = i;
+    got[d.id] = (got[d.id] || 0) | 1 << i;
+    try { localStorage.setItem('spin-stars', JSON.stringify(got)); } catch {}
+    factEl.innerHTML = SPEAKER;
+    factEl.append(d.facts[i]);
+    factEl.classList.remove('new'); void factEl.offsetWidth; factEl.classList.add('new');
+    showStars(isNew ? i : -1);
+    saidAt = clock;
+    let words = intro + d.facts[i];
+    if (!was && full(d.id)) {
+      confetti();
+      words += DINOS.every(q => full(q.id)) ? ' Hooray! You know all the baby dinos!' : ' Hooray! You got all my stars!';
+    }
+    say(words);
+  }
+  // All the way around! The next fact waits until the last one has had time to be heard.
+  function wholeTurn() {
+    turned = 0; glow = 1; hopAt = clock;
+    starSound();
+    const id = DINOS[cur].id;
+    let next = [1, 2, 3].map(k => (fact + k) % FACTS).find(i => !has(id, i));
+    tell(next ?? (fact + 1) % FACTS);
+  }
+  function choose(i, quiet) {
+    cur = i;
+    const d = DINOS[i];
+    turned = 0; yaw = .6; speed = 0; tilt = .24; born = performance.now(); fact = 0;
+    const st = document.documentElement.style;
+    st.setProperty('--sky', d.sky[0]); st.setProperty('--sky2', d.sky[1]); st.setProperty('--rim', d.rim[0]); st.setProperty('--rim-dark', d.rim[1]);
+    nameEl.textContent = d.name; nameEl.style.setProperty('--len', d.name.length); pronEl.textContent = d.pron;
+    view.setAttribute('aria-label', `A baby ${d.name} in 3D. Drag to spin it.`);
+    if (!quiet) call(d);
+    tell(0, quiet ? '' : (d.say || d.name) + '! ');
+    try { localStorage.setItem('spin-last', d.id); } catch {}
+  }
+  for (let i = 0; i < FACTS; i++) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'star'; b.innerHTML = STAR;
+    b.addEventListener('click', () => {
+      wake();
+      if (has(DINOS[cur].id, i)) tell(i);
+      else { say('Spin me all the way around to win this star!'); hand.classList.remove('gone'); }
+    });
+    starsEl.appendChild(b);
+  }
+  factEl.addEventListener('click', () => { wake(); tell(fact); hopAt = clock; });
+  DINOS.forEach((d, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'pal wait'; b.dataset.id = d.id;
+    b.setAttribute('aria-label', d.name);
+    b.innerHTML = '<canvas width="1" height="1"></canvas>' + STAR.replace('<svg', '<svg class="done"').replace('<path', '<path fill="#ffd02e" stroke="#c98a00" stroke-width="3" stroke-linejoin="round"');
+    b.addEventListener('click', () => { wake(); choose(i); });
+    shelf.appendChild(b);
+  });
+
+  // ---------- Every frame ----------
+  const bounce = t => t < 0 || t > 1 ? 0 : Math.sin(t * Math.PI);
+  function step(dt) {
+    clock += dt;
+    if (held === null) {
+      if (Math.abs(speed) > .02) { turnBy(speed * dt); speed *= Math.exp(-dt * 1.5); }
+      else { // left alone, it slowly shows itself off (that doesn't fill the ring)
+        speed = 0; still += dt;
+        if (still > 2.5 && !calm.matches) yaw += dt * .22 * Math.min(1, (still - 2.5) / 2);
+      }
+    }
+    const [kx, ky] = [(keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0), (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0)];
+    if (kx) { speed = 0; turnBy(kx * dt * 2.6); }
+    if (ky) tilt = Math.max(-.12, Math.min(.95, tilt + ky * dt));
+    glow = Math.max(0, glow - dt * .9);
+    if (turned >= TAU) { if (clock - saidAt > 4 && models[DINOS[cur].id]) wholeTurn(); else turned = TAU; }
+    if (clock > blinkAt + .16) blinkAt = clock + 1.6 + Math.random() * 3;
+  }
+  function pose() {
+    const t = clock, q = calm.matches ? 0 : 1, h = (t - hopAt) / .62;
+    const up = bounce(h), land = bounce((h - 1) / .35), grow = Math.min(1, (performance.now() - born) / 480);
+    const busy = Math.min(1, Math.abs(speed) / 4);
+    return {
+      head: [q * .05 * Math.sin(t * 1.7) - up * .14, q * .13 * Math.sin(t * .8), q * .07 * Math.sin(t * 1.1 + 1) + up * .1],
+      tail: q * (.34 + up * .3) * Math.sin(t * 3 + (up ? t * 6 : 0)),
+      arm: models[DINOS[cur].id]?.wings ? q * (.12 * Math.sin(t * 2.4) + (up * .55 + busy * .3) * Math.sin(t * 17)) : q * .16 * Math.sin(t * 2.1) + up * .5 * Math.sin(t * 20),
+      squash: 1 + q * .014 * Math.sin(t * 2.3) + up * .06 - land * .1,
+      hop: up * .3,
+      size: grow >= 1 ? 1 : 1 - Math.pow(1 - grow, 3) * Math.cos(grow * 7),
+      eyes: t > blinkAt ? Math.abs((t - blinkAt) / .08 - 1) : up > .25 ? .16 : 1,
+    };
+  }
+  function draw() {
+    const w = yard.clientWidth, h = yard.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+    const W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(h * dpr));
+    if (view.width !== W || view.height !== H) { view.width = W; view.height = H; }
+    gl.viewport(0, 0, W, H);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    camera(W / H, tilt, .74, 1.72, 1.7);
+    spinTo(yaw);
+    const m = models[DINOS[cur].id], p = pose();
+    gl.uniform1i(U.uKind, 2);
+    gl.uniform1f(U.uRing, Math.min(1, turned / TAU)); gl.uniform1f(U.uGlow, glow); gl.uniform1f(U.uLift, m ? Math.min(1, p.hop * 3) : 1.334);
+    if (m) gl.bindTexture(gl.TEXTURE_2D, m.tex);
+    gl.bindVertexArray(island.vao); gl.drawElements(gl.TRIANGLES, island.n, gl.UNSIGNED_INT, 0);
+    if (garden) { gl.bindVertexArray(garden.vao); gl.drawElements(gl.TRIANGLES, garden.n, gl.UNSIGNED_INT, 0); }
+    if (m) drawDino(m, p);
+  }
+  let last = 0;
+  function loop(now) {
+    if (!running) return;
+    step(Math.min(.05, (now - last) / 1000)); last = now;
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- Keyboard: arrows spin, numbers pick a dino, Space or Enter hops, any other key gives it a push ----------
+  const keys = {};
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('button, a')) return;
+    if (e.key === 'Tab' || e.key === 'Escape' || /^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    if (e.key.startsWith('Arrow')) { keys[e.key] = true; return; }
+    if (e.repeat) return;
+    wake();
+    if (/^\d$/.test(e.key)) choose((+e.key + 9) % 10);
+    else if (e.key === 'Enter' || e.key === ' ') poke();
+    else speed = Math.max(-9, Math.min(9, speed + (speed < 0 ? -4 : 4)));
+  });
+  addEventListener('keyup', e => { delete keys[e.key]; });
+  addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
+
+  // ---------- Confetti ----------
+  const cv = $('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (calm.matches) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 120; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && canSpeak) { try { speechSynthesis.cancel(); } catch {} } });
+
+  // ---------- Go ----------
+  let first = 0;
+  const wanted = location.hash.slice(1); // /spin/#stegosaurus opens that dino
+  try { first = DINOS.findIndex(d => d.id === (wanted || localStorage.getItem('spin-last'))); } catch {}
+  choose(Math.max(0, first), true);
+  if (gl) {
+    setup();
+    startWorkshop();
+    // If the browser takes the graphics card away (long sleep, low memory), start fresh when it is back.
+    view.addEventListener('webglcontextlost', e => { e.preventDefault(); running = false; });
+    view.addEventListener('webglcontextrestored', () => location.reload());
+    requestAnimationFrame(t => { last = t; loop(t); });
+  }
+  window.__spin = { DINOS, models, choose, photo, step, draw, stop: () => { running = false; }, set: o => { if ('yaw' in o) yaw = o.yaw; if ('tilt' in o) tilt = o.tilt; if ('born' in o) born = o.born; }, get state() { return { cur, yaw, tilt, turned, fact, speed, got }; } };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>

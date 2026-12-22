@@ -1,0 +1,38 @@
+{
+  "name": "Spin a Dino",
+  "short_name": "Spin a Dino",
+  "description": "Spin ten baby dinosaurs in 3D and hear fun facts.",
+  "id": "/spin/",
+  "start_url": "/spin/",
+  "scope": "/spin/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#d9f3ff",
+  "theme_color": "#d9f3ff",
+  "icons": [
+    {
+      "src": "/spin/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/spin/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/spin/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/spin/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
