@@ -1,0 +1,38 @@
+{
+  "name": "Seesaw Balance",
+  "short_name": "Seesaw",
+  "description": "Guess which is heavier, watch the seesaw tip, then make it balance.",
+  "id": "/seesaw/",
+  "start_url": "/seesaw/",
+  "scope": "/seesaw/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#aee3fc",
+  "theme_color": "#aee3fc",
+  "icons": [
+    {
+      "src": "/seesaw/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/seesaw/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/seesaw/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/seesaw/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

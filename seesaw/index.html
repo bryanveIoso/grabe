@@ -1,0 +1,887 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- no-zoom: stops pinch, double-tap and ctrl/wheel zoom, iOS Safari included. Keep this block in every game page. -->
+<style>html{touch-action:pan-x pan-y}</style>
+<script>
+(function(){
+  function stop(e){ if (e.cancelable) e.preventDefault(); }
+  ['gesturestart','gesturechange','gestureend','dblclick'].forEach(function(t){ document.addEventListener(t, stop, {passive:false}); });
+  document.addEventListener('touchmove', function(e){ if (e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) stop(e); }, {passive:false});
+  document.addEventListener('wheel', function(e){ if (e.ctrlKey) stop(e); }, {passive:false});
+  document.addEventListener('keydown', function(e){ if ((e.ctrlKey || e.metaKey) && /^[=+\-_0]$/.test(e.key)) stop(e); });
+})();
+</script>
+<title>Seesaw Balance · Which is heavier?</title>
+<meta name="description" content="Which is heavier, the elephant or three monkeys? Guess, watch the seesaw tip, then make it balance.">
+<meta name="theme-color" content="#bfeaff">
+<link rel="icon" type="image/svg+xml" href="/seesaw/icons/icon.svg">
+<link rel="apple-touch-icon" href="/seesaw/apple-touch-icon.png">
+<link rel="manifest" href="/seesaw/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Seesaw Balance">
+<meta name="application-name" content="Seesaw Balance">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/seesaw/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/seesaw/">
+<meta property="og:title" content="Seesaw Balance · Which is heavier?">
+<meta property="og:description" content="Guess, watch the seesaw tip, then make it balance.">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* Which is heavier? Two groups sit on a seesaw that is propped up level. Tap the one you think is heavier,
+   the props drop and it tips. Then friends come to help: tap or drag them on until it is level again.
+   Everything on the grass is one SVG in screen pixels: layout() places it, frame() moves it. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #aee3fc;
+  --rim: #ff7a5c;
+  --rim-dark: #b8401f;
+  --grass: #9be48a;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--grass);
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+#world { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: pointer; }
+.cloud { animation: drift 34s ease-in-out infinite alternate; }
+.cloud.b { animation-duration: 46s; }
+@keyframes drift { to { transform: translateX(12vw); } }
+
+.stage { position: relative; padding: 12px max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px)); pointer-events: none; }
+.top > * { pointer-events: auto; }
+
+/* Top bar (same as the other games) */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+}
+[hidden] { display: none !important; }
+
+
+/* The question: tap it to hear it again */
+.ask {
+  position: absolute; left: 50%; top: 70px; translate: -50% 0; display: flex; align-items: center; gap: .4em;
+  padding: .32em .7em .36em .5em; border: 0; border-radius: 999px; background: #fff; color: var(--ink); cursor: pointer; white-space: nowrap;
+  box-shadow: 0 5px 0 rgba(45, 36, 64, .14); font: 700 clamp(22px, 4.4vmin, 40px)/1.1 var(--font-display);
+}
+.ask svg { width: 1.1em; height: 1.1em; color: var(--rim); }
+.ask.in { animation: got .5s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes got { from { transform: scale(.5); } }
+@media (orientation: landscape) and (max-height: 500px) { .ask { top: 12px; left: max(14px, env(safe-area-inset-left, 0px)); translate: none; } .hint { visibility: hidden; } }
+
+/* "The same" guess, under the middle of the seesaw */
+.same {
+  position: absolute; left: 50%; bottom: max(1.8vh, 8px); translate: -50% 0; display: flex; align-items: center; gap: .45em; height: clamp(56px, 12vh, 104px); padding: 0 .8em;
+  border: 0; border-radius: 999px; background: #5b8def; color: #fff; cursor: pointer;
+  box-shadow: inset 0 -.16em 0 #345fb8, 0 4px 0 rgba(45, 36, 64, .16); font: 700 clamp(24px, 5vmin, 44px)/1 var(--font-display);
+  animation: got .45s cubic-bezier(.3, 1.6, .5, 1) both;
+}
+.same i { width: 1em; height: .62em; border: solid #fff; border-width: .2em 0; }
+.same:active { transform: translateY(3px); }
+
+/* Everyone: .who is moved by script, the drawing inside breathes, squashes and dances */
+.body { animation: breathe 2.4s ease-in-out infinite; }
+.guess .body { animation: eager 1s ease-in-out infinite alternate; }
+.who.squash .turn > .body { animation: squash .45s ease-out; }
+.who.hey .turn > .body { animation: hey .7s ease 2; }
+.party .who .turn > .body { animation: dance .5s ease-in-out infinite alternate; }
+.star { animation: pop .5s cubic-bezier(.3, 1.8, .5, 1), hey 1s .5s ease infinite; }
+@keyframes breathe { 50% { transform: scale(1.015, .98); } }
+@keyframes eager { from { transform: scale(1.03, .97); } to { transform: scale(.98, 1.03) translateY(-3px); } }
+@keyframes squash { 25% { transform: scale(1.14, .8); } 60% { transform: scale(.95, 1.07); } }
+@keyframes hey { 30% { transform: translateY(-14px) rotate(-7deg); } 65% { transform: rotate(6deg); } }
+@keyframes dance { from { transform: rotate(-6deg); } to { transform: rotate(6deg) translateY(-8px); } }
+@keyframes pop { from { transform: scale(0); } }
+
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cloud, .who .body, .star { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<svg id="world" aria-hidden="true">
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ed8fb"/><stop offset=".6" stop-color="#e2f7ff"/></linearGradient></defs>
+  <g id="back"></g>
+  <g id="stand" stroke="#2d2440" stroke-width="6" stroke-linejoin="round">
+    <clipPath id="turf"><path d="M-500-200H500V136H-500z"/></clipPath>
+    <g clip-path="url(#turf)" stroke="#2d2440"><g id="posts">
+      <g fill="#ffb27a"><rect x="-356" y="26" width="52" height="54" rx="8"/><rect x="304" y="26" width="52" height="54" rx="8"/></g>
+      <g fill="#8fd0ff"><rect x="-356" y="80" width="52" height="54" rx="8"/><rect x="304" y="80" width="52" height="54" rx="8"/></g>
+    </g></g>
+    <g id="plank">
+      <rect x="-410" y="0" width="820" height="26" rx="13" fill="#ff7a5c"/>
+      <g fill="#ffd166" stroke-width="5"><rect x="-402" y="4" width="46" height="18" rx="9"/><rect x="356" y="4" width="46" height="18" rx="9"/></g>
+      <path d="M-46 2v-34M-60-34h28M46 2v-34M32-34h28" fill="none" stroke-width="16" stroke-linecap="round"/>
+      <path d="M-46 0v-34M-60-34h28M46 0v-34M32-34h28" fill="none" stroke="#8c6cf0" stroke-width="7" stroke-linecap="round"/>
+    </g>
+    <path d="M-26 22Q0-6 26 22L78 122q4 12-10 12H-68q-14 0-10-12z" fill="#ffd93b"/>
+    <circle cy="14" r="7" fill="#fffdf8" stroke-width="5"/>
+    <g stroke="none"><g fill="#fff" stroke="#2d2440" stroke-width="4"><circle cx="-19" cy="72" r="14"/><circle cx="19" cy="72" r="14"/></g>
+      <g id="eyes" fill="#2d2440"><circle cx="-19" cy="73" r="7"/><circle cx="19" cy="73" r="7"/></g>
+      <g fill="#ff8fab"><ellipse cx="-42" cy="96" rx="9" ry="6"/><ellipse cx="42" cy="96" rx="9" ry="6"/></g>
+      <path d="M-15 98q15 15 30 0" fill="none" stroke="#2d2440" stroke-width="6" stroke-linecap="round"/></g>
+  </g>
+  <g id="people"></g>
+  <g id="fx"></g>
+</svg>
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">=</i><span class="say" id="hintText">Tap the heavier side, then make it balance</span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+</div>
+<button class="ask" id="ask" type="button" aria-label="Say it again">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g></svg>
+  <span id="askText"></span>
+</button>
+<button class="same" id="same" type="button" aria-label="They are the same" hidden><i aria-hidden="true"></i><span>Same</span></button>
+<p id="live" aria-live="polite" style="position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)"></p>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+  'use strict';
+
+  const FRIENDS = [
+    {"id":"turtle","label":"Baby turtle","vb":"171 290 511 256","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#5fd3b0\" d=\"M240 452 196 448q-8 4 0 10l46 16z\"/><path fill=\"#46b996\" d=\"M268 462c-34 4-66 24-84 46-8 12 4 22 18 16 30-12 62-28 86-46z\"/><path fill=\"#46b996\" d=\"M500 460c30-4 62 6 88 26 10 8 2 20-10 16-30-8-58-18-82-30z\"/><path fill=\"#5fd3b0\" d=\"M478 456c14-24 32-46 48-60-10-50 24-98 76-96 52 2 78 52 68 92-8 34-40 56-74 58-22 2-40-4-56-14-14 10-30 20-44 30z\"/><path fill=\"#ffe28a\" d=\"M222 446q153 52 306 0q14 22-6 32q-147 46-294 0q-20-10-6-32z\"/><path fill=\"#ff9f43\" d=\"M222 446c0-140 306-140 306 0q-153 40-306 0z\"/><path fill=\"#ffd43b\" d=\"M338 340h76l32 46-28 46h-84l-28-46z\"/><path fill=\"#ffd43b\" d=\"M296 356 324 386 300 434q-28-2-56-10c2-30 22-56 52-68z\"/><path fill=\"#ffd43b\" d=\"M454 356 426 386 450 434q28-2 56-10c-2-30-22-56-52-68z\"/><path fill=\"#5fd3b0\" d=\"M452 466c40-10 96 14 126 50 10 12-2 24-16 18-36-12-76-24-108-40z\"/><ellipse fill=\"#ff8fab\" cx=\"600\" cy=\"398\" rx=\"17\" ry=\"10\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"626\" cy=\"362\" rx=\"14\" ry=\"17\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"631\" cy=\"355\" r=\"5.5\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"622\" cy=\"370\" r=\"2.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M636 398q14 12 28-2\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"664\" cy=\"368\" r=\"2.6\"/></g>","sea":true},
+    {"id":"brachiosaurus","label":"Brachiosaurus","vb":"55 90 618 468","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#58b86a\" d=\"M282 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#58b86a\" d=\"M452 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M436 372c34-60 66-136 80-206h58c-6 86-36 172-80 252z\"/><path fill=\"#7ed957\" d=\"M505 160c-5-40 25-60 60-56 20-8 45-4 55 8 30 4 48 24 42 44-6 20-42 28-82 26-35 0-68-2-75-22z\"/><path fill=\"#7ed957\" d=\"M262 398c-70 10-122 40-192 72-10 6-4 18 8 14 72-14 142-24 202-34z\"/><ellipse fill=\"#7ed957\" cx=\"380\" cy=\"410\" rx=\"136\" ry=\"82\"/><path fill=\"#7ed957\" d=\"M300 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M440 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M314 548v-10M325 548v-10M336 548v-10M454 548v-10M465 548v-10M476 548v-10\"/><circle fill=\"#4fae4a\" cx=\"342\" cy=\"368\" r=\"17\"/><circle fill=\"#4fae4a\" cx=\"396\" cy=\"352\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"296\" cy=\"398\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"430\" cy=\"384\" r=\"10\"/><ellipse fill=\"#ff8fab\" cx=\"594\" cy=\"160\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"604\" cy=\"132\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"608\" cy=\"127\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M622 160q12 8 24-4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"650\" cy=\"134\" r=\"2.6\"/></g>"},
+    {"id":"triceratops","label":"Triceratops","vb":"79 209 589 349","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e88f2e\" d=\"M286 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#e88f2e\" d=\"M466 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M252 398c-70 12-120 40-160 70-8 8 2 18 12 12 46-16 106-26 166-36z\"/><ellipse fill=\"#ffab4c\" cx=\"372\" cy=\"402\" rx=\"146\" ry=\"88\"/><path fill=\"#b48cf2\" d=\"M620 330A21 21 0 0 1 609 373A21 21 0 0 1 580 406A21 21 0 0 1 539 421A21 21 0 0 1 495 416A21 21 0 0 1 459 391A21 21 0 0 1 439 352A21 21 0 0 1 439 308A21 21 0 0 1 459 269A21 21 0 0 1 495 244A21 21 0 0 1 539 239A21 21 0 0 1 580 254A21 21 0 0 1 609 287A21 21 0 0 1 620 330z\"/><circle fill=\"#ffd84d\" cx=\"464\" cy=\"320\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"480\" cy=\"284\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"512\" cy=\"264\" r=\"11\"/><path fill=\"#fff6dc\" d=\"M506 318c4-30 18-56 42-78-2 30-6 56-14 82z\"/><path fill=\"#fff6dc\" d=\"M538 322c10-32 28-60 54-82-4 30-12 60-24 88z\"/><path fill=\"#ffab4c\" d=\"M480 330c20-30 80-30 110 0 25 20 50 45 65 70 10 20-5 40-30 38-35-2-85-8-115-28-25-18-40-55-30-80z\"/><path fill=\"#fff6dc\" d=\"M620 372c4-18 12-30 26-40 0 18-2 32-8 46z\"/><path fill=\"#ffab4c\" d=\"M304 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M464 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M318 548v-10M330 548v-10M342 548v-10M478 548v-10M490 548v-10M502 548v-10\"/><circle fill=\"#e07b12\" cx=\"330\" cy=\"356\" r=\"16\"/><circle fill=\"#e07b12\" cx=\"384\" cy=\"342\" r=\"11\"/><circle fill=\"#e07b12\" cx=\"280\" cy=\"392\" r=\"12\"/><circle fill=\"#e07b12\" cx=\"400\" cy=\"384\" r=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"574\" cy=\"398\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"362\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"357\" r=\"4.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M600 412q14 9 28 0\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"644\" cy=\"398\" r=\"2.6\"/></g>"},
+    {"id":"stegosaurus","label":"Stegosaurus","vb":"49 235 634 323","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#ffb3c4\" d=\"M252 381 231 365 201 374 208 405 232 415z\"/><path fill=\"#ff7a9c\" d=\"M289 342 272 312 233 305 227 344 249 370z\"/><path fill=\"#ffb3c4\" d=\"M348 321 345 280 307 253 281 291 293 331z\"/><path fill=\"#ff7a9c\" d=\"M417 323 429 283 403 245 365 272 362 313z\"/><path fill=\"#ffb3c4\" d=\"M476 349 497 322 488 284 450 293 435 323z\"/><path fill=\"#ff7a9c\" d=\"M520 393 543 381 547 349 517 343 497 360z\"/><path fill=\"#fff6dc\" d=\"M96 404 76 360l40 34z\"/><path fill=\"#fff6dc\" d=\"M132 412l-8-50 32 42z\"/><path fill=\"#5f9ae6\" d=\"M262 430h44v96q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#5f9ae6\" d=\"M488 430h44v96q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#7fb7ff\" d=\"M232 418c-60 0-110-8-162-24-12-4-16 12-4 18 54 28 114 42 176 46z\"/><path fill=\"#7fb7ff\" d=\"M520 398c40 0 70 10 92 22l-12 36c-20-4-40-6-70-4z\"/><path fill=\"#7fb7ff\" d=\"M210 460c-10-130 120-160 210-145 80 15 140 65 140 145z\"/><path fill=\"#7fb7ff\" d=\"M585 405c25-15 65-10 83 10 12 15 0 35-20 37-28 4-53-2-63-12-10-10-10-25 0-35z\"/><path fill=\"#7fb7ff\" d=\"M282 446h52v90q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"#7fb7ff\" d=\"M470 446h52v90q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M296 548v-10M308 548v-10M320 548v-10M484 548v-10M496 548v-10M508 548v-10\"/><circle fill=\"#4f8ee8\" cx=\"330\" cy=\"380\" r=\"15\"/><circle fill=\"#4f8ee8\" cx=\"400\" cy=\"360\" r=\"11\"/><circle fill=\"#4f8ee8\" cx=\"460\" cy=\"400\" r=\"13\"/><circle fill=\"#4f8ee8\" cx=\"270\" cy=\"420\" r=\"10\"/><ellipse fill=\"#ff8fab\" cx=\"630\" cy=\"438\" rx=\"10\" ry=\"6\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"628\" cy=\"418\" rx=\"7\" ry=\"9\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"631\" cy=\"414\" r=\"3\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M646 440q8 6 16-2\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"662\" cy=\"420\" r=\"2.2\"/></g>"},
+    {"id":"monkey","label":"Monkey","vb":"252 117 306 472","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#b9824f\" d=\"M466 436c70 0 94-50 76-90-12-26-46-24-48 0-1 12 14 16 18 6 2-8 14-6 16 6 10 34-14 62-62 62z\"/><ellipse fill=\"#b9824f\" cx=\"400\" cy=\"400\" rx=\"82\" ry=\"90\"/><ellipse fill=\"#f6d7b0\" cx=\"400\" cy=\"416\" rx=\"50\" ry=\"58\"/><path fill=\"#b9824f\" d=\"M344 470c-6 40-8 70-4 90h44c0-24 2-50 8-80zM456 470c6 40 8 70 4 90h-44c0-24-2-50-8-80z\"/><ellipse fill=\"#f6d7b0\" cx=\"352\" cy=\"562\" rx=\"30\" ry=\"16\"/><ellipse fill=\"#f6d7b0\" cx=\"448\" cy=\"562\" rx=\"30\" ry=\"16\"/><path fill=\"#b9824f\" d=\"M334 352c-34 30-46 80-42 122h30c-2-34 6-70 30-96zM466 352c34 30 46 80 42 122h-30c2-34-6-70-30-96z\"/><circle fill=\"#f6d7b0\" cx=\"307\" cy=\"480\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"493\" cy=\"480\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"300\" cy=\"226\" r=\"38\"/><circle fill=\"#b9824f\" cx=\"500\" cy=\"226\" r=\"38\"/><circle fill=\"#f6d7b0\" cx=\"300\" cy=\"226\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"500\" cy=\"226\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"400\" cy=\"236\" r=\"96\"/><path fill=\"#f6d7b0\" d=\"M400 196c36-34 84-14 72 30 20 34 2 84-72 86-74-2-92-52-72-86-12-44 36-64 72-30z\"/><ellipse fill=\"#ff8fab\" cx=\"350\" cy=\"276\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#ff8fab\" cx=\"450\" cy=\"276\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"372\" cy=\"234\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"376\" cy=\"229\" r=\"4\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"428\" cy=\"234\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"432\" cy=\"229\" r=\"4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"392\" cy=\"262\" r=\"3\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"408\" cy=\"262\" r=\"3\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M376 280q24 20 48 0\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M392 140q8-18 22-12\"/></g>"},
+    {"id":"bear","label":"Bear","vb":"233 120 333 450","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><ellipse fill=\"#c48a5a\" cx=\"400\" cy=\"430\" rx=\"112\" ry=\"106\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"450\" rx=\"66\" ry=\"66\"/><ellipse fill=\"#c48a5a\" cx=\"298\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(24 298 420)\"/><ellipse fill=\"#c48a5a\" cx=\"502\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(-24 502 420)\"/><path fill=\"#ffb938\" d=\"M352 444c0-16 96-16 96 0 18 20 20 70-6 92-24 14-60 14-84 0-26-22-24-72-6-92z\"/><path fill=\"#ffd84d\" d=\"M352 444c0-16 96-16 96 0l-2 14c-8 6-12 2-14 14-4 10-14 8-14-2-2-8-12-8-16 0-4 14-16 14-18 2-2-10-10-12-18-6-8 4-12-6-14-22z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M372 508h56\"/><ellipse fill=\"#c48a5a\" cx=\"326\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#c48a5a\" cx=\"474\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#f3d2a8\" cx=\"326\" cy=\"532\" rx=\"22\" ry=\"15\"/><ellipse fill=\"#f3d2a8\" cx=\"474\" cy=\"532\" rx=\"22\" ry=\"15\"/><circle fill=\"#c48a5a\" cx=\"318\" cy=\"168\" r=\"38\"/><circle fill=\"#c48a5a\" cx=\"482\" cy=\"168\" r=\"38\"/><circle fill=\"#f3d2a8\" cx=\"318\" cy=\"168\" r=\"19\"/><circle fill=\"#f3d2a8\" cx=\"482\" cy=\"168\" r=\"19\"/><circle fill=\"#c48a5a\" cx=\"400\" cy=\"240\" r=\"100\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"282\" rx=\"50\" ry=\"38\"/><ellipse fill=\"#2d2440\" cx=\"400\" cy=\"266\" rx=\"18\" ry=\"12\"/><ellipse fill=\"#ff8fab\" cx=\"334\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"466\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"362\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"366\" cy=\"221\" r=\"4\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"438\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"442\" cy=\"221\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M400 278v12M380 296q20 16 40 0\"/></g>"},
+    {"id":"parasaurolophus","label":"Parasaurolophus","vb":"45 166 605 384","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e8b84d\" d=\"M300 430h40v96q0 12-12 12h-18q-12 0-10-12z\"/><path fill=\"#e8b84d\" d=\"M476 420c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z\"/><path fill=\"#ffd166\" d=\"M250 380c-70 0-130 20-190 60-10 8-2 20 10 16 60-16 130-26 190-26z\"/><path fill=\"#ffd166\" d=\"M440 380c30-40 50-80 60-110l50 10c-10 50-30 100-60 140z\"/><path fill=\"#ff7a9c\" d=\"M504 238c-30-36-70-56-112-62-16-2-20 18-6 22 44 4 84 26 112 62z\"/><path fill=\"#ffd166\" d=\"M490 270c-5-35 25-55 55-50 25 5 45 20 65 30 30 10 40 32 22 42-22 8-62 8-92 6-30-2-48-8-50-28z\"/><ellipse fill=\"#ffd166\" cx=\"360\" cy=\"400\" rx=\"136\" ry=\"82\"/><path fill=\"#f4a23c\" d=\"M300 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#f4a23c\" d=\"M360 318c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#f4a23c\" d=\"M420 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#ffd166\" d=\"M276 430h72v98q0 12-12 12h-48q-12 0-12-12z\"/><path fill=\"#ffd166\" d=\"M456 436c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M294 540v-10M312 540v-10M330 540v-10\"/><ellipse fill=\"#ff8fab\" cx=\"568\" cy=\"276\" rx=\"12\" ry=\"7\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"560\" cy=\"246\" rx=\"9\" ry=\"11\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"563\" cy=\"242\" r=\"3.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M596 284q16 6 30-4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"632\" cy=\"268\" r=\"2.6\"/></g>"},
+    {"id":"elephant","label":"Elephant","vb":"162 202 528 356","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#9aa6c2\" d=\"M240 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#9aa6c2\" d=\"M420 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M214 360c-20 10-30 30-34 56l8 2c4-20 12-36 28-46z\"/><path fill=\"#b8c2d9\" d=\"M176 410c-6 8-6 20 2 26 8-4 12-14 10-24z\"/><ellipse fill=\"#b8c2d9\" cx=\"350\" cy=\"380\" rx=\"148\" ry=\"104\"/><path fill=\"#b8c2d9\" d=\"M262 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M402 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M276 548v-10M290 548v-10M304 548v-10M416 548v-10M430 548v-10M444 548v-10\"/><path fill=\"#b8c2d9\" d=\"M600 320c26 30 34 70 32 110 0 22 22 30 34 14l14 10c-14 34-70 32-72-18-2-36-8-60-36-84z\"/><circle fill=\"#b8c2d9\" cx=\"540\" cy=\"296\" r=\"84\"/><path fill=\"#fffaf0\" d=\"M584 352c14 16 32 18 46 10-18-2-30-10-38-20z\"/><path fill=\"#b8c2d9\" d=\"M490 230c-50-20-100 10-100 70s50 100 100 80c30-12 40-50 36-80-4-34-10-60-36-70z\"/><path fill=\"#ffc4d0\" d=\"M488 256c-30-10-64 10-64 46s32 62 62 50c18-8 24-32 22-50-2-22-4-40-20-46z\"/><ellipse fill=\"#ff8fab\" cx=\"576\" cy=\"320\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"282\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"277\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M556 340q12 10 26 4\"/></g>"}
+  ];
+
+  const INK = 'stroke="#2d2440" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"';
+  const DUCK = `<g ${INK}><g fill="#ff9a2e"><path d="M48 88v10l-8 6h20l-4-6V88zM70 88v10l-8 6h20l-4-6V88z"/></g>
+    <path fill="#ffd93b" d="M10 52C20 58 30 56 40 50 48 44 56 46 62 48 52 34 58 8 82 8 104 8 110 30 101 44 97 50 100 56 100 64 98 84 80 94 58 94 32 94 10 82 10 52z"/>
+    <path fill="#ffbf1f" d="M34 62c10 6 24 4 34-2 2 14-6 24-18 24-10 0-16-10-16-22z"/><path fill="#ff9a2e" d="M100 26c8-2 14 1 17 5-4 6-11 9-19 7z"/><path fill="none" d="M80 8q-4-7 3-9M83 8q2-5 7-5"/></g>
+    <circle cx="87" cy="27" r="5" fill="#2d2440"/><circle cx="88.5" cy="25" r="1.8" fill="#fff"/><ellipse cx="82" cy="39" rx="6" ry="4" fill="#ff7a9c" opacity=".6"/>`;
+  const FACE = (x, y) => `<g fill="#2d2440"><circle cx="${x - 14}" cy="${y}" r="4.5"/><circle cx="${x + 14}" cy="${y}" r="4.5"/><path fill="none" ${INK} stroke-width="4" d="M${x - 7} ${y + 9}q7 7 14 0"/></g>`;
+  const BALLOON = `<path d="M50 112q-10 22 0 38t0 40" fill="none" ${INK} stroke-width="3.5"/><path ${INK} fill="#ff6b8b" d="M50 4C80 4 96 28 96 54 96 84 70 106 50 108 30 106 4 84 4 54 4 28 20 4 50 4zM42 118l8-11 8 11z"/><path d="M22 44q3-18 17-24" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".8"/>${FACE(50, 60)}`;
+  const BALL = `<g ${INK}><circle cx="80" cy="80" r="75" fill="#fffdf8"/><path fill="#4cb8f0" d="M80 5C50 20 38 50 80 80 60 40 60 20 80 5zM80 5A75 75 0 0 0 8 60Q40 50 80 80 34 50 80 5z"/><path fill="#ffc94d" d="M80 80Q120 50 152 60A75 75 0 0 0 80 5q36 34 0 75z"/><path fill="#ff6b8b" d="M80 80q10 50 48 53A75 75 0 0 0 152 60Q118 56 80 80z"/><path fill="#7ed957" d="M80 80Q36 92 32 138A75 75 0 0 1 8 60Q44 54 80 80z"/><circle cx="80" cy="80" r="75" fill="none"/><circle cx="80" cy="80" r="12" fill="#fffdf8"/></g>`;
+  const ROCK = `<path ${INK} fill="#a9a6bd" d="M6 78Q2 54 20 38 30 12 58 8 88 0 104 28 126 44 122 74 120 92 102 92H22Q8 92 6 78z"/><path d="M30 42q8-18 26-22M100 40q8 8 9 20" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".6"/><path d="M20 72l12 6M92 78l14-6" ${INK} stroke-width="4" opacity=".4"/>${FACE(66, 52)}`;
+  const MELON = `<ellipse cx="80" cy="54" rx="75" ry="50" ${INK} fill="#5cc46a"/><path d="M34 16q-14 38 0 76M66 6q-10 48 0 96M98 6q10 48 0 96M128 18q12 36 0 72" fill="none" stroke="#2f8f49" stroke-width="9" stroke-linecap="round"/><ellipse cx="80" cy="54" rx="75" ry="50" ${INK} fill="none"/><path d="M82 5q-2-10 8-12" fill="none" ${INK}/>`;
+
+  // Everyone who can sit on the seesaw. kg is a toddler-sized weight: a duck is 1, and things full of air are 0.
+  // w = width on the plank. Someone small can sit on top: back = how high the back is (part of the height),
+  // bx = where its middle is and bw = how wide it is (parts of the width).
+  const hero = id => { const f = FRIENDS.find(f => f.id === id); return { vb: f.vb, svg: f.svg }; };
+  const KINDS = {
+    balloon: { kg: 0, w: 82, one: 'balloon', vb: '0 0 100 190', svg: BALLOON, back: 0 },
+    ball: { kg: 0, w: 150, one: 'beach ball', vb: '0 0 160 158', svg: BALL, back: .96, bx: 0, bw: .7 },
+    duck: { kg: 1, w: 82, one: 'duck', vb: '0 0 120 106', svg: DUCK, back: .9, bx: .1, bw: .9 },
+    turtle: { kg: 2, w: 132, one: 'turtle', ...hero('turtle'), back: .8, bx: -.1, bw: .75 },
+    melon: { kg: 2, w: 130, one: 'watermelon', vb: '0 0 160 106', svg: MELON, back: .95, bx: 0, bw: .8 },
+    monkey: { kg: 3, w: 98, one: 'monkey', ...hero('monkey'), back: .94, bx: 0, bw: .95 },
+    rock: { kg: 4, w: 112, one: 'rock', vb: '0 0 128 95', svg: ROCK, back: .93, bx: 0, bw: .9 },
+    bear: { kg: 6, w: 146, one: 'bear', ...hero('bear'), back: .92, bx: 0, bw: .7 },
+    para: { kg: 8, w: 250, one: 'parasaurolophus', ...hero('parasaurolophus'), back: .6, bx: -.02, bw: .5 },
+    stego: { kg: 9, w: 258, one: 'stegosaurus', ...hero('stegosaurus'), back: .9, bx: 0, bw: .4 },
+    trike: { kg: 10, w: 266, one: 'triceratops', ...hero('triceratops'), back: .69, bx: -.12, bw: .46 },
+    elephant: { kg: 12, w: 290, one: 'elephant', ...hero('elephant'), back: .78, bx: -.18, bw: .5 },
+    brachio: { kg: 15, w: 300, one: 'brachiosaurus', ...hero('brachiosaurus'), back: .48, bx: -.05, bw: .42 },
+  };
+  for (const k of Object.values(KINDS)) {
+    k.box = k.vb.split(' ').map(Number);
+    k.h = k.w * k.box[3] / k.box[2];
+  }
+
+  // Rounds: the first ones in order, then the rest shuffled, over and over. "3 monkey" is three monkeys.
+  // The ones that weigh the same only come once the "same" button is there (from round 5).
+  const FIRST = ['elephant / 2 duck', 'bear / monkey', 'rock / ball', 'elephant / 3 monkey'];
+  const MORE = ['monkey / turtle', 'trike / elephant', 'brachio / elephant', 'duck / 3 balloon', 'melon / duck', 'turtle / ball', 'stego / bear',
+    'para / bear', '2 turtle / monkey', '3 duck / turtle', '2 monkey / bear', '2 turtle / 4 duck', 'melon / turtle', '2 bear / elephant',
+    'rock / 4 duck', '2 rock / bear', 'brachio / 4 monkey', 'trike / bear', 'rock / balloon', 'melon / 2 ball', '5 duck / monkey',
+    'stego / 2 monkey', 'para / 3 turtle', 'elephant / 5 duck', 'brachio / 2 bear', 'rock / monkey', 'elephant / 3 rock', 'bear / 3 turtle'];
+
+  const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+  const Cap = t => t[0].toUpperCase() + t.slice(1);
+  const many = (kind, n) => `${WORDS[n]} ${KINDS[kind].one}${n === 1 ? '' : 's'}`;
+  const a = kind => (/^[aeiou]/.test(KINDS[kind].one) ? 'an ' : 'a ') + KINDS[kind].one;
+
+  const $ = id => document.getElementById(id);
+  const world = $('world'), ask = $('ask'), same = $('same'), people = $('people'), fx = $('fx');
+  const soundBtn = $('soundBtn'), fsBtn = $('fsBtn');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = a => a[Math.random() * a.length | 0];
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('seesaw-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine') {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  const plip = () => { tone(520, 0, .1, .1); tone(780, .07, .12, .08); };
+  // The heavier, the deeper.
+  const thump = kg => { const f = 210 / (1 + kg * .16); tone(f, 0, .2, .3); tone(f * .6, .02, .28, .26); };
+  const drum = () => { for (let k = 0; k < 9; k++) tone(150, k * .11, .08, .06 + k * .012, 'triangle'); };
+  const whistle = () => { for (let k = 0; k < 14; k++) tone(900 - k * 42, k * .045, .07, .07); };
+  const fanfare = () => [0, 4, 7, 12, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .13, .5, .12));
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // Words wait their turn, so every number is heard even when taps come fast.
+  // fresh = true drops whatever is still waiting (never the word being said).
+  let line = [], talking = false, watchdog = 0;
+  function say(text, fresh = false, rate = .85) {
+    if (!soundOn || !canSpeak) return;
+    if (fresh) line = [];
+    line.push([text, rate]);
+    if (!talking) next();
+  }
+  function next() {
+    const item = line.shift();
+    talking = !!item;
+    if (!item) return;
+    let over = false;
+    const done = () => { if (over) return; over = true; clearTimeout(watchdog); next(); };
+    try {
+      const u = new SpeechSynthesisUtterance(item[0]);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = item[1];
+      u.pitch = 1.2;
+      u.onstart = () => { heard = true; };
+      u.onend = u.onerror = done;
+      watchdog = setTimeout(done, 1200 + item[0].length * 120); // some phones forget to say "done"
+      speechSynthesis.speak(u);
+    } catch { done(); }
+  }
+  function hush() { line = []; talking = false; clearTimeout(watchdog); if (canSpeak) { try { speechSynthesis.cancel(); } catch {} } }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on) hush();
+    try { localStorage.setItem('seesaw-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) request(); });
+
+  // Browsers keep the voice quiet until the first tap, so the first request may go unheard: say it then.
+  let heard = false;
+  addEventListener('pointerup', () => { wake(); if (!heard && /come|guess/.test(round.phase)) { hush(); request(); } heard = true; }, { capture: true, once: true });
+
+  // ---------- Where everything goes, in screen pixels ----------
+  // The seesaw has its own units: 0,0 is the top of the plank in the middle, the plank is 820 long,
+  // and the ground is LEG below it. S turns those units into pixels.
+  const HALF = 410, LEG = 132, SEAT = [58, 398], MOST = 14; // MOST = how far it tips, in degrees
+  let W = 0, H = 0, S = 1, X0 = 0, Y0 = 0, ground = 0;
+  function layout() {
+    W = innerWidth; H = innerHeight;
+    const tall = H > W, top = tall ? 140 : H < 500 ? 56 : 84, above = 330, front = tall ? 150 : 165;
+    S = Math.min((W - 12) / (HALF * 2 + 20), (H - top) / (above + LEG + front), 1.5);
+    const spare = H - top - (above + LEG + front) * S;
+    X0 = W / 2;
+    Y0 = Math.round(top + above * S + spare * (tall ? .42 : .5));
+    ground = Y0 + LEG * S;
+    world.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const u = Math.min(1.4, Math.max(.6, Math.min(W, H) / 700)), hill = ground - 60 * S;
+    const cloud = (x, y, s, c) => `<g class="cloud ${c}"><path transform="translate(${x} ${y}) scale(${s})" d="M-50 20c-22 0-24-32-2-35 3-22 34-28 45-11 11-21 47-17 50 7 22 0 26 32 3 36z" fill="#fff" stroke="#2d2440" stroke-width="4" stroke-linejoin="round"/></g>`;
+    const tuft = (x, y) => `<path d="M${x} ${y}l6-12 6 12" fill="none" stroke="#5fae55" stroke-width="3" stroke-linecap="round"/>`;
+    const flower = (x, y, c) => `<g transform="translate(${x} ${y}) scale(${u})" stroke="#2d2440" stroke-width="2.5"><path d="M0 0v18" stroke="#4d9a45" stroke-width="4"/><g fill="${c}"><circle cx="-6" cy="-3" r="5.5"/><circle cx="6" cy="-3" r="5.5"/><circle cx="-4" cy="5" r="5.5"/><circle cx="4" cy="5" r="5.5"/><circle cy="-8" r="5.5"/></g><circle r="4" fill="#ffd93b"/></g>`;
+    const tree = (x, s) => `<g transform="translate(${x} ${hill + 14 * S}) scale(${s})" stroke="#2d2440" stroke-width="5" stroke-linejoin="round"><path d="M-10 0V-60H10V0z" fill="#b9824f"/><path d="M0-172c34 0 54 24 46 50 22 14 12 56-22 54-14 14-36 14-48 0-34 2-44-40-22-54-8-26 12-50 46-50z" fill="#6cc65c"/></g>`;
+    $('back').innerHTML = `<rect width="${W}" height="${H}" fill="url(#sky)"/>` +
+      `<circle cx="${W * .9}" cy="${(tall ? 160 : 96) + 34 * u}" r="${36 * u}" fill="#ffd93b" stroke="#2d2440" stroke-width="4"/>` +
+      cloud(W * .15, Y0 * (tall ? .5 : .34), u * .9, '') + cloud(W * .62, Y0 * .3, u * .7, 'b') +
+      `<path d="M-10 ${hill}Q${W * .22} ${hill - 90 * u} ${W * .5} ${hill - 10}T${W + 10} ${hill - 30}V${H}H-10z" fill="#b9ecaa"/>` + (tall ? '' : tree(W * .06, u * .95) + tree(W * .95, u * .8)) +
+      `<path d="M-10 ${hill + 18 * S}Q${W * .3} ${hill - 12 * S} ${W * .6} ${hill + 14 * S}T${W + 10} ${hill + 6 * S}V${H + 10}H-10z" fill="#9be48a"/>` +
+      `<ellipse cx="${X0}" cy="${ground + 4 * S}" rx="${430 * S}" ry="${26 * S}" fill="#7fcf6f"/>` +
+      [.05, .3, .73, .93].map((x, i) => tuft(W * x, ground + (H - ground) * [.75, .45, .85, .35][i])).join('') +
+      flower(W * .04, ground + (H - ground) * .3, '#ff9ec4') + flower(W * .965, ground + (H - ground) * .7, '#b79bff') + flower(W * .1, H - 26, '#fff');
+    $('stand').setAttribute('transform', `translate(${X0} ${Y0}) scale(${S})`);
+    if (round) { seat(); lineUp(); actors.forEach(p => { if (!p.hop && !p.drag) settle(p); }); }
+  }
+
+  // ---------- The seesaw ----------
+  let angle = 0, speed = 0, target = 0, held = true, posts = 1;
+  // From the seesaw's units to the screen, with the plank tipped.
+  function onPlank(x, y) {
+    const r = angle * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+    return [X0 + S * (x * c - y * s), Y0 + S * (x * s + y * c)];
+  }
+  const weight = side => actors.reduce((sum, p) => sum + (p.side === side ? KINDS[p.kind].kg : 0), 0);
+  const lean = () => weight(1) - weight(-1); // more than 0: the right side is heavier
+  function weigh() {
+    const d = lean();
+    target = d ? Math.sign(d) * (5 + (MOST - 5) * Math.min(1, (Math.abs(d) - 1) / 8)) : 0;
+  }
+
+  // ---------- Everyone on it ----------
+  // p: { kind, side: -1 left, 1 right, 0 waiting on the grass, helper, x, y, r, k (size), hop, drag }
+  let actors = [];
+  function add(kind, side, helper) {
+    const k = KINDS[kind], el = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    el.setAttribute('class', 'who' + (helper ? ' helper' : ''));
+    el.innerHTML = `<g class="turn"><g class="body"><svg x="${-k.w / 2}" y="${-k.h}" width="${k.w}" height="${k.h}" viewBox="${k.vb}" overflow="visible">${k.svg}</svg></g></g>`;
+    el.querySelector('.body').style.animationDelay = (-Math.random() * 2).toFixed(2) + 's';
+    people.appendChild(el);
+    const p = { kind, side, helper, el, x: 0, y: 0, r: 0, k: S, sx: 0, sy: 0, gx: 0, gy: 0, gk: S };
+    actors.push(p);
+    return p;
+  }
+
+  // Find a seat for everyone on each side: along the plank first, then on somebody's back.
+  function seat() {
+    for (const side of [-1, 1]) {
+      const all = actors.filter(p => p.side === side), nodes = [];
+      const plank = { room: SEAT[1] - SEAT[0], used: 0, kids: [], top: 0 };
+      const rank = p => (p.kind === 'balloon' ? 1 : 0) + (p.helper ? 2 : 0); // helpers come last, so nobody already seated has to move
+      all.map((p, i) => [p, i]).sort((m, n) => rank(m[0]) - rank(n[0]) || (m[0].order || 0) - (n[0].order || 0) || m[1] - n[1]).forEach(([p]) => {
+        const k = KINDS[p.kind], node = { p, room: k.w * k.bw, used: 0, kids: [], top: 0 };
+        let on = plank;
+        if (plank.used + k.w > plank.room) {
+          const free = nodes.filter(n => n.p.kind !== 'balloon').sort((m, n) => m.top - n.top);
+          on = free.find(n => n.used + k.w <= n.room * 1.12) || free.find(n => !n.kids.length) || free[0] || plank;
+        }
+        on.kids.push(node); on.used += k.w;
+        node.top = on.top + k.h * k.back;
+        nodes.push(node);
+      });
+      const put = (n, mid, y) => {
+        let x = mid - n.used / 2;
+        n.kids.forEach(c => {
+          const k = KINDS[c.p.kind];
+          c.p.sx = x + k.w / 2; c.p.sy = -y; x += k.w;
+          put(c, c.p.sx - side * (k.bx || 0) * k.w, y + k.h * k.back);
+        });
+      };
+      put(plank, side * (SEAT[0] + SEAT[1]) / 2, 0);
+    }
+  }
+  // The helpers wait in a row on the grass in front, as big as they fit. Each keeps its own spot.
+  function lineUp() {
+    const crew = actors.filter(p => p.helper), n = crew.length;
+    if (!n) return;
+    const room = H - ground - 14 * S - 12, gap = 14;
+    let best = null;
+    for (let rows = 1; rows <= 2; rows++) {
+      const per = Math.ceil(n / rows), lines = Array.from({ length: rows }, (_, r) => crew.slice(r * per, r * per + per));
+      const wide = Math.max(...lines.map(l => l.reduce((s, p) => s + KINDS[p.kind].w + gap, 0))), high = lines.map(l => Math.max(0, ...l.map(p => KINDS[p.kind].h)));
+      const k = Math.min((W - 24) / wide, room / (high.reduce((s, h) => s + h, 0) + (rows - 1) * 10), S * 2.6, 1.7);
+      if (!best || k > best.k * 1.15) best = { k, lines, high };
+    }
+    const { k, lines, high } = best, full = (high.reduce((s, h) => s + h, 0) + (lines.length - 1) * 10) * k;
+    let y = ground + 14 * S + (room - full) / 2;
+    lines.forEach((l, r) => {
+      y += high[r] * k;
+      let x = W / 2 - l.reduce((s, p) => s + KINDS[p.kind].w + gap, 0) * k / 2;
+      l.forEach(p => { const w = (KINDS[p.kind].w + gap) * k; p.gx = x + w / 2; p.gy = y; p.gk = k; x += w; });
+      y += 10 * k;
+    });
+  }
+  // Where someone belongs right now: on the plank (which may be moving) or on the grass.
+  function home(p) {
+    if (!p.side) return { x: p.gx, y: p.gy, r: 0, k: p.gk };
+    const [x, y] = onPlank(p.sx, p.sy);
+    return { x, y, r: angle, k: S };
+  }
+  function settle(p) { Object.assign(p, home(p)); }
+  function hop(p, ms = 620, wait = 0, land) {
+    p.hop = { x: p.x, y: p.y, k: p.k, t0: performance.now() + wait, ms, land };
+    people.appendChild(p.el); // in front while flying
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(.05, (now - last) / 1000);
+    last = now;
+    // A springy plank: it swings past, wobbles and comes to rest.
+    const aim = held ? 0 : target;
+    for (let i = 0; i < 4; i++) {
+      speed += ((aim - angle) * (held ? 160 : 34) - speed * (held ? 20 : calm ? 11 : 4.2)) * dt / 4;
+      angle += speed * dt / 4;
+      const end = MOST + 1.2; // the end of the plank bumps on the grass
+      if (Math.abs(angle) > end) { angle = Math.sign(angle) * end; speed *= -.35; }
+    }
+    posts += ((held ? 1 : 0) - posts) * Math.min(1, dt * 9);
+    $('plank').setAttribute('transform', `rotate(${angle.toFixed(2)})`);
+    $('posts').setAttribute('transform', `translate(0 ${((1 - posts) * 125).toFixed(1)})`);
+    $('eyes').setAttribute('transform', `translate(${(angle * .55).toFixed(2)} ${(Math.abs(angle) * .15).toFixed(2)})`);
+    for (const p of actors) {
+      if (!p.drag) {
+        const h = home(p);
+        if (p.hop) {
+          const t = Math.max(0, Math.min(1, (now - p.hop.t0) / p.hop.ms)), up = Math.max(70 * S, Math.abs(p.hop.y - h.y) * .25 + 60 * S);
+          p.x = p.hop.x + (h.x - p.hop.x) * t;
+          p.y = p.hop.y + (h.y - p.hop.y) * t - Math.sin(Math.PI * t) * up;
+          p.k = p.hop.k + (h.k - p.hop.k) * t;
+          p.r = h.r * t;
+          if (t >= 1) { const land = p.hop.land; p.hop = null; land?.(); }
+        } else {
+          const e = Math.min(1, dt * 14); // slide over when a neighbour needs room
+          p.lx = p.lx === undefined || !p.side ? h.x : p.lx + (h.x - p.lx) * e;
+          Object.assign(p, h);
+          if (p.side) p.x = p.lx;
+        }
+        if (p.hop || p.drag) p.lx = undefined;
+      }
+      p.el.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${p.r.toFixed(2)}) scale(${p.k.toFixed(3)})`);
+      p.el.firstChild.setAttribute('transform', p.side > 0 ? 'scale(-1 1)' : '');
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- A round ----------
+  // come: everyone hops on, the plank is propped up level -> guess: which side is heavier? -> tip: the props
+  // go and it tips -> balance: put helpers on until it is level -> done
+  let round = null, rounds = 0, deck = [], timers = [];
+  const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+  // Runs fn once the voice has finished (or after a while, if it never does).
+  function afterTalk(fn, ms = 0, tries = 0) { later(() => talking && tries < 16 ? afterTalk(fn, 300, tries + 1) : fn(), ms); }
+  const parse = text => text.split(' / ').map(t => { const m = t.match(/^(?:(\d+) )?(\w+)$/); return { n: +(m[1] || 1), kind: m[2] }; });
+  const kgOf = g => g.n * KINDS[g.kind].kg;
+
+  function nextPair() {
+    if (rounds < FIRST.length) return FIRST[rounds];
+    if (!deck.length) deck = shuffle([...MORE]);
+    return deck.pop();
+  }
+
+  // Which helpers to offer for a difference of d: one kind of friend at first, two kinds later,
+  // always enough to make it level, plus one or two extra.
+  function helpers(d, light) {
+    const kinds = ['duck', 'turtle', 'monkey', 'bear'], ways = [];
+    kinds.forEach(k => { const n = d / KINDS[k].kg; if (Number.isInteger(n) && n <= 5) ways.push({ [k]: n }); });
+    const mixed = [];
+    kinds.forEach((k, i) => kinds.slice(i + 1).forEach(big => {
+      for (let n = 1; n <= 2; n++) { const rest = (d - n * KINDS[big].kg) / KINDS[k].kg; if (Number.isInteger(rest) && rest >= 1 && rest <= 2) mixed.push({ [big]: n, [k]: rest }); }
+    }));
+    if (mixed.length && (!ways.length || (rounds > 6 && Math.random() < .5))) return pick(mixed);
+    const alike = ways.find(w => w[light.kind]);
+    if (alike) return alike;
+    // About two or three helpers is the most fun.
+    const n = w => Object.values(w)[0];
+    return ways.sort((p, q) => Math.abs(n(p) - 2.5) - Math.abs(n(q) - 2.5))[0];
+  }
+
+  function newRound(text) {
+    timers.forEach(clearTimeout);
+    timers = [];
+    let sides = parse(text || nextPair());
+    if (!text && Math.random() < .5) sides.reverse();
+    rounds++;
+    actors.forEach(p => p.el.remove());
+    actors = [];
+    fx.innerHTML = '';
+    held = true; target = 0;
+    const d = kgOf(sides[1]) - kgOf(sides[0]);
+    round = { sides, answer: Math.sign(d), phase: 'come', d };
+    sides.forEach((g, i) => { for (let j = 0; j < g.n; j++) add(g.kind, i ? 1 : -1); });
+    seat();
+    world.classList.remove('party');
+    actors.forEach((p, i) => {
+      const first = i < sides[0].n;
+      Object.assign(p, { x: first ? -200 * S : W + 200 * S, y: ground, k: S });
+      hop(p, 800, 150 + (first ? i : i - sides[0].n) * 170, () => { thump(KINDS[p.kind].kg); squash(p); });
+    });
+    showAsk('Which is heavier?');
+    later(() => {
+      round.phase = 'guess';
+      world.classList.add('guess');
+      same.hidden = rounds <= FIRST.length && !!round.answer;
+      idle(true);
+    }, 1000 + Math.max(sides[0].n, sides[1].n) * 170);
+    request();
+  }
+
+  function showAsk(text) {
+    $('askText').textContent = text;
+    restart(ask, 'in');
+  }
+  function restart(el, cls) { el.classList.remove(cls); void el.getBoundingClientRect(); el.classList.add(cls); }
+  const squash = p => restart(p.el, 'squash');
+  const group = side => actors.filter(p => p.side === side);
+  const the = g => g.n === 1 ? 'the ' + KINDS[g.kind].one : many(g.kind, g.n);
+
+  function tell(text, fresh) { $('live').textContent = text; say(text, fresh); }
+  function request(fresh = true) {
+    const { phase, sides, need } = round;
+    if (phase === 'come' || phase === 'guess') {
+      tell(`Which is heavier? ${Cap(the(sides[0]))}, or ${the(sides[1])}?${rounds > FIRST.length ? ' Or are they the same?' : ''}`, fresh);
+    } else if (phase === 'balance') {
+      const kinds = Object.keys(need).map(k => KINDS[k].one + 's').join(' and ');
+      tell(`Can you make it balance? Put the ${kinds} on!`, fresh);
+    } else if (phase === 'done') tell(sentence(), fresh);
+  }
+  // "One elephant weighs the same as four monkeys!"
+  function sentence() {
+    const names = side => {
+      const n = {};
+      group(side).forEach(p => { n[p.kind] = (n[p.kind] || 0) + 1; });
+      return Object.entries(n).map(([k, c]) => c === 1 ? a(k) : many(k, c)).join(', ').replace(/, ([^,]*)$/, ' and $1');
+    };
+    const [big, small] = [-1, 1].sort((p, q) => group(p).length - group(q).length);
+    return `${Cap(names(big))} ${group(big).length === 1 ? 'weighs' : 'weigh'} the same as ${names(small)}!`;
+  }
+  ask.addEventListener('click', () => { wake(); restart(ask, 'in'); request(); idle(true); });
+
+  // ---------- Guess, then see ----------
+  function guess(side) {
+    if (round.phase !== 'guess') return;
+    const { answer, sides } = round;
+    round.phase = 'tip';
+    same.hidden = true;
+    world.classList.remove('guess');
+    clearTimeout(idleT);
+    if (side) {
+      star(side);
+      group(side).forEach(squash);
+    }
+    plip();
+    say("Let's see!", true);
+    drum();
+    later(() => {
+      held = false;
+      weigh();
+      if (answer) whistle();
+      const right = side === answer;
+      const g = answer > 0 ? sides[1] : sides[0];
+      later(() => {
+        if (answer) { thump(8); group(answer).forEach(squash); }
+        const verdict = !answer ? 'They weigh the same!' : `${Cap(the(g))} ${g.n === 1 ? 'is' : 'are'} heavier! Down ${g.n === 1 ? 'it goes' : 'they go'}!`;
+        tell(`${right ? 'You got it!' : 'Surprise!'} ${verdict}`, true);
+        if (right) [0, 4, 7].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .1, .4, .13, 'triangle'));
+        if (answer) afterTalk(balance, 2600);
+        else afterTalk(done, 1900);
+      }, answer ? 750 : 900);
+    }, 1100);
+  }
+  function star(side) {
+    const top = Math.min(...group(side).map(p => p.sy - KINDS[p.kind].h));
+    fx.innerHTML = `<g transform="translate(${X0 + side * 228 * S} ${Math.max(Y0 + top * S - 34, 96)})"><path class="star" d="M0-30 9-10 30-8 14 7 19 28 0 17-19 28-14 7-30-8-9-10z" fill="#ffd93b" stroke="#2d2440" stroke-width="5" stroke-linejoin="round"/></g>`;
+  }
+
+  function balance() {
+    fx.innerHTML = '';
+    const light = -round.answer, lightGroup = round.sides[light > 0 ? 1 : 0];
+    round.light = light;
+    round.need = helpers(Math.abs(round.d), lightGroup);
+    round.phase = 'balance';
+    let i = 0;
+    for (const [kind, n] of Object.entries(round.need)) {
+      const extra = Object.keys(round.need).length > 1 ? 1 : n > 3 ? 1 : 2;
+      for (let j = 0; j < n + extra; j++) add(kind, 0, true);
+    }
+    lineUp();
+    actors.filter(p => p.helper).forEach(p => {
+      Object.assign(p, { x: p.gx + (p.gx < W / 2 ? -W * .6 : W * .6), y: p.gy, k: p.gk });
+      hop(p, 700, i++ * 110, plip);
+    });
+    showAsk('Make it balance!');
+    request(false);
+    idle(true);
+  }
+
+  let order = 0;
+  // Puts a helper on a side, or back on the grass (side 0).
+  function send(p, side) {
+    if (round.phase !== 'balance') return;
+    const before = Math.sign(lean());
+    p.side = side;
+    p.order = side ? ++order : 0;
+    seat();
+    lineUp();
+    if (side) {
+      const n = group(side).filter(q => q.helper).length;
+      say(Cap(WORDS[n] || '') + '!', true);
+    }
+    const level = lean() === 0;
+    if (level) { round.phase = 'level'; clearTimeout(idleT); } // no more moves: the last one is on its way
+    else idle(true);
+    hop(p, 560, 0, () => {
+      thump(KINDS[p.kind].kg);
+      squash(p);
+      if (p.side) { speed += p.side * 9; group(p.side).forEach(q => { if (q !== p) squash(q); }); }
+      weigh();
+      if (level) return later(done, 800);
+      if (round.phase !== 'balance') return;
+      const now = Math.sign(lean());
+      if (side && before && now === -before) { whistle(); say('Whoa, too heavy! Tap a friend to hop off.'); }
+      else if (!actors.some(q => q.helper && !q.side)) say('Tap a friend to hop off.');
+    });
+  }
+  // The side that is up in the air.
+  const upSide = () => -Math.sign(lean()) || round.light;
+
+  function done() {
+    round.phase = 'done';
+    weigh();
+    showAsk('Balanced!');
+    fanfare();
+    confetti();
+    world.classList.add('party');
+    tell(sentence(), true);
+    afterTalk(() => newRound(), 4600);
+  }
+
+  // ---------- Fingers ----------
+  // Guessing: tap a side. Balancing: tap a helper (it hops to the light side, or back off), or drag it.
+  let drag = null;
+  function near(x, y, only) {
+    let best = null, far = 26;
+    actors.filter(only).forEach(p => {
+      const k = KINDS[p.kind], w = k.w * p.k / 2, h = k.h * p.k;
+      const dx = Math.max(0, Math.abs(x - p.x) - w), dy = Math.max(0, p.y - h - y, y - p.y), d = Math.hypot(dx, dy) + Math.hypot(x - p.x, y - p.y + h / 2) * .01;
+      if (d < far) { far = d; best = p; }
+    });
+    return best;
+  }
+  world.addEventListener('pointerdown', e => {
+    if (e.button || drag) return;
+    e.preventDefault();
+    wake();
+    const x = e.clientX, y = e.clientY;
+    if (round.phase === 'guess') {
+      if (y > Y0 - 350 * S && Math.abs(x - X0) > 40 * S) return guess(x > X0 ? 1 : -1);
+    }
+    if (round.phase === 'balance') {
+      const p = near(x, y, p => p.helper && !p.hop);
+      if (p) {
+        drag = { p, id: e.pointerId, x, y, dx: p.x - x, dy: p.y - y, moved: false };
+        try { world.setPointerCapture(e.pointerId); } catch {}
+        idle(true);
+        return;
+      }
+    }
+    const p = near(x, y, () => true);
+    if (p) { squash(p); plip(); }
+  });
+  world.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { p } = drag;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 12) return;
+    if (!drag.moved) { drag.moved = true; p.drag = true; people.appendChild(p.el); }
+    p.x = e.clientX + drag.dx; p.y = e.clientY + drag.dy; p.r = 0;
+  });
+  function drop(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { p, moved } = drag;
+    drag = null;
+    p.drag = false;
+    if (round.phase !== 'balance' || !actors.includes(p)) return;
+    if (!moved) return send(p, p.side ? 0 : upSide());
+    const mid = p.y - KINDS[p.kind].h * p.k / 2, side = mid > ground ? 0 : p.x > X0 ? 1 : -1;
+    if (side === p.side) hop(p, 350, 0, () => squash(p)); // back where it was
+    else send(p, side);
+  }
+  world.addEventListener('pointerup', drop);
+  world.addEventListener('pointercancel', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { p } = drag;
+    drag = null; p.drag = false;
+    hop(p, 350);
+  });
+  same.addEventListener('click', () => { wake(); guess(0); });
+  people.addEventListener('animationend', e => e.target.closest('.who')?.classList.remove('squash', 'hey'));
+
+  // ---------- A little help ----------
+  // The next helpful move: take a wrong one off, or put a needed one on.
+  function hint() {
+    const crew = actors.filter(p => p.helper), { need, light } = round;
+    const on = kind => crew.filter(p => p.kind === kind && p.side === light);
+    const wrong = crew.find(p => p.side === -light) || Object.keys(need).map(k => on(k)[need[k]]).find(Boolean);
+    if (wrong) return [wrong, 0];
+    const kind = Object.keys(need).find(k => on(k).length < need[k]);
+    return [crew.find(p => p.kind === kind && !p.side), light];
+  }
+  // Nobody touching anything? Someone wiggles and the voice asks again (twice at most).
+  let idleT = 0, nudges = 0;
+  function idle(reset) {
+    clearTimeout(idleT);
+    if (reset) nudges = 0;
+    idleT = setTimeout(() => {
+      if (!document.hidden && !drag) {
+        if (round.phase === 'guess') actors.forEach(p => restart(p.el, 'hey'));
+        else if (round.phase === 'balance') { const [p] = hint(); if (p) restart(p.el, 'hey'); }
+        if ((round.phase === 'guess' || round.phase === 'balance') && nudges++ < 2) request();
+      }
+      idle();
+    }, 9000);
+  }
+
+  // ---------- Keyboard: arrows (or either half of the keyboard) guess a side, any key puts the next helper on ----------
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('button, a')) return;
+    if (e.key === 'Tab' || e.key === 'Escape' || /^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    wake();
+    heard = true;
+    if (round.phase === 'guess') {
+      const k = e.key.toLowerCase();
+      if (k === 'arrowleft' || '12345qwertasdfgzxcvb'.includes(k)) return guess(-1);
+      if (k === 'arrowright' || '67890yuiophjklnm'.includes(k)) return guess(1);
+      if (!same.hidden) guess(0);
+    } else if (round.phase === 'balance' && !drag) {
+      const [p, side] = hint();
+      if (p && !p.hop) send(p, side);
+    }
+  });
+
+  // ---------- Confetti ----------
+  const cv = document.getElementById('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 120; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+  layout();
+  addEventListener('resize', layout);
+  newRound();
+  requestAnimationFrame(frame);
+  window.__seesaw = { round: () => round, actors: () => actors, start: newRound, guess, hint, send, helpers, KINDS, FIRST, MORE, angle: () => angle, setRounds: n => { rounds = n; } };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
