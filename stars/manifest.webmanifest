@@ -1,0 +1,38 @@
+{
+  "name": "Star Dots",
+  "short_name": "Star Dots",
+  "description": "Join the numbered stars in order to find the hiding animal.",
+  "id": "/stars/",
+  "start_url": "/stars/",
+  "scope": "/stars/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1d2160",
+  "theme_color": "#1d2160",
+  "icons": [
+    {
+      "src": "/stars/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/stars/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/stars/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/stars/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
