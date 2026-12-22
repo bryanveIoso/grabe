@@ -1,0 +1,38 @@
+{
+  "name": "Grow a Garden",
+  "short_name": "Garden",
+  "description": "Plant seeds, water them, bring out the sun and pick what grows.",
+  "id": "/garden/",
+  "start_url": "/garden/",
+  "scope": "/garden/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#bfeaff",
+  "theme_color": "#bfeaff",
+  "icons": [
+    {
+      "src": "/garden/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/garden/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/garden/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/garden/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
