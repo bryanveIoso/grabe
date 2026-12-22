@@ -1,0 +1,38 @@
+{
+  "name": "Dino Egg Match",
+  "short_name": "Dino Eggs",
+  "description": "Crack the eggs open and find the matching baby dinos.",
+  "id": "/eggs/",
+  "start_url": "/eggs/",
+  "scope": "/eggs/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffe9b8",
+  "theme_color": "#ffe9b8",
+  "icons": [
+    {
+      "src": "/eggs/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/eggs/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/eggs/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/eggs/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
