@@ -1,0 +1,944 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pizza Party · Count the toppings</title>
+<meta name="description" content="A counting game for little ones: hungry animals order a pizza. Add the toppings they ask for, bake it in the oven and share the slices.">
+<meta name="theme-color" content="#ffe3b8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%23e8502f'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%23b5341a'%3EP%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/pizza/apple-touch-icon.png">
+<link rel="manifest" href="/pizza/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Pizza Party">
+<meta name="application-name" content="Pizza Party">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/pizza/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/pizza/">
+<meta property="og:title" content="Pizza Party · Count the toppings">
+<meta property="og:description" content="Three mushrooms, please! Add the toppings each animal orders, bake the pizza and share the slices.">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* An animal orders a pizza ("Three mushrooms and two olives, please!").
+   Drag (or tap) toppings from the bowls: each one is counted out loud and fills a spot in the order.
+   Then the pizza goes in the oven, comes out in six slices, and the animal eats them one by one. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #ffe3b8;
+  --rim: #e8502f;
+  --rim-dark: #b5341a;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--bg);
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* The pizza kitchen behind everything: warm wall, party flags, checked counter */
+.scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: linear-gradient(#ffe9c6, #ffd9a0 70%); }
+.scene .flags { position: absolute; left: 0; top: 0; width: 100%; height: clamp(90px, 19vh, 170px); }
+.scene .counter {
+  position: absolute; inset: 70% 0 0; border-top: 5px solid var(--ink);
+  background: conic-gradient(#fff6ea 25%, #f9a28c 0 50%, #fff6ea 0 75%, #f9a28c 0) 0 0 / 72px 72px;
+}
+@media (orientation: portrait) { .scene .counter { inset: 34% 0 0; background-size: 56px 56px; } }
+
+.stage {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 6px;
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 10px;
+}
+
+/* Top bar (same as the other games) */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+}
+[hidden] { display: none !important; }
+
+.num b { font: 700 17px/1 var(--font-display); color: var(--rim-dark); }
+
+/* Sideways: friend, pizza, toppings side by side. Upright: friend and order, then pizza, then toppings. */
+.play {
+  min-height: 0;
+  display: grid;
+  grid-template: "ask board tray" auto "den board tray" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, .95fr);
+  gap: clamp(6px, 1.6vmin, 18px) clamp(10px, 2.4vw, 36px);
+  padding-bottom: 1vh;
+}
+@media (orientation: portrait) {
+  .play { grid-template: "den ask" minmax(0, 1fr) "board board" minmax(0, 1.75fr) "tray tray" minmax(0, 1.05fr) / minmax(0, 1fr) minmax(0, 1.1fr); }
+}
+
+/* The hungry animal */
+.den { grid-area: den; position: relative; min-width: 0; min-height: 0; }
+.pet { position: absolute; inset: 3% 2%; transform-origin: 50% 100%; }
+.pet > svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.pet.in { animation: walkIn .8s cubic-bezier(.3, 1.3, .5, 1) both; }
+.pet.out { animation: walkOut .6s ease-in both; }
+.pet.munch > svg { animation: munch .5s ease; transform-origin: 50% 100%; }
+.pet.nope > svg { animation: nope .6s ease; transform-origin: 50% 100%; }
+.pet.party > svg { animation: dance .6s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+@keyframes walkIn { from { transform: translateX(-130%); } }
+@keyframes walkOut { to { transform: translateX(-140%); } }
+@keyframes munch { 25% { transform: scale(1.04, .95); } 50% { transform: scale(.98, 1.03); } 75% { transform: scale(1.02, .97); } }
+@keyframes nope { 20%, 60% { transform: rotate(-4deg); } 40%, 80% { transform: rotate(4deg); } }
+@keyframes dance { from { transform: rotate(-5deg); } to { transform: rotate(5deg) translateY(-6%); } }
+
+/* Its mouth: shut (the drawn smile) until a slice comes near, then wide open */
+.mouth { transform: scale(0); transition: transform .18s cubic-bezier(.3, 1.6, .5, 1); }
+.near .mouth { transform: none; }
+.munch .mouth { animation: chomp .5s linear; }
+@keyframes chomp { 0%, 40%, 80% { transform: none; } 20%, 60%, 100% { transform: scale(1, .12); } }
+
+/* The order: one line per topping, a number and a faded picture for each piece still to add */
+.ask {
+  --s: clamp(26px, 6.4vmin, 58px);
+  grid-area: ask; position: relative; justify-self: center; align-self: center; max-width: 100%;
+  display: grid; gap: calc(var(--s) * .12); padding: calc(var(--s) * .22) calc(var(--s) * .34); border: 0; border-radius: calc(var(--s) * .5);
+  background: #fff; color: var(--rim); cursor: pointer; text-align: left;
+  box-shadow: 0 5px 0 rgba(45, 36, 64, .14);
+  font: 700 calc(var(--s) * 1.08)/1 var(--font-display);
+}
+.ask.solo { --s: clamp(34px, 9vmin, 84px); }
+@media (orientation: portrait) { .ask { --s: clamp(20px, 6.6vw, 56px); } .ask.solo { --s: clamp(20px, 7vw, 70px); } }
+.ask::after { content: ""; position: absolute; left: calc(50% - 9px); bottom: -8px; width: 18px; height: 18px; background: #fff; border-radius: 4px; transform: rotate(45deg); }
+@media (orientation: portrait) { .ask::after { left: -8px; bottom: calc(50% - 9px); } }
+.ask.in { animation: got .5s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes got { from { transform: scale(.4); } }
+.row { display: flex; align-items: center; gap: calc(var(--s) * .1); }
+.row b { min-width: .72em; }
+.row svg { width: var(--s); height: var(--s); filter: grayscale(1); opacity: .28; }
+.row svg.on { filter: none; opacity: 1; animation: got .4s cubic-bezier(.3, 1.8, .5, 1); }
+.row.ok b { color: #36913a; }
+
+/* The pizza on its wooden board */
+.board { grid-area: board; position: relative; z-index: 2; min-width: 0; min-height: 0; display: grid; place-items: center; }
+.board.eat { z-index: 5; }
+.wood, .pizza { position: absolute; width: var(--p); height: var(--p); left: calc(50% - var(--p) / 2); top: calc(50% - var(--p) / 2); }
+.wood { border-radius: 50%; background: repeating-linear-gradient(92deg, #dba263 0 22px, #d29657 22px 44px); border: 4px solid var(--ink); box-shadow: 0 7px 0 rgba(45, 36, 64, .18); }
+.pizza { touch-action: none; }
+.pizza svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.pizza.in { animation: spinIn .7s cubic-bezier(.3, 1.3, .5, 1) both; }
+.pizza.ready { cursor: grab; animation: ready 1s ease-in-out infinite alternate; }
+.pizza.back { transition: transform .35s cubic-bezier(.3, 1.4, .5, 1); }
+.pizza.lift { animation: none; cursor: grabbing; }
+@keyframes spinIn { from { transform: scale(.1) rotate(-200deg); } }
+@keyframes ready { to { transform: scale(1.03); } }
+.land { transform-box: fill-box; transform-origin: center; animation: land .35s cubic-bezier(.3, 1.8, .5, 1); }
+@keyframes land { from { transform: scale(1.7); } }
+.toast { opacity: 0; } /* the golden baked bits: cut() shows them */
+.slice { cursor: grab; }
+.slice.back { transition: transform .35s cubic-bezier(.3, 1.4, .5, 1); }
+.slice.hey { animation: sliceHey .6s ease 2; }
+@keyframes sliceHey { 50% { transform: translate(var(--hx), var(--hy)); } }
+.steam path { animation: steam 1.8s ease-in-out infinite; opacity: 0; }
+.steam path:nth-child(2) { animation-delay: .4s; }
+.steam path:nth-child(3) { animation-delay: .8s; }
+@keyframes steam { 0% { opacity: 0; transform: translateY(26px); } 45% { opacity: .85; } 100% { opacity: 0; transform: translateY(-34px); } }
+
+/* Topping bowls, swapped for the oven when the order is ready */
+.tray { grid-area: tray; position: relative; z-index: 3; min-width: 0; min-height: 0; }
+.bowls { position: absolute; inset: 0; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; transition: transform .45s ease, opacity .45s; }
+.cook .bowls { transform: translateY(40%) scale(.6); opacity: 0; pointer-events: none; }
+.bowl { width: var(--f); height: var(--f); padding: 2%; border: 0; background: none; cursor: grab; touch-action: none; }
+.bowl svg { width: 100%; height: 100%; display: block; overflow: visible; pointer-events: none; }
+.bowl.in svg { animation: rise .5s cubic-bezier(.3, 1.5, .5, 1) both; animation-delay: calc(var(--i) * .07s); }
+.bowl:active svg { transform: scale(.95); }
+.bowl.hey svg { animation: hey .7s ease 2; }
+@keyframes rise { from { transform: translateY(60px) scale(.3); opacity: 0; } }
+@keyframes hey { 30% { transform: translateY(-9%) rotate(-7deg) scale(1.06); } 65% { transform: rotate(6deg) scale(1.04); } }
+.oven {
+  position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer;
+  transform: translateY(60%) scale(.4); opacity: 0; pointer-events: none; transition: transform .5s cubic-bezier(.3, 1.4, .5, 1), opacity .3s;
+}
+.cook .oven { transform: none; opacity: 1; pointer-events: auto; }
+.oven svg { width: 100%; height: 100%; display: block; overflow: visible; transform-origin: 50% 100%; }
+.oven.hey svg { animation: hey .7s ease 2; }
+.oven.hot svg { animation: rumble .3s ease-in-out infinite alternate; }
+@keyframes rumble { from { transform: scale(1.02, .985) rotate(-.7deg); } to { transform: scale(.985, 1.02) rotate(.7deg); } }
+.flame { transform-box: fill-box; transform-origin: 50% 100%; animation: flame .5s ease-in-out infinite alternate; }
+.flame:nth-child(2) { animation-delay: -.25s; }
+@keyframes flame { from { transform: scale(1, .8); } to { transform: scale(.92, 1.12); } }
+.inside, .puff { opacity: 0; transition: opacity .3s; }
+.hot .inside, .hot .puff { opacity: 1; }
+.hot .puff circle { animation: puff 1.2s ease-out infinite; }
+.hot .puff circle:nth-child(2) { animation-delay: .4s; }
+.hot .puff circle:nth-child(3) { animation-delay: .8s; }
+@keyframes puff { from { transform: translateY(20px); opacity: .9; } to { transform: translateY(-34px); opacity: 0; } }
+
+/* A topping in the hand */
+.bit { position: fixed; left: 0; top: 0; z-index: 8; pointer-events: none; }
+.bit svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 6px 0 rgba(45, 36, 64, .2)); }
+
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pet.party > svg, .pet.munch > svg, .bowl.hey svg, .oven.hey svg, .oven.hot svg, .pizza.ready, .flame, .steam path, .hot .puff circle { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="scene" aria-hidden="true">
+  <svg class="flags" viewBox="0 0 1000 150" preserveAspectRatio="xMidYMin slice" id="flags"></svg>
+  <div class="counter"></div>
+</div>
+
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">3</i><span class="say" id="hintText">Make the pizza the animal orders</span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl num" id="maxBtn" type="button"><b id="maxNum">1–5</b><span>Count to 5</span></button>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+  <main class="play" id="play">
+    <button class="ask" id="ask" type="button" aria-label="Say the order again"></button>
+    <div class="den" id="den" aria-live="polite"></div>
+    <div class="board" id="board"><div class="wood"></div><div class="pizza" id="pizza"></div></div>
+    <div class="tray" id="tray">
+      <div class="bowls" id="bowls" aria-label="Toppings"></div>
+      <button class="oven" id="oven" type="button" aria-label="Oven" tabindex="-1">
+        <svg viewBox="0 0 300 270" aria-hidden="true">
+          <g class="puff" fill="#fff" stroke="#2d2440" stroke-width="4"><circle cx="222" cy="12" r="13"/><circle cx="238" cy="4" r="10"/><circle cx="210" cy="2" r="9"/></g>
+          <g stroke="#2d2440" stroke-width="6" stroke-linejoin="round">
+            <path d="M200 74V30h44v70z" fill="#c9553a"/><path d="M192 20h60v18h-60z" fill="#ff9f7a"/>
+            <path d="M16 262V170C16 88 76 44 150 44s134 44 134 126v92z" fill="#f0795a"/>
+          </g>
+          <g stroke="#c9553a" stroke-width="5" stroke-linecap="round" fill="none"><path d="M40 150h22M30 190h18M250 150h16M254 192h20M34 228h16M252 230h18M78 88h24M206 92h18"/></g>
+          <path d="M62 262V196c0-48 38-72 88-72s88 24 88 72v66z" fill="#ffd9a0" stroke="#2d2440" stroke-width="6" stroke-linejoin="round"/>
+          <path d="M80 262V200c0-36 30-56 70-56s70 20 70 56v62z" fill="#4a2338" stroke="#2d2440" stroke-width="5" stroke-linejoin="round"/>
+          <path class="inside" d="M82 260V200c0-34 28-54 68-54s68 20 68 54v60z" fill="#ff9f43"/>
+          <g><path class="flame" d="M112 258c-18-14-14-36 2-54 2 12 8 14 12 20 6 12 2 26-4 34z" fill="#ff7a3c"/><path class="flame" d="M184 258c-16-14-12-38 4-56 2 12 10 16 14 24 4 12 0 24-6 32z" fill="#ff7a3c"/><path class="flame" d="M150 258c-20-14-18-34 0-54 18 20 20 40 0 54z" fill="#ffd43b"/></g>
+          <path d="M8 256h284v14H8z" fill="#b98d6a" stroke="#2d2440" stroke-width="6" stroke-linejoin="round"/>
+          <g fill="#2d2440"><circle cx="118" cy="84" r="9"/><circle cx="182" cy="84" r="9"/></g><g fill="#fff"><circle cx="121" cy="81" r="3"/><circle cx="185" cy="81" r="3"/></g>
+          <path d="M138 90q12 14 24 0" fill="none" stroke="#2d2440" stroke-width="6" stroke-linecap="round"/>
+          <g fill="#ffb3a0"><circle cx="99" cy="98" r="9"/><circle cx="201" cy="98" r="9"/></g>
+        </svg>
+      </button>
+    </div>
+  </main>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- The friends ----------
+  // Drawn like the Coloring pictures (same shapes), already colored in.
+  const FRIENDS = [
+    {"id":"turtle","label":"Baby turtle","vb":"171 290 511 256","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#5fd3b0\" d=\"M240 452 196 448q-8 4 0 10l46 16z\"/><path fill=\"#46b996\" d=\"M268 462c-34 4-66 24-84 46-8 12 4 22 18 16 30-12 62-28 86-46z\"/><path fill=\"#46b996\" d=\"M500 460c30-4 62 6 88 26 10 8 2 20-10 16-30-8-58-18-82-30z\"/><path fill=\"#5fd3b0\" d=\"M478 456c14-24 32-46 48-60-10-50 24-98 76-96 52 2 78 52 68 92-8 34-40 56-74 58-22 2-40-4-56-14-14 10-30 20-44 30z\"/><path fill=\"#ffe28a\" d=\"M222 446q153 52 306 0q14 22-6 32q-147 46-294 0q-20-10-6-32z\"/><path fill=\"#ff9f43\" d=\"M222 446c0-140 306-140 306 0q-153 40-306 0z\"/><path fill=\"#ffd43b\" d=\"M338 340h76l32 46-28 46h-84l-28-46z\"/><path fill=\"#ffd43b\" d=\"M296 356 324 386 300 434q-28-2-56-10c2-30 22-56 52-68z\"/><path fill=\"#ffd43b\" d=\"M454 356 426 386 450 434q28-2 56-10c-2-30-22-56-52-68z\"/><path fill=\"#5fd3b0\" d=\"M452 466c40-10 96 14 126 50 10 12-2 24-16 18-36-12-76-24-108-40z\"/><ellipse fill=\"#ff8fab\" cx=\"600\" cy=\"398\" rx=\"17\" ry=\"10\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"626\" cy=\"362\" rx=\"14\" ry=\"17\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"631\" cy=\"355\" r=\"5.5\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"622\" cy=\"370\" r=\"2.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M636 398q14 12 28-2\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"664\" cy=\"368\" r=\"2.6\"/></g>","sea":true},
+    {"id":"brachiosaurus","label":"Brachiosaurus","vb":"55 90 618 468","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#58b86a\" d=\"M282 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#58b86a\" d=\"M452 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M436 372c34-60 66-136 80-206h58c-6 86-36 172-80 252z\"/><path fill=\"#7ed957\" d=\"M505 160c-5-40 25-60 60-56 20-8 45-4 55 8 30 4 48 24 42 44-6 20-42 28-82 26-35 0-68-2-75-22z\"/><path fill=\"#7ed957\" d=\"M262 398c-70 10-122 40-192 72-10 6-4 18 8 14 72-14 142-24 202-34z\"/><ellipse fill=\"#7ed957\" cx=\"380\" cy=\"410\" rx=\"136\" ry=\"82\"/><path fill=\"#7ed957\" d=\"M300 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M440 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M314 548v-10M325 548v-10M336 548v-10M454 548v-10M465 548v-10M476 548v-10\"/><circle fill=\"#4fae4a\" cx=\"342\" cy=\"368\" r=\"17\"/><circle fill=\"#4fae4a\" cx=\"396\" cy=\"352\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"296\" cy=\"398\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"430\" cy=\"384\" r=\"10\"/><ellipse fill=\"#ff8fab\" cx=\"594\" cy=\"160\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"604\" cy=\"132\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"608\" cy=\"127\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M622 160q12 8 24-4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"650\" cy=\"134\" r=\"2.6\"/></g>"},
+    {"id":"triceratops","label":"Triceratops","vb":"79 209 589 349","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e88f2e\" d=\"M286 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#e88f2e\" d=\"M466 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M252 398c-70 12-120 40-160 70-8 8 2 18 12 12 46-16 106-26 166-36z\"/><ellipse fill=\"#ffab4c\" cx=\"372\" cy=\"402\" rx=\"146\" ry=\"88\"/><path fill=\"#b48cf2\" d=\"M620 330A21 21 0 0 1 609 373A21 21 0 0 1 580 406A21 21 0 0 1 539 421A21 21 0 0 1 495 416A21 21 0 0 1 459 391A21 21 0 0 1 439 352A21 21 0 0 1 439 308A21 21 0 0 1 459 269A21 21 0 0 1 495 244A21 21 0 0 1 539 239A21 21 0 0 1 580 254A21 21 0 0 1 609 287A21 21 0 0 1 620 330z\"/><circle fill=\"#ffd84d\" cx=\"464\" cy=\"320\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"480\" cy=\"284\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"512\" cy=\"264\" r=\"11\"/><path fill=\"#fff6dc\" d=\"M506 318c4-30 18-56 42-78-2 30-6 56-14 82z\"/><path fill=\"#fff6dc\" d=\"M538 322c10-32 28-60 54-82-4 30-12 60-24 88z\"/><path fill=\"#ffab4c\" d=\"M480 330c20-30 80-30 110 0 25 20 50 45 65 70 10 20-5 40-30 38-35-2-85-8-115-28-25-18-40-55-30-80z\"/><path fill=\"#fff6dc\" d=\"M620 372c4-18 12-30 26-40 0 18-2 32-8 46z\"/><path fill=\"#ffab4c\" d=\"M304 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M464 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M318 548v-10M330 548v-10M342 548v-10M478 548v-10M490 548v-10M502 548v-10\"/><circle fill=\"#e07b12\" cx=\"330\" cy=\"356\" r=\"16\"/><circle fill=\"#e07b12\" cx=\"384\" cy=\"342\" r=\"11\"/><circle fill=\"#e07b12\" cx=\"280\" cy=\"392\" r=\"12\"/><circle fill=\"#e07b12\" cx=\"400\" cy=\"384\" r=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"574\" cy=\"398\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"362\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"357\" r=\"4.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M600 412q14 9 28 0\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"644\" cy=\"398\" r=\"2.6\"/></g>"},
+    {"id":"stegosaurus","label":"Stegosaurus","vb":"49 235 634 323","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#ffb3c4\" d=\"M252 381 231 365 201 374 208 405 232 415z\"/><path fill=\"#ff7a9c\" d=\"M289 342 272 312 233 305 227 344 249 370z\"/><path fill=\"#ffb3c4\" d=\"M348 321 345 280 307 253 281 291 293 331z\"/><path fill=\"#ff7a9c\" d=\"M417 323 429 283 403 245 365 272 362 313z\"/><path fill=\"#ffb3c4\" d=\"M476 349 497 322 488 284 450 293 435 323z\"/><path fill=\"#ff7a9c\" d=\"M520 393 543 381 547 349 517 343 497 360z\"/><path fill=\"#fff6dc\" d=\"M96 404 76 360l40 34z\"/><path fill=\"#fff6dc\" d=\"M132 412l-8-50 32 42z\"/><path fill=\"#5f9ae6\" d=\"M262 430h44v96q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#5f9ae6\" d=\"M488 430h44v96q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#7fb7ff\" d=\"M232 418c-60 0-110-8-162-24-12-4-16 12-4 18 54 28 114 42 176 46z\"/><path fill=\"#7fb7ff\" d=\"M520 398c40 0 70 10 92 22l-12 36c-20-4-40-6-70-4z\"/><path fill=\"#7fb7ff\" d=\"M210 460c-10-130 120-160 210-145 80 15 140 65 140 145z\"/><path fill=\"#7fb7ff\" d=\"M585 405c25-15 65-10 83 10 12 15 0 35-20 37-28 4-53-2-63-12-10-10-10-25 0-35z\"/><path fill=\"#7fb7ff\" d=\"M282 446h52v90q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"#7fb7ff\" d=\"M470 446h52v90q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M296 548v-10M308 548v-10M320 548v-10M484 548v-10M496 548v-10M508 548v-10\"/><circle fill=\"#4f8ee8\" cx=\"330\" cy=\"380\" r=\"15\"/><circle fill=\"#4f8ee8\" cx=\"400\" cy=\"360\" r=\"11\"/><circle fill=\"#4f8ee8\" cx=\"460\" cy=\"400\" r=\"13\"/><circle fill=\"#4f8ee8\" cx=\"270\" cy=\"420\" r=\"10\"/><ellipse fill=\"#ff8fab\" cx=\"630\" cy=\"438\" rx=\"10\" ry=\"6\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"628\" cy=\"418\" rx=\"7\" ry=\"9\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"631\" cy=\"414\" r=\"3\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M646 440q8 6 16-2\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"662\" cy=\"420\" r=\"2.2\"/></g>"},
+    {"id":"dolphin","label":"Dolphin","vb":"216 86 502 370","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#5aa9e6\" d=\"M378 198c7-33 22-53 50-64 0 21 4 38 18 50z\"/><path fill=\"#7fc4f5\" d=\"M296 366c-36 2-60 18-70 40 24-10 46-10 62-16-2 20 2 40 14 56 8-24 10-48 4-76z\"/><path fill=\"#7fc4f5\" d=\"M640 236c-14-8-32-10-50-10-10-8-20-14-30-16-20-40-90-50-140-30-70 30-120 100-140 180l20 10c20-60 70-100 130-108 50-6 90-4 130-10 30-2 60-4 80-16z\"/><path fill=\"#e6f6ff\" d=\"M290 366C318 292 370 238 434 228c54-8 110 2 162 4l4 15c-40 5-120 9-170 15-60 8-110 48-130 108z\"/><path fill=\"#5aa9e6\" d=\"M432 260c8 27 0 47-18 60 36-6 54-28 54-62z\"/><ellipse fill=\"#ff8fab\" cx=\"528\" cy=\"222\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"550\" cy=\"200\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"554\" cy=\"195\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M570 234q30 8 62 2\"/><circle fill=\"#ff6b6b\" cx=\"664\" cy=\"140\" r=\"44\"/><path fill=\"#fff\" d=\"M664 96q-28 44 0 88q28-44 0-88z\"/></g><g transform=\"translate(26 -14)\"><path fill=\"#bfeaff\" d=\"M176 472c4-26 16-30 22-14 4-30 22-34 26-6 8-30 28-30 32 0 8-22 26-18 26 8 10-12 24-6 22 12z\"/><circle fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" cx=\"170\" cy=\"430\" r=\"5\"/><circle fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" cx=\"300\" cy=\"426\" r=\"6\"/><circle fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" cx=\"212\" cy=\"410\" r=\"4\"/></g>","water":true},
+    {"id":"monkey","label":"Monkey","vb":"252 117 306 472","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#b9824f\" d=\"M466 436c70 0 94-50 76-90-12-26-46-24-48 0-1 12 14 16 18 6 2-8 14-6 16 6 10 34-14 62-62 62z\"/><ellipse fill=\"#b9824f\" cx=\"400\" cy=\"400\" rx=\"82\" ry=\"90\"/><ellipse fill=\"#f6d7b0\" cx=\"400\" cy=\"416\" rx=\"50\" ry=\"58\"/><path fill=\"#b9824f\" d=\"M344 470c-6 40-8 70-4 90h44c0-24 2-50 8-80zM456 470c6 40 8 70 4 90h-44c0-24-2-50-8-80z\"/><ellipse fill=\"#f6d7b0\" cx=\"352\" cy=\"562\" rx=\"30\" ry=\"16\"/><ellipse fill=\"#f6d7b0\" cx=\"448\" cy=\"562\" rx=\"30\" ry=\"16\"/><path fill=\"#b9824f\" d=\"M334 352c-34 30-46 80-42 122h30c-2-34 6-70 30-96zM466 352c34 30 46 80 42 122h-30c2-34-6-70-30-96z\"/><circle fill=\"#f6d7b0\" cx=\"307\" cy=\"480\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"493\" cy=\"480\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"300\" cy=\"226\" r=\"38\"/><circle fill=\"#b9824f\" cx=\"500\" cy=\"226\" r=\"38\"/><circle fill=\"#f6d7b0\" cx=\"300\" cy=\"226\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"500\" cy=\"226\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"400\" cy=\"236\" r=\"96\"/><path fill=\"#f6d7b0\" d=\"M400 196c36-34 84-14 72 30 20 34 2 84-72 86-74-2-92-52-72-86-12-44 36-64 72-30z\"/><ellipse fill=\"#ff8fab\" cx=\"350\" cy=\"276\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#ff8fab\" cx=\"450\" cy=\"276\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"372\" cy=\"234\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"376\" cy=\"229\" r=\"4\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"428\" cy=\"234\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"432\" cy=\"229\" r=\"4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"392\" cy=\"262\" r=\"3\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"408\" cy=\"262\" r=\"3\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M376 280q24 20 48 0\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M392 140q8-18 22-12\"/></g>"},
+    {"id":"bear","label":"Bear","vb":"233 120 333 450","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><ellipse fill=\"#c48a5a\" cx=\"400\" cy=\"430\" rx=\"112\" ry=\"106\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"450\" rx=\"66\" ry=\"66\"/><ellipse fill=\"#c48a5a\" cx=\"298\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(24 298 420)\"/><ellipse fill=\"#c48a5a\" cx=\"502\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(-24 502 420)\"/><path fill=\"#ffb938\" d=\"M352 444c0-16 96-16 96 0 18 20 20 70-6 92-24 14-60 14-84 0-26-22-24-72-6-92z\"/><path fill=\"#ffd84d\" d=\"M352 444c0-16 96-16 96 0l-2 14c-8 6-12 2-14 14-4 10-14 8-14-2-2-8-12-8-16 0-4 14-16 14-18 2-2-10-10-12-18-6-8 4-12-6-14-22z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M372 508h56\"/><ellipse fill=\"#c48a5a\" cx=\"326\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#c48a5a\" cx=\"474\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#f3d2a8\" cx=\"326\" cy=\"532\" rx=\"22\" ry=\"15\"/><ellipse fill=\"#f3d2a8\" cx=\"474\" cy=\"532\" rx=\"22\" ry=\"15\"/><circle fill=\"#c48a5a\" cx=\"318\" cy=\"168\" r=\"38\"/><circle fill=\"#c48a5a\" cx=\"482\" cy=\"168\" r=\"38\"/><circle fill=\"#f3d2a8\" cx=\"318\" cy=\"168\" r=\"19\"/><circle fill=\"#f3d2a8\" cx=\"482\" cy=\"168\" r=\"19\"/><circle fill=\"#c48a5a\" cx=\"400\" cy=\"240\" r=\"100\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"282\" rx=\"50\" ry=\"38\"/><ellipse fill=\"#2d2440\" cx=\"400\" cy=\"266\" rx=\"18\" ry=\"12\"/><ellipse fill=\"#ff8fab\" cx=\"334\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"466\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"362\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"366\" cy=\"221\" r=\"4\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"438\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"442\" cy=\"221\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M400 278v12M380 296q20 16 40 0\"/></g>"},
+    {"id":"parasaurolophus","label":"Parasaurolophus","vb":"45 166 605 384","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e8b84d\" d=\"M300 430h40v96q0 12-12 12h-18q-12 0-10-12z\"/><path fill=\"#e8b84d\" d=\"M476 420c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z\"/><path fill=\"#ffd166\" d=\"M250 380c-70 0-130 20-190 60-10 8-2 20 10 16 60-16 130-26 190-26z\"/><path fill=\"#ffd166\" d=\"M440 380c30-40 50-80 60-110l50 10c-10 50-30 100-60 140z\"/><path fill=\"#ff7a9c\" d=\"M504 238c-30-36-70-56-112-62-16-2-20 18-6 22 44 4 84 26 112 62z\"/><path fill=\"#ffd166\" d=\"M490 270c-5-35 25-55 55-50 25 5 45 20 65 30 30 10 40 32 22 42-22 8-62 8-92 6-30-2-48-8-50-28z\"/><ellipse fill=\"#ffd166\" cx=\"360\" cy=\"400\" rx=\"136\" ry=\"82\"/><path fill=\"#f4a23c\" d=\"M300 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#f4a23c\" d=\"M360 318c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#f4a23c\" d=\"M420 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#ffd166\" d=\"M276 430h72v98q0 12-12 12h-48q-12 0-12-12z\"/><path fill=\"#ffd166\" d=\"M456 436c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M294 540v-10M312 540v-10M330 540v-10\"/><ellipse fill=\"#ff8fab\" cx=\"568\" cy=\"276\" rx=\"12\" ry=\"7\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"560\" cy=\"246\" rx=\"9\" ry=\"11\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"563\" cy=\"242\" r=\"3.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M596 284q16 6 30-4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"632\" cy=\"268\" r=\"2.6\"/></g>"},
+    {"id":"whale","label":"Whale","vb":"44 90 616 411","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#bfeaff\" d=\"M422 208c-4-34-18-54-40-64 16-12 32-2 44 12 0-26 8-46 20-56 10 16 8 36 2 56 14-16 32-20 46-12-20 10-36 28-44 64z\"/><path fill=\"#6c8cff\" d=\"M200 362c-46-8-74-50-82-100l24-6c8 42 30 68 66 76z\"/><path fill=\"#6c8cff\" d=\"M124 266c-30-10-58-32-70-62 32 2 54 14 70 28 0-30 10-52 34-68 6 30 2 62-14 102z\"/><path fill=\"#6c8cff\" d=\"M170 330c20-90 130-130 250-125 140 5 230 65 230 145 0 70-70 105-180 105-120 0-220-25-270-55-20-15-32-40-30-70z\"/><path fill=\"#dfe7ff\" d=\"M236 410c84-8 184-4 264-5 70 0 120-12 148-36-8 50-68 86-178 86-110 0-190-18-234-45z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M300 428q100 14 200 10M380 444q60 6 120 2\"/><path fill=\"#5470e0\" d=\"M400 410c-10 40-40 70-70 80 40 5 80-10 100-50z\"/><ellipse fill=\"#ff8fab\" cx=\"576\" cy=\"366\" rx=\"15\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"566\" cy=\"328\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"570\" cy=\"323\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M590 384q30 12 56-6\"/></g>","water":true},
+    {"id":"elephant","label":"Elephant","vb":"162 202 528 356","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#9aa6c2\" d=\"M240 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#9aa6c2\" d=\"M420 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M214 360c-20 10-30 30-34 56l8 2c4-20 12-36 28-46z\"/><path fill=\"#b8c2d9\" d=\"M176 410c-6 8-6 20 2 26 8-4 12-14 10-24z\"/><ellipse fill=\"#b8c2d9\" cx=\"350\" cy=\"380\" rx=\"148\" ry=\"104\"/><path fill=\"#b8c2d9\" d=\"M262 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M402 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M276 548v-10M290 548v-10M304 548v-10M416 548v-10M430 548v-10M444 548v-10\"/><path fill=\"#b8c2d9\" d=\"M600 320c26 30 34 70 32 110 0 22 22 30 34 14l14 10c-14 34-70 32-72-18-2-36-8-60-36-84z\"/><circle fill=\"#b8c2d9\" cx=\"540\" cy=\"296\" r=\"84\"/><path fill=\"#fffaf0\" d=\"M584 352c14 16 32 18 46 10-18-2-30-10-38-20z\"/><path fill=\"#b8c2d9\" d=\"M490 230c-50-20-100 10-100 70s50 100 100 80c30-12 40-50 36-80-4-34-10-60-36-70z\"/><path fill=\"#ffc4d0\" d=\"M488 256c-30-10-64 10-64 46s32 62 62 50c18-8 24-32 22-50-2-22-4-40-20-46z\"/><ellipse fill=\"#ff8fab\" cx=\"576\" cy=\"320\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"282\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"277\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M556 340q12 10 26 4\"/></g>"}
+  ];
+
+  // Where each friend's mouth is in its drawing: [x, y, size].
+  const MOUTHS = {
+    turtle: [650, 404, 21], brachiosaurus: [640, 160, 20], triceratops: [636, 408, 22], stegosaurus: [650, 436, 17],
+    dolphin: [606, 238, 17], monkey: [400, 282, 27], bear: [400, 300, 25], parasaurolophus: [622, 288, 19],
+    whale: [628, 374, 23], elephant: [588, 366, 21],
+  };
+
+  // ---------- The toppings ----------
+  // Each is drawn around 0,0 and about 56 across. A new entry gets its own bowl automatically.
+  // `like` keeps two look-alikes out of the same round.
+  const TOPPINGS = {
+    tomato: { one: 'tomato', many: 'tomatoes', like: 'red', art: '<circle r="27" fill="#ff5a5f"/><circle r="19" fill="#ff8f8a" stroke="none"/><g fill="#ffe28a" stroke="none"><ellipse cy="-10" rx="5" ry="7"/><ellipse cx="9" cy="6" rx="5" ry="7" transform="rotate(120 9 6)"/><ellipse cx="-9" cy="6" rx="5" ry="7" transform="rotate(-120 -9 6)"/></g>' },
+    mushroom: { one: 'mushroom', many: 'mushrooms', art: '<path d="M-10 2c2 10 0 16-3 21q13 8 26 0c-3-5-5-11-3-21z" fill="#fff6e6"/><path d="M-29 3C-31-16-16-27 0-27S31-16 29 3C20 9 10 4 0 4S-20 9-29 3z" fill="#d9b48a"/><g fill="#fff6e6" stroke="none"><circle cx="-12" cy="-11" r="5"/><circle cx="7" cy="-16" r="4"/><circle cx="16" cy="-5" r="4"/></g>' },
+    olive: { one: 'olive', many: 'olives', art: '<path fill-rule="evenodd" d="M0-25a25 25 0 1 1 0 50a25 25 0 1 1 0-50zM0-10a10 10 0 1 0 0 20a10 10 0 1 0 0-20z" fill="#6b5b95"/><path d="M-17-7q4-9 12-11" fill="none" stroke="#b3a5d8" stroke-width="4"/>' },
+    pepper: { one: 'pepper', many: 'peppers', art: '<path d="M0-20C10-32 30-24 24-8 34 4 22 24 8 18 0 28-22 24-20 8-34 0-26-24-12-22-8-26-4-26 0-20z" fill="none" stroke-width="16"/><path d="M0-20C10-32 30-24 24-8 34 4 22 24 8 18 0 28-22 24-20 8-34 0-26-24-12-22-8-26-4-26 0-20z" fill="none" stroke="#5cc957" stroke-width="8"/>' },
+    pineapple: { one: 'pineapple', many: 'pineapples', art: '<path d="M-28-14Q0-32 28-14L13 22Q0 29-13 22z" fill="#ffd43b"/><path d="M-10-20-5 23M10-20 5 23M-22 0Q0-12 22 0" fill="none" stroke="#e0a200" stroke-width="3.5"/>' },
+    basil: { one: 'green leaf', many: 'green leaves', art: '<path d="M-26 18C-30-12-8-28 26-24 30 8 10 28-26 18z" fill="#4fb85a"/><path d="M-24 17Q-4 2 14-14M-8 6l-4-14M2-3l12 2" fill="none" stroke="#2b8a3e" stroke-width="3.5"/>' },
+    pepperoni: { one: 'pepperoni', many: 'pepperonis', like: 'red', art: '<circle r="27" fill="#d9583f"/><g fill="#f59a80" stroke="none"><circle cx="-9" cy="-10" r="5"/><circle cx="11" cy="-5" r="4"/><circle cx="-4" cy="11" r="5"/><circle cx="13" cy="12" r="3"/><circle cx="-17" cy="4" r="3"/></g>' },
+    star: { one: 'cheese star', many: 'cheese stars', art: '<path d="M0-28 8-10 28-8 13 6 17 26 0 16-17 26-13 6-28-8-8-10z" fill="#fff3a6"/><g fill="#f2c230" stroke="none"><circle cx="-5" cy="-3" r="4"/><circle cx="7" cy="5" r="3"/></g>' },
+  };
+  const ink = art => `<g stroke="#2d2440" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">${art}</g>`;
+  const icon = (k, cls = '') => `<svg class="${cls}" viewBox="-32 -32 64 64" aria-hidden="true">${ink(TOPPINGS[k].art)}</svg>`;
+  const WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'];
+  const amount = (n, k) => WORDS[n] + ' ' + TOPPINGS[k][n === 1 ? 'one' : 'many'];
+  const cap = s => s[0].toUpperCase() + s.slice(1);
+
+  const $ = id => document.getElementById(id);
+  const play = $('play'), den = $('den'), ask = $('ask'), board = $('board'), pizza = $('pizza'), tray = $('tray'), bowls = $('bowls'), oven = $('oven');
+  const soundBtn = $('soundBtn'), fsBtn = $('fsBtn'), maxBtn = $('maxBtn');
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = a => a[Math.random() * a.length | 0];
+
+  $('flags').innerHTML = '<path d="M-10 6Q250 90 500 24T1010 10" fill="none" stroke="#2d2440" stroke-width="4"/>' +
+    [[60, 28], [160, 47], [265, 52], [370, 45], [475, 29], [590, 9], [700, 0], [810, -1], [915, 5]].map(([x, y], i) =>
+      `<path d="M${x - 24} ${y}h48l-24 46z" fill="${['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0'][i % 5]}" stroke="#2d2440" stroke-width="4" stroke-linejoin="round"/>`).join('');
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('pizza-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine') {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  // Each bite climbs one step of the scale, so counting up sounds like going up.
+  const bite = n => {
+    [0, .16, .32].forEach(t => tone(150 + Math.random() * 40, t, .09, .2, 'square'));
+    tone(523.25 * Math.pow(2, [0, 2, 4, 5, 7, 9, 11, 12, 14, 16][n - 1] / 12), .05, .45, .16, 'triangle');
+  };
+  // Each topping lands with a plop, one note higher than the last.
+  const plop = n => { tone(180, 0, .1, .2); tone(523.25 * Math.pow(2, [0, 2, 4, 5, 7, 9, 11, 12][(n - 1) % 8] / 12), .04, .4, .16, 'triangle'); };
+  const whoosh = () => [220, 277, 330, 440].forEach((f, k) => tone(f, k * .09, .25, .1, 'triangle'));
+  const ding = () => { tone(1568, 0, 1, .18); tone(2093, .02, .9, .08); };
+  const boing = () => { tone(300, 0, .16, .14); tone(220, .14, .24, .14); };
+  const fanfare = () => [0, 4, 7, 12, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .13, .5, .12));
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // Words wait their turn, so every number is heard even when toppings go on fast.
+  // fresh = true drops whatever is still waiting (never the word being said).
+  let line = [], talking = false, watchdog = 0;
+  function say(text, fresh = false, rate = .85) {
+    if (!soundOn || !canSpeak) return;
+    if (fresh) line = [];
+    line.push([text, rate]);
+    if (!talking) next();
+  }
+  function next() {
+    const item = line.shift();
+    talking = !!item;
+    if (!item) return;
+    let over = false;
+    const done = () => { if (over) return; over = true; clearTimeout(watchdog); next(); };
+    try {
+      const u = new SpeechSynthesisUtterance(item[0]);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = item[1];
+      u.pitch = 1.2;
+      u.onstart = () => { heard = true; };
+      u.onend = u.onerror = done;
+      watchdog = setTimeout(done, 1200 + item[0].length * 120); // some phones forget to say "done"
+      speechSynthesis.speak(u);
+    } catch { done(); }
+  }
+  function hush() { line = []; talking = false; clearTimeout(watchdog); if (canSpeak) { try { speechSynthesis.cancel(); } catch {} } }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on) hush();
+    try { localStorage.setItem('pizza-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) request(); });
+
+  // Browsers keep the voice quiet until the first tap, so the first request may go unheard: say it then.
+  let heard = false;
+  addEventListener('pointerup', () => { wake(); if (!heard && round.phase === 'top' && !round.order[0].on) { hush(); request(); } heard = true; }, { capture: true, once: true });
+
+  // ---------- How high to count (3 or 5 of each topping) ----------
+  let max = 5;
+  try { if (localStorage.getItem('pizza-max') === '3') max = 3; } catch {}
+  function showMax() {
+    $('maxNum').textContent = '1–' + max;
+    maxBtn.querySelector('span').textContent = 'Count to ' + max;
+    maxBtn.setAttribute('aria-label', 'Count to ' + max + '. Tap to change');
+  }
+  showMax();
+  maxBtn.addEventListener('click', () => {
+    max = max === 5 ? 3 : 5;
+    try { localStorage.setItem('pizza-max', max); } catch {}
+    showMax();
+    newRound();
+  });
+
+  // ---------- A round: top -> bake -> baking -> eat -> done ----------
+  let round = null, rounds = 0, queue = [], timers = [];
+  const later = (fn, ms) => { const r = round; timers.push(setTimeout(() => { if (r === round) fn(); }, ms)); };
+
+  // set (all optional): { id: friend, order: [[topping, how many], ...] }
+  function newRound(set = {}) {
+    timers.forEach(clearTimeout);
+    timers = [];
+    drags.forEach(d => d.bit?.remove());
+    drags.clear();
+    if (!queue.length) {
+      queue = shuffle(FRIENDS.slice());
+      if (round && queue[0] === round.f) queue.push(queue.shift());
+      if (!rounds) queue.sort((a, b) => (b.id === 'turtle') - (a.id === 'turtle')); // Hue's turtle goes first
+    }
+    const f = set.id ? FRIENDS.find(x => x.id === set.id) : queue.shift();
+
+    // One topping for the first two pizzas, then two, then sometimes three.
+    const names = [];
+    for (const k of set.order ? set.order.map(o => o[0]) : []) names.push(k);
+    for (const k of shuffle(Object.keys(TOPPINGS))) {
+      const like = TOPPINGS[k].like;
+      if (!names.includes(k) && !(like && names.some(o => TOPPINGS[o].like === like))) names.push(k);
+    }
+    const kinds = rounds < 2 ? 1 : rounds < 5 ? 2 : pick([2, 2, 3]);
+    const top = rounds < 3 ? 3 : max;
+    const order = (set.order || names.slice(0, kinds).map(k => [k, rounds ? 1 + (Math.random() * top | 0) : 3]))
+      .map(([k, n]) => ({ k, n, on: 0, coming: 0 }));
+    const shelf = shuffle(names.slice(0, Math.min(5, order.length + (rounds < 2 ? 1 : 2))));
+    round = { f, order, spots: [], phase: 'top', eaten: 0 };
+    rounds++;
+
+    const [x, y, r] = MOUTHS[f.id];
+    den.innerHTML = `<div class="pet in"><svg viewBox="${f.vb}" preserveAspectRatio="xMidYMax meet" role="img" aria-label="${f.label}">` +
+      (f.id === 'whale' ? '<ellipse cx="380" cy="478" rx="330" ry="40" fill="#8fd8ff"/>' : '') + f.svg +
+      `<g transform="translate(${x} ${y})"><g class="mouth"><ellipse rx="${r}" ry="${r * 1.12}" fill="#8f2440" stroke="#2d2440" stroke-width="7"/><ellipse cy="${r * .52}" rx="${r * .58}" ry="${r * .4}" fill="#ff8fab"/></g></g></svg></div>`;
+    ask.innerHTML = order.map(o => `<span class="row"><b>${o.n}</b>${icon(o.k).repeat(o.n)}</span>`).join('');
+    ask.classList.toggle('solo', order.length === 1);
+    restart(ask, 'in');
+
+    // The pizza is 420 across with its middle at 210,210.
+    pizza.getAnimations().forEach(a => a.cancel());
+    pizza.style.cssText = '';
+    pizza.className = 'pizza';
+    pizza.innerHTML = `<svg viewBox="0 0 420 420" role="img" aria-label="Pizza"><g id="pie">
+      <circle cx="210" cy="210" r="200" fill="#f2b866" stroke="#2d2440" stroke-width="7"/>
+      <circle class="toast" cx="210" cy="210" r="188" fill="none" stroke="#d98a3a" stroke-width="16" stroke-dasharray="70 28 40 36"/>
+      <circle cx="210" cy="210" r="172" fill="#ef5a3c"/>
+      <path d="${wavy(160, 7, 11)}" fill="#ffe08a"/>
+      <g fill="#fff0b8"><circle cx="140" cy="130" r="20"/><circle cx="286" cy="150" r="15"/><circle cx="260" cy="292" r="22"/><circle cx="126" cy="262" r="14"/><circle cx="206" cy="206" r="17"/></g>
+      <g class="toast" fill="#f5b84a"><circle cx="170" cy="96" r="13"/><circle cx="318" cy="214" r="15"/><circle cx="200" cy="318" r="12"/><circle cx="94" cy="200" r="13"/><circle cx="246" cy="238" r="10"/></g>
+      <g id="tops"></g></g></svg>`;
+    restart(pizza, 'in');
+    board.classList.remove('eat');
+
+    tray.classList.remove('cook');
+    oven.classList.remove('hot', 'hey');
+    oven.tabIndex = -1;
+    bowls.innerHTML = '';
+    shelf.forEach((k, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'bowl in';
+      b.dataset.k = k;
+      b.setAttribute('aria-label', cap(TOPPINGS[k].many));
+      b.style.setProperty('--i', i);
+      const heap = [[-32, 6, -20], [32, 6, 25], [0, -4, 0], [-17, -30, 14], [19, -30, -16]];
+      b.innerHTML = `<svg viewBox="-80 -72 160 144"><ellipse cy="16" rx="70" ry="24" fill="#fff" stroke="#2d2440" stroke-width="5"/>` +
+        heap.map(([hx, hy, a]) => `<g transform="translate(${hx} ${hy}) rotate(${a})">${ink(TOPPINGS[k].art)}</g>`).join('') +
+        '<path d="M-70 16Q0 56 70 16C70 48 46 66 0 66S-70 48-70 16z" fill="#6fc5ee" stroke="#2d2440" stroke-width="5" stroke-linejoin="round"/><path d="M-52 40Q0 62 52 40" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 13"/></svg>';
+      b.addEventListener('pointerdown', grabBowl);
+      b.addEventListener('click', e => { if (e.detail === 0) tapBowl(b); }); // keyboard Enter/Space
+      bowls.appendChild(b);
+    });
+    size();
+    request();
+    idle(true);
+  }
+
+  // A round blob with a soft wavy edge
+  function wavy(r, amp, waves) {
+    let d = '';
+    for (let i = 0; i <= 120; i++) {
+      const a = i / 120 * Math.PI * 2, q = r + amp * Math.sin(a * waves);
+      d += (i ? 'L' : 'M') + (210 + q * Math.cos(a)).toFixed(1) + ' ' + (210 + q * Math.sin(a)).toFixed(1);
+    }
+    return d + 'z';
+  }
+
+  // Make the pizza and the bowls as big as their space allows.
+  function size() {
+    board.style.setProperty('--p', Math.floor(Math.min(board.clientWidth, board.clientHeight) * .97) + 'px');
+    const n = bowls.children.length, w = bowls.clientWidth, h = bowls.clientHeight;
+    let best = { f: 0 };
+    for (let c = 1; c <= n; c++) {
+      const f = Math.min(w / c, h / Math.ceil(n / c), 210), gaps = c * Math.ceil(n / c) - n;
+      if (f > best.f + 1 || (f > best.f - 1 && gaps < best.gaps)) best = { f, gaps, c }; // as good? keep the rows even
+    }
+    bowls.style.setProperty('--f', Math.floor(best.f) + 'px');
+    bowls.style.paddingInline = Math.max(0, (w - Math.floor(best.f) * best.c) / 2 - 1) + 'px';
+  }
+  addEventListener('resize', size);
+
+  function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+  function orderText() {
+    const parts = round.order.map(o => amount(o.n, o.k));
+    const last = parts.pop();
+    return cap((parts.length ? parts.join(', ') + ' and ' : '').toLowerCase() + (parts.length ? last.toLowerCase() : last)) + ', please!';
+  }
+  function request() {
+    if (round.phase === 'top') say(orderText(), true);
+    else if (round.phase === 'bake') say('Into the oven!', true);
+    else if (round.phase === 'eat') say('Pizza, please!', true);
+  }
+  ask.addEventListener('click', () => { restart(ask, 'in'); if (round.phase === 'top') request(); else say(orderText().replace(', please', ''), true); idle(true); });
+
+  const petEl = () => den.firstElementChild;
+  const middle = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height }; };
+  const mouthAt = () => { const r = petEl().querySelector('.mouth').parentNode.getScreenCTM(); return { x: r.e, y: r.f }; };
+  const inside = (el, x, y, pad = 0) => { const r = el.getBoundingClientRect(); return x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad; };
+  const scale = () => board.querySelector('.wood').offsetWidth / 420; // screen pixels per pizza unit
+  const toPizza = (x, y) => { const m = middle(board.querySelector('.wood')); return [210 + (x - m.x) / scale(), 210 + (y - m.y) / scale()]; };
+  const toScreen = ([x, y]) => { const m = middle(board.querySelector('.wood')); return [m.x + (x - 210) * scale(), m.y + (y - 210) * scale()]; };
+
+  // ---------- Dragging (every finger can carry its own thing) ----------
+  const drags = new Map();
+  function start(e, d) {
+    e.preventDefault();
+    wake();
+    idle(true);
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+    drags.set(e.pointerId, Object.assign(d, { x: e.clientX, y: e.clientY, far: 0 }));
+    tone(660, 0, .1, .08);
+  }
+  function grabBowl(e) {
+    if (e.button || round.phase !== 'top') return;
+    const k = e.currentTarget.dataset.k, bit = makeBit(k);
+    moveBit(bit, e.clientX, e.clientY);
+    start(e, { type: 'bit', k, bit, bowl: e.currentTarget });
+  }
+  pizza.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    if (round.phase === 'bake' && ![...drags.values()].some(d => d.type === 'pizza')) {
+      start(e, { type: 'pizza' });
+      pizza.classList.remove('back');
+      pizza.classList.add('lift');
+    } else if (round.phase === 'eat') {
+      const g = e.target.closest('.slice');
+      if (!g || g.busy) return;
+      g.busy = true;
+      g.classList.remove('back', 'hey');
+      g.parentNode.appendChild(g); // the one in the hand goes on top
+      start(e, { type: 'slice', g });
+    }
+  });
+  addEventListener('pointermove', e => {
+    const d = drags.get(e.pointerId);
+    if (!d) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    d.far = Math.max(d.far, Math.hypot(dx, dy));
+    if (d.type === 'bit') moveBit(d.bit, e.clientX, e.clientY);
+    else if (d.type === 'pizza') pizza.style.transform = `translate(${dx}px, ${dy}px) scale(.94)`;
+    else {
+      d.g.style.transform = `translate(${dx / scale()}px, ${dy / scale()}px)`;
+      petEl().classList.toggle('near', atPet(e.clientX, e.clientY));
+    }
+  });
+  function drop(e) {
+    const d = drags.get(e.pointerId);
+    if (!d) return;
+    drags.delete(e.pointerId);
+    const ok = e.type === 'pointerup', tap = ok && d.far < 12, x = e.clientX, y = e.clientY;
+    if (d.type === 'bit') {
+      const [px, py] = toPizza(x, y), over = ok && Math.hypot(px - 210, py - 210) < 235;
+      if (tap || over) add(d.k, d.bit, d.bowl, tap ? null : [px, py]);
+      else bitHome(d.bit, d.bowl);
+    } else if (d.type === 'pizza') {
+      pizza.classList.remove('lift');
+      if (tap || (ok && inside(tray, x, y, 30))) bake();
+      else { pizza.classList.add('back'); pizza.style.transform = ''; }
+    } else {
+      d.g.busy = false;
+      if (tap || (ok && atPet(x, y))) eat(d.g);
+      else sliceHome(d.g);
+    }
+  }
+  addEventListener('pointerup', drop);
+  addEventListener('pointercancel', drop);
+  const atPet = (x, y) => { const m = mouthAt(); return inside(den, x, y) || Math.hypot(x - m.x, y - m.y) < 90; };
+
+  // ---------- Toppings ----------
+  function makeBit(k) {
+    const el = document.createElement('div');
+    el.className = 'bit';
+    el.size = 64 * scale() * 1.25;
+    el.style.width = el.style.height = el.size + 'px';
+    el.innerHTML = icon(k);
+    document.body.appendChild(el);
+    return el;
+  }
+  const bitAt = (el, x, y, s = 1) => `translate(${x - el.size / 2}px, ${y - el.size / 2}px) scale(${s})`;
+  function moveBit(el, x, y) { el.style.transform = bitAt(el, x, y); }
+  function bitHome(el, bowl) {
+    const m = middle(bowl);
+    el.animate([{ transform: getComputedStyle(el).transform }, { transform: bitAt(el, m.x, m.y, .6), opacity: .3 }], { duration: 260, easing: 'ease-in' }).onfinish = () => el.remove();
+  }
+  function tapBowl(b) {
+    if (round.phase !== 'top') return;
+    const bit = makeBit(b.dataset.k), m = middle(b);
+    moveBit(bit, m.x, m.y);
+    add(b.dataset.k, bit, b, null);
+  }
+
+  // Where a piece lands: right where it was dropped if there's room, else the nearest free place.
+  function spot(want) {
+    const free = p => Math.min(999, ...round.spots.map(s => Math.hypot(s[0] - p[0], s[1] - p[1])));
+    const tries = Array.from({ length: 220 }, () => {
+      const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * 126;
+      return [210 + r * Math.cos(a), 210 + r * Math.sin(a)];
+    });
+    if (want) {
+      const r = Math.hypot(want[0] - 210, want[1] - 210), q = Math.min(1, 128 / (r || 1));
+      const p = [210 + (want[0] - 210) * q, 210 + (want[1] - 210) * q];
+      if (free(p) > 50) return p;
+      const near = tries.filter(t => free(t) > 58).sort((a, b) => Math.hypot(a[0] - p[0], a[1] - p[1]) - Math.hypot(b[0] - p[0], b[1] - p[1]))[0];
+      if (near) return near;
+    }
+    const roomy = tries.filter(t => free(t) > 66);
+    return roomy.length ? roomy[0] : tries.sort((a, b) => free(b) - free(a))[0];
+  }
+
+  function add(k, bit, bowl, want) {
+    const now = round, o = now.order.find(q => q.k === k);
+    if (now.phase !== 'top') return bitHome(bit, bowl);
+    idle(true);
+    if (!o || o.on + o.coming >= o.n) {
+      // Not on the order, or already enough: a friendly no, and what is still missing.
+      bitHome(bit, bowl);
+      restart(petEl(), 'nope');
+      boing();
+      const next = now.order.find(q => q.on + q.coming < q.n);
+      say((o ? `That's ${amount(o.n, k).toLowerCase()}! ` : `No ${TOPPINGS[k].many}, thank you! `) + (next ? cap(TOPPINGS[next.k].many) + ', please!' : ''), true);
+      return;
+    }
+    o.coming++;
+    const p = spot(want), turn = Math.random() * 60 - 30, [sx, sy] = toScreen(p);
+    now.spots.push(p);
+    bit.animate([{ transform: getComputedStyle(bit).transform }, { transform: bitAt(bit, sx, sy, .8) + ` rotate(${turn}deg)` }],
+      { duration: want ? 120 : 340, easing: 'ease-in', fill: 'forwards' }).onfinish = () => {
+      bit.remove();
+      if (now !== round) return;
+      $('tops').insertAdjacentHTML('beforeend', `<g transform="translate(${p[0].toFixed(1)} ${p[1].toFixed(1)}) rotate(${turn.toFixed(0)})"><g class="land">${ink(TOPPINGS[k].art)}</g></g>`);
+      o.coming--;
+      o.on++;
+      const row = ask.children[now.order.indexOf(o)];
+      row.querySelectorAll('svg')[o.on - 1].classList.add('on');
+      plop(now.order.reduce((s, q) => s + q.on, 0));
+      if (o.on < o.n) return say(WORDS[o.on] + '!');
+      row.classList.add('ok');
+      say(amount(o.n, k) + '!');
+      if (now.order.every(q => q.on === q.n)) topped();
+    };
+  }
+  function topped() {
+    round.phase = 'bake';
+    fanfare();
+    idle(true);
+    later(() => {
+      tray.classList.add('cook');
+      oven.tabIndex = 0;
+      pizza.classList.remove('in');
+      pizza.classList.add('ready');
+      say('Into the oven!');
+    }, 700);
+  }
+
+  // ---------- The oven ----------
+  oven.addEventListener('click', () => { wake(); if (round.phase === 'bake') bake(); else restart(oven, 'hey'); });
+  function bake() {
+    if (round.phase !== 'bake') return;
+    // Still sliding in? Show it at once, so the pizza has somewhere to go.
+    tray.classList.add('cook');
+    round.phase = 'baking';
+    clearTimeout(idleT);
+    const from = getComputedStyle(pizza).transform;
+    pizza.classList.remove('ready', 'in', 'back', 'lift');
+    pizza.style.transform = '';
+    const w = middle(board.querySelector('.wood')), t = middle(tray);
+    // The oven drawing is 300 x 270 and its opening is centred a bit below the middle.
+    const s = Math.min(t.w / 300, t.h / 270), size = 116 * s / w.w;
+    const shut = `translate(${t.x - w.x}px, ${t.y + 72 * s - w.y}px) scale(${size})`;
+    board.style.zIndex = 4;
+    whoosh();
+    const go = pizza.animate([{ transform: from }, { transform: shut }], { duration: 650, easing: 'ease-in-out', fill: 'forwards' });
+    const now = round;
+    go.onfinish = () => {
+      if (now !== round) return;
+      pizza.style.visibility = 'hidden';
+      board.style.zIndex = '';
+      oven.classList.add('hot');
+      say('Tick, tock, tick, tock!', false, .8);
+      for (let i = 0; i < 6; i++) tone(i % 2 ? 700 : 900, i * .45, .07, .1, 'square');
+      later(() => {
+        oven.classList.remove('hot');
+        ding();
+        cut();
+        pizza.style.visibility = '';
+        board.style.zIndex = 4;
+        go.cancel();
+        pizza.animate([{ transform: shut }, { transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.3, 1.3, .5, 1)' }).onfinish = () => {
+          if (now !== round) return;
+          board.style.zIndex = '';
+          board.classList.add('eat');
+          now.phase = 'eat';
+          idle(true);
+        };
+        say('Ding! Pizza time! Give me a slice!', true);
+      }, 2900);
+    };
+  }
+
+  // Six slices. Each shows its own wedge of the same pizza drawing.
+  const SLICES = 6;
+  function cut() {
+    const svg = pizza.firstElementChild, pie = $('pie');
+    const pt = (i, r) => { const a = (i / SLICES - .25) * Math.PI * 2; return (210 + r * Math.cos(a)).toFixed(1) + ' ' + (210 + r * Math.sin(a)).toFixed(1); };
+    const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+    svg.prepend(defs);
+    let clips = '', out = '';
+    for (let i = 0; i < SLICES; i++) {
+      const wedge = `M210 210L${pt(i, 204)}A204 204 0 0 1 ${pt(i + 1, 204)}z`, a = ((i + .5) / SLICES - .25) * Math.PI * 2;
+      const cx = 210 + 120 * Math.cos(a), cy = 210 + 120 * Math.sin(a), gx = 5 * Math.cos(a), gy = 5 * Math.sin(a);
+      clips += `<clipPath id="w${i}"><path d="${wedge}"/></clipPath>`;
+      out += `<g class="slice" data-c="${cx.toFixed(1)} ${cy.toFixed(1)}" style="--hx:${(gx * 5).toFixed(1)}px;--hy:${(gy * 5).toFixed(1)}px"><g transform="translate(${gx.toFixed(1)} ${gy.toFixed(1)})"><g clip-path="url(#w${i})"><use href="#pie"/></g>` +
+        `<path d="M${pt(i, 200)}L210 210 ${pt(i + 1, 200)}" fill="none" stroke="#2d2440" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></g></g>`;
+    }
+    pie.querySelectorAll('.toast').forEach(t => t.classList.remove('toast'));
+    defs.innerHTML = clips;
+    defs.appendChild(pie);
+    svg.insertAdjacentHTML('beforeend', `<g id="slices">${out}</g><g class="steam" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" pointer-events="none"><path d="M140 120q-16-20 0-40t0-40"/><path d="M210 100q-16-20 0-40t0-40"/><path d="M280 120q-16-20 0-40t0-40"/></g>`);
+  }
+
+  // ---------- Eating ----------
+  function sliceHome(g) {
+    g.classList.add('back');
+    g.style.transform = '';
+    petEl().classList.remove('near');
+  }
+  function eat(g) {
+    const now = round;
+    if (now.phase !== 'eat' || g.busy || g.gone) return;
+    idle(true);
+    g.gone = true;
+    g.busy = true;
+    g.classList.remove('back', 'hey');
+    g.parentNode.appendChild(g);
+    pizza.querySelector('.steam')?.remove();
+    const pet = petEl(), m = mouthAt(), [mx, my] = toPizza(m.x, m.y), [cx, cy] = g.dataset.c.split(' ').map(Number);
+    const at = g.style.transform.match(/-?[\d.]+(?=px)/g) || [0, 0];
+    const move = (x, y, s) => `translate(${x}px, ${y}px) scale(${s}) translate(${-cx}px, ${-cy}px)`;
+    pet.classList.add('near');
+    g.animate([{ transform: move(cx + +at[0], cy + +at[1], 1) }, { transform: move(mx, my, .3) }], { duration: 380, easing: 'ease-in', fill: 'forwards' }).onfinish = () => {
+      g.remove();
+      if (now !== round) return;
+      const n = ++now.eaten;
+      pet.classList.remove('near');
+      restart(pet, 'munch');
+      bite(n);
+      say(WORDS[n] + '!');
+      if (n === SLICES) full();
+    };
+  }
+  function full() {
+    round.phase = 'done';
+    clearTimeout(idleT);
+    say('All gone! Yum yum! Thank you!');
+    later(() => {
+      petEl().classList.remove('munch');
+      petEl().classList.add('party');
+      fanfare();
+      confetti();
+    }, 600);
+    later(leave, 4800);
+  }
+  // Let the voice finish before the next friend comes.
+  function leave(tries = 0) {
+    if (talking && tries < 8) return later(() => leave(tries + 1), 500);
+    petEl().className = 'pet out';
+    later(newRound, 600);
+  }
+
+  // ---------- A little help ----------
+  // The next right thing to touch: a bowl, the oven or a slice.
+  function nextUp() {
+    if (round.phase === 'top') {
+      const o = round.order.find(q => q.on + q.coming < q.n);
+      return o && [...bowls.children].find(b => b.dataset.k === o.k);
+    }
+    if (round.phase === 'bake') return oven;
+    if (round.phase === 'eat') return [...pizza.querySelectorAll('.slice')].find(g => !g.busy && !g.gone);
+  }
+  // Nobody touching anything? The next thing wiggles, and the animal asks again (twice at most).
+  let idleT = 0, nudges = 0;
+  function idle(reset) {
+    clearTimeout(idleT);
+    if (reset) nudges = 0;
+    idleT = setTimeout(() => {
+      const el = nextUp();
+      if (el && !drags.size && !document.hidden) {
+        el.classList.remove('in');
+        restart(el, 'hey');
+        if (nudges++ < 2) request();
+      }
+      idle();
+    }, 8000);
+  }
+
+  // ---------- Keyboard: any key does the next right thing ----------
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('button, a')) return;
+    if (e.key === 'Tab' || e.key === 'Escape' || /^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    wake();
+    heard = true;
+    const el = nextUp();
+    if (!el) return;
+    if (round.phase === 'top') tapBowl(el);
+    else if (round.phase === 'bake') bake();
+    else eat(el);
+  });
+
+  // ---------- Confetti ----------
+  const cv = document.getElementById('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 120; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+  newRound();
+  window.__pizza = { FRIENDS, TOPPINGS, round: () => round, start: newRound };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
