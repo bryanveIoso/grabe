@@ -1,0 +1,38 @@
+{
+  "name": "Pattern Train",
+  "short_name": "Pattern Train",
+  "description": "Finish the pattern and send the little train on its way.",
+  "id": "/pattern/",
+  "start_url": "/pattern/",
+  "scope": "/pattern/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#cdeeff",
+  "theme_color": "#cdeeff",
+  "icons": [
+    {
+      "src": "/pattern/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pattern/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pattern/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/pattern/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
