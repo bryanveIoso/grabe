@@ -1,0 +1,1309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- no-zoom: stops pinch, double-tap and ctrl/wheel zoom, iOS Safari included. Keep this block in every game page. -->
+<style>html{touch-action:pan-x pan-y}</style>
+<script>
+(function(){
+  function stop(e){ if (e.cancelable) e.preventDefault(); }
+  ['gesturestart','gesturechange','gestureend','dblclick'].forEach(function(t){ document.addEventListener(t, stop, {passive:false}); });
+  document.addEventListener('touchmove', function(e){ if (e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) stop(e); }, {passive:false});
+  document.addEventListener('wheel', function(e){ if (e.ctrlKey) stop(e); }, {passive:false});
+  document.addEventListener('keydown', function(e){ if ((e.ctrlKey || e.metaKey) && /^[=+\-_0]$/.test(e.key)) stop(e); });
+})();
+</script>
+<title>Letter Pond · Catch a fish, hear its letter</title>
+<meta name="description" content="A letter game for little ones: catch the fish in the pond, and each one says its letter, its sound and a word, from A for apple to Z for zebra. Tap a fish to land it in the bucket, or grab it and fling it.">
+<meta name="theme-color" content="#8fd6f5">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%2333a9c9'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%23157a96'%3EL%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/pond/apple-touch-icon.png">
+<link rel="manifest" href="/pond/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Letter Pond">
+<meta name="application-name" content="Letter Pond">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/pond/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/pond/">
+<meta property="og:title" content="Letter Pond · Catch a fish, hear its letter">
+<meta property="og:description" content="Catch the fish in the pond and hear each one's letter, sound and word. B, buh, ball! Catch them all from A to Z.">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* A pond full of fish, and every fish carries a letter. Tap a fish and it leaps into the bucket
+   on the dock, then the letter pops up with its sound and a picture: "B, buh, buh. Ball!"
+   Or grab a fish and throw it: it flies, splashes back into the water, flops about on the dock,
+   and lands in the bucket if it's aimed well. Each letter caught lights up its flag on the string
+   across the sky; tap a flag to hear it again and a fish with that letter swims in. A duck and a
+   frog live here too. Nothing to win or lose, and the flags are kept for next time. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #8fd6f5;
+  --rim: #33a9c9;
+  --rim-dark: #157a96;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  color-scheme: light;
+}
+html, body {
+  margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #8fd6f5;
+  touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
+}
+body { position: fixed; inset: 0; color: var(--ink); font-family: var(--font-ui); }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+#sa {
+  position: fixed; left: 0; top: 0; visibility: hidden; pointer-events: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+/* Top bar (same as the other games), floating over the sky */
+.stage {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 3; pointer-events: none;
+  padding-top: max(12px, env(safe-area-inset-top, 0px));
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+}
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.top > * { pointer-events: auto; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: var(--ink); font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+}
+@media (max-height: 420px) { .hint .say { display: none; } }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+[hidden] { display: none !important; }
+
+/* The letter card that pops up when a fish is caught */
+.card {
+  position: fixed; left: 50%; z-index: 2; pointer-events: none;
+  display: flex; align-items: center; gap: clamp(10px, 2.4vmin, 22px);
+  padding: clamp(10px, 2vmin, 18px) clamp(16px, 3vmin, 28px) clamp(10px, 2vmin, 18px) clamp(14px, 2.6vmin, 24px);
+  border-radius: 28px; background: var(--face);
+  box-shadow: 0 8px 0 var(--card-dark, #157a96), 0 14px 30px rgba(45, 36, 64, .22);
+  border: 5px solid var(--card, #33a9c9);
+  transform: translate(-50%, 0) scale(.2); opacity: 0;
+  transition: transform .45s cubic-bezier(.3, 1.6, .5, 1), opacity .25s ease;
+}
+.card.show { transform: translate(-50%, 0) scale(1); opacity: 1; }
+.card .big {
+  font: 700 clamp(58px, 13vmin, 120px)/.9 var(--font-display); color: var(--card, #33a9c9);
+  letter-spacing: -.02em; white-space: nowrap;
+}
+.card .big small { font-size: .62em; color: var(--card-dark, #157a96); margin-left: .04em; }
+.card .pic { font: clamp(50px, 11vmin, 104px)/1 var(--font-emoji); }
+.card .word {
+  font: 700 clamp(26px, 5.4vmin, 48px)/1 var(--font-display); color: var(--ink); white-space: nowrap;
+}
+.card .word b { color: var(--card, #33a9c9); }
+.card .sound { display: block; margin-top: .3em; font: 800 clamp(15px, 2.8vmin, 24px)/1 var(--font-ui); color: var(--ink-soft); }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="-1" aria-label="A pond full of fish with letters on them. Tap a fish to catch it and hear its letter."></canvas>
+<div id="sa"></div>
+<div class="card" id="card" aria-hidden="true">
+  <div class="big" id="cardBig">Bb</div>
+  <div class="pic" id="cardPic"></div>
+  <div><div class="word" id="cardWord"></div><span class="sound" id="cardSound"></span></div>
+</div>
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">★</i><span class="say" id="hintText">Tap a fish to catch its letter</span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+</div>
+<p class="sr" id="live" aria-live="polite"></p>
+<script>
+(() => {
+  'use strict';
+
+  const $ = id => document.getElementById(id);
+  const cv = $('c'), ctx = cv.getContext('2d');
+  const hintText = $('hintText'), live = $('live');
+  const soundBtn = $('soundBtn'), fsBtn = $('fsBtn');
+  const card = $('card'), cardBig = $('cardBig'), cardPic = $('cardPic'), cardWord = $('cardWord'), cardSound = $('cardSound');
+
+  const pick = a => a[Math.random() * a.length | 0];
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const TAU = Math.PI * 2;
+  const wrapAng = a => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
+
+  // ---------- Letters ----------
+  // The sound each letter makes, spelled so the voice says it, and simple words with a picture.
+  const ABC = {
+    A: ['ah', 'Apple 🍎|Ant 🐜|Alligator 🐊'],
+    B: ['buh', 'Ball ⚽|Bee 🐝|Banana 🍌'],
+    C: ['kuh', 'Cat 🐱|Cake 🎂|Car 🚗'],
+    D: ['duh', 'Dog 🐶|Duck 🦆|Drum 🥁'],
+    E: ['eh', 'Egg 🥚|Elephant 🐘|Elf 🧝'],
+    F: ['fuh', 'Frog 🐸|Fish 🐟|Flower 🌸'],
+    G: ['guh', 'Goat 🐐|Gift 🎁|Grapes 🍇'],
+    H: ['huh', 'Hat 🎩|Horse 🐴|House 🏠'],
+    I: ['ih', 'Insect 🐞|Inchworm 🐛|Igloo 🧊'],
+    J: ['juh', 'Juice 🧃|Jacket 🧥|Jeans 👖'],
+    K: ['kuh', 'Kite 🪁|Key 🔑|Koala 🐨'],
+    L: ['luh', 'Lion 🦁|Leaf 🍃|Lemon 🍋'],
+    M: ['muh', 'Moon 🌙|Monkey 🐵|Milk 🥛'],
+    N: ['nuh', 'Nose 👃|Nut 🥜|Nine 9️⃣'],
+    O: ['aw', 'Octopus 🐙|Otter 🦦|Ox 🐂'],
+    P: ['puh', 'Pig 🐷|Pizza 🍕|Panda 🐼'],
+    Q: ['kwuh', 'Queen 👸|Quiet 🤫|Quack 🦆'],
+    R: ['ruh', 'Rabbit 🐰|Rainbow 🌈|Rocket 🚀'],
+    S: ['suh', 'Sun ☀️|Snake 🐍|Star ⭐'],
+    T: ['tuh', 'Turtle 🐢|Tree 🌳|Train 🚂'],
+    U: ['uh', 'Umbrella ☂️|Up ⬆️|Upside down 🙃'],
+    V: ['vuh', 'Van 🚐|Violin 🎻|Volcano 🌋'],
+    W: ['wuh', 'Whale 🐳|Watermelon 🍉|Worm 🪱'],
+    X: ['ks', 'Fox 🦊|Box 📦|Six 6️⃣'],
+    Y: ['yuh', 'Yo-yo 🪀|Yak 🐃|Yarn 🧶'],
+    Z: ['zuh', 'Zebra 🦓|Zero 0️⃣|Zigzag ⚡'],
+  };
+  const LETTERS = Object.keys(ABC);
+  const WORDS = {};
+  LETTERS.forEach(L => { WORDS[L] = ABC[L][1].split('|').map(s => { const at = s.indexOf(' '); return { word: s.slice(0, at), pic: s.slice(at + 1) }; }); });
+  // How each letter's name is spoken (a single "A" is often read as "uh").
+  const NAMES = {
+    A: 'ay', B: 'bee', C: 'see', D: 'dee', E: 'ee', F: 'eff', G: 'gee', H: 'aitch', I: 'eye', J: 'jay',
+    K: 'kay', L: 'ell', M: 'em', N: 'en', O: 'oh', P: 'pee', Q: 'cue', R: 'are', S: 'ess', T: 'tee',
+    U: 'you', V: 'vee', W: 'double you', X: 'ex', Y: 'why', Z: 'zee',
+  };
+  const COLORS = [
+    ['#ff5a5f', '#c9373c'], ['#ff9f43', '#d4741a'], ['#f5c518', '#c79a00'], ['#2fbf71', '#1f8a52'],
+    ['#3bb8f0', '#1c88bd'], ['#6c8cff', '#3b55c9'], ['#9b6bff', '#6c3fd1'], ['#ff6fb5', '#d1428a'],
+  ];
+  const colorOf = L => COLORS[LETTERS.indexOf(L) % COLORS.length];
+  const CHEERS = ['Yay!', 'You caught it!', 'Hooray!', 'Splash!', 'Good catch!', 'Wow!'];
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('pond-sound') !== 'off'; } catch {}
+  let actx = null, noiseBuf = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine', slide = 0) {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  // Filtered noise: splashes, whooshes, the swish of water.
+  function hiss(at, dur, vol, type, f0, f1 = 0, q = 1) {
+    if (!soundOn || !actx) return;
+    try {
+      if (!noiseBuf) {
+        noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      const t = actx.currentTime + at, s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+      s.buffer = noiseBuf; s.loop = true;
+      f.type = type; f.Q.value = q;
+      f.frequency.setValueAtTime(f0, t);
+      if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .02);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      s.connect(f).connect(g).connect(actx.destination);
+      s.start(t); s.stop(t + dur + .05);
+    } catch {}
+  }
+  const SFX = {
+    pickup: () => tone(520, 0, .1, .08, 'triangle', 780),
+    splash: v => { hiss(0, .55, .3 * v, 'lowpass', 2400, 260); hiss(.04, .3, .12 * v, 'bandpass', 900, 3000, .7); tone(320, 0, .2, .12 * v, 'sine', 110); },
+    plop: () => tone(620, 0, .14, .15, 'sine', 180),
+    bloop: () => tone(380, 0, .16, .07, 'sine', 980),
+    whoosh: v => hiss(0, .4, .16 * v, 'bandpass', 450, 2400, .8),
+    flop: v => { hiss(0, .12, .18 * v, 'lowpass', 900, 200); tone(180, 0, .1, .14 * v, 'sine', 90); },
+    boing: v => tone(320, 0, .3, .17 * v, 'sine', 150),
+    clunk: v => { tone(210, 0, .14, .16 * v, 'triangle', 120); hiss(0, .1, .14 * v, 'bandpass', 1200, 500, 2); },
+    quack: () => { tone(620, 0, .13, .1, 'sawtooth', 360); tone(560, .17, .15, .1, 'sawtooth', 320); },
+    ribbit: () => { tone(170, 0, .09, .16, 'square', 130); tone(190, .12, .14, .16, 'square', 120); },
+    catch: () => [0, 4, 7, 12].forEach((s, k) => tone(587.33 * Math.pow(2, s / 12), .05 + k * .08, .3, .1)),
+    twinkle: () => [1046.5, 1318.5, 1568].forEach((f, k) => tone(f, k * .07, .25, .09)),
+    hello: () => tone(660, 0, .16, .08, 'sine', 900),
+    fanfare: () => [0, 4, 7, 12, 7, 12, 16, 19].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .13, .32, .1, k % 2 ? 'triangle' : 'sine')),
+  };
+
+  // ---------- Voice ----------
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null, T = 0, lastTalk = -9;
+  const talkCd = {};
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  function say(text, rate = .85) {
+    live.textContent = text;
+    lastTalk = T;
+    if (!soundOn || !canSpeak) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = rate;
+      u.pitch = 1.2;
+      speechSynthesis.speak(u);
+    } catch {}
+  }
+  // For little things: stays quiet if something was just said, so the voice never talks over itself.
+  function chat(text, key, gap = 5) {
+    if (T - lastTalk < 2.6) return;
+    if (key) { if (talkCd[key] > T) return; talkCd[key] = T + gap; }
+    say(text);
+  }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on && canSpeak) { try { speechSynthesis.cancel(); } catch {} }
+    try { localStorage.setItem('pond-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) SFX.twinkle(); });
+
+  let hintNow = '';
+  function hint(text) { if (text !== hintNow) { hintNow = text; hintText.textContent = text; } }
+
+  // ---------- Caught letters (kept for next time) ----------
+  const STORE = 'pond-caught';
+  let caught = new Set();
+  try { (localStorage.getItem(STORE) || '').split('').forEach(L => { if (ABC[L]) caught.add(L); }); } catch {}
+  function saveCaught() { try { localStorage.setItem(STORE, [...caught].join('')); } catch {} }
+
+  // ---------- Layout ----------
+  // Screen pixels, y down. The water's surface is at waterY. A wooden dock juts out from the right
+  // bank with the bucket standing on it. The string of letter flags hangs under the top bar.
+  let W = 0, H = 0, dpr = 1, S = 1, waterY = 0, G = 1700;
+  const SAFE = { t: 0, r: 0, b: 0, l: 0 };
+  const dock = { x: 0, y: 0, w: 0 };
+  const bucket = { x: 0, y: 0, w: 0, h: 0, wob: 0 };
+  let flags = [], flagRows = 1, flagBottom = 0;
+  let pads = [];
+
+  function resize() {
+    const oldW = W, oldH = H, oldWater = waterY;
+    W = innerWidth; H = innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    try {
+      const cs = getComputedStyle($('sa'));
+      SAFE.t = parseFloat(cs.paddingTop) || 0; SAFE.r = parseFloat(cs.paddingRight) || 0;
+      SAFE.b = parseFloat(cs.paddingBottom) || 0; SAFE.l = parseFloat(cs.paddingLeft) || 0;
+    } catch {}
+    S = clamp(Math.min(W / 430, H / 560), .72, 1.9);
+    G = 1700 * S;
+
+    // The flags: one row when they fit, two on narrow screens.
+    const left = SAFE.l + 16, right = W - SAFE.r - 16, span = right - left;
+    flagRows = span / 26 >= 28 ? 1 : 2;
+    const per = Math.ceil(26 / flagRows), step = span / per;
+    const fw = clamp(step * .86, 18, Math.max(18, Math.min(46, H * .075)));
+    const y0 = Math.max(12, SAFE.t) + 44 + 14;
+    flags = LETTERS.map((L, i) => {
+      const r = Math.floor(i / per), c = i % per, inRow = Math.min(per, 26 - r * per);
+      const rowStep = span / inRow, x = left + rowStep * (c + .5);
+      const u = (x - left) / span, sag = 10 * Math.sin(Math.PI * u);
+      return { L, x, y: y0 + r * (fw * 1.25 + 10) + sag, w: fw, h: fw * 1.15, row: r, swing: 0, pop: 0 };
+    });
+    flagBottom = y0 + flagRows * (fw * 1.25 + 10);
+
+    waterY = Math.round(Math.max(flagBottom + 70 * S, H * .44));
+    if (H - waterY < 170 * S) waterY = Math.round(Math.max(flagBottom + 40, H - 170 * S));
+    dock.w = clamp(W * .26, 104 * S, 200 * S);
+    dock.x = W - SAFE.r - dock.w;
+    dock.y = waterY - 12 * S;
+    bucket.w = clamp(dock.w * .62, 64 * S, 110 * S);
+    bucket.h = bucket.w * .78;
+    bucket.x = dock.x + dock.w * .56;
+    bucket.y = dock.y - bucket.h; // top of the rim
+    const lw = dock.x - SAFE.l;
+    pads = [.16, .5, .82].map((f, i) => ({ x: SAFE.l + lw * f, w: clamp(lw * .2, 62 * S, 110 * S), dip: 0, i }));
+
+    // Keep everything where it was, as far as it can be.
+    if (oldW && oldH) {
+      things.forEach(th => {
+        th.x = clamp(th.x * W / oldW, 20, W - 20);
+        const below = th.y - oldWater;
+        th.y = below > 0 ? waterY + below * (H - waterY) / Math.max(1, oldH - oldWater) : waterY + below;
+        th.y = clamp(th.y, 20, H - 20);
+        if (th.kind === 'fish') th.depth = clamp(th.depth, 0, 1);
+      });
+    }
+    card.style.top = Math.round(flagBottom + 6) + 'px';
+  }
+
+  // ---------- Things in the pond ----------
+  let things = [], nextId = 1;
+  const sizeOf = th => th.kind === 'fish' ? 34 * S * th.big : th.kind === 'duck' ? 30 * S : 26 * S;
+  // How far below its middle a thing reaches (for landing on the dock or a lily pad).
+  const footOf = th => th.kind === 'fish' ? sizeOf(th) * .55 : th.kind === 'duck' ? sizeOf(th) * .62 : sizeOf(th) * .55;
+  const swimTop = () => waterY + 44 * S;
+  const swimBottom = () => H - Math.max(SAFE.b, 8) - 40 * S;
+
+  function make(kind, x, y, o) {
+    const th = Object.assign({
+      id: nextId++, kind, x, y, vx: 0, vy: 0, rot: 0, vr: 0, held: null, t: rnd(0, 9), sq: 0,
+      dir: Math.random() < .5 ? -1 : 1, wet: y > waterY, onDock: false, hop: 0, flop: 0,
+    }, o);
+    things.push(th);
+    return th;
+  }
+  function pickLetter(want) {
+    const inPond = new Set(things.filter(t => t.kind === 'fish' && !t.leaving).map(t => t.L));
+    if (want && !inPond.has(want)) return want;
+    let free = LETTERS.filter(L => !caught.has(L) && !inPond.has(L));
+    if (!free.length) free = LETTERS.filter(L => !inPond.has(L));
+    return pick(free.length ? free : LETTERS);
+  }
+  function addFish(L, from) {
+    const side = from || (Math.random() < .5 ? -1 : 1);
+    const big = rnd(.9, 1.12);
+    const x = side < 0 ? -40 * S : W + 40 * S;
+    const depth = Math.random();
+    const th = make('fish', x, swimTop() + depth * (swimBottom() - swimTop()), {
+      L: pickLetter(L), dir: -side, big, depth, speed: rnd(38, 70), turnAt: rnd(4, 9), entering: true, born: T,
+    });
+    th.c = colorOf(th.L);
+    return th;
+  }
+  // Leaps in from the side with a splash (used when a flag asks for a letter).
+  function leapIn(L) {
+    const side = Math.random() < .5 ? -1 : 1;
+    const th = addFish(L, side);
+    th.x = side < 0 ? 10 : dock.x - 10;
+    th.y = waterY + 10 * S;
+    th.vx = -side * rnd(220, 320) * S; th.vy = -rnd(620, 760) * S; th.vr = -side * 3;
+    th.entering = false; th.wet = false;
+    SFX.whoosh(.6);
+    return th;
+  }
+  const fishCount = () => W * H < 420000 ? 5 : 6;
+
+  // ---------- Pointers ----------
+  const pointers = new Map();
+  let played = false;
+  function thingAt(x, y) {
+    let best = null, bd = 1e9;
+    things.forEach(th => {
+      if (th.held !== null || th.caught || th.leaving) return;
+      const r = sizeOf(th) * (th.kind === 'fish' ? 1.25 : 1.2) + 12, d = Math.hypot(x - th.x, y - th.y);
+      if (d < r && d < bd) { bd = d; best = th; }
+    });
+    return best;
+  }
+  function flagAt(x, y) { return flags.find(f => x >= f.x - f.w / 2 - 3 && x <= f.x + f.w / 2 + 3 && y >= f.y - 6 && y <= f.y + f.h + 4); }
+  const onBucket = (x, y) => Math.abs(x - bucket.x) < bucket.w * .6 && y > bucket.y - 10 && y < dock.y + 6;
+
+  function down(e) {
+    e.preventDefault();
+    wake();
+    try { cv.setPointerCapture(e.pointerId); } catch {}
+    const px = e.clientX, py = e.clientY;
+    const p = { mode: 'none', px, py, x0: px, y0: py, t0: T, samples: [{ t: performance.now(), x: px, y: py }], moved: 0, th: null, flag: null };
+    const th = thingAt(px, py);
+    if (th) {
+      p.mode = 'thing'; p.th = th;
+      th.held = e.pointerId; th.gx = th.x - px; th.gy = th.y - py;
+      th.vx = th.vy = th.vr = 0; th.leap = 0; th.onDock = false; th.pad = null; th.entering = false;
+      SFX.pickup();
+    } else if (py < flagBottom + 6 && flagAt(px, py)) { p.mode = 'flag'; p.flag = flagAt(px, py); }
+    else if (onBucket(px, py)) p.mode = 'bucket';
+    else if (py > waterY) { p.mode = 'water'; ripple(px, waterY, .5); bubbles(px, py, 3); SFX.bloop(); }
+    pointers.set(e.pointerId, p);
+  }
+  function move(e) {
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    e.preventDefault();
+    const px = e.clientX, py = e.clientY, now = performance.now();
+    p.moved = Math.max(p.moved, Math.hypot(px - p.x0, py - p.y0));
+    p.px = px; p.py = py;
+    p.samples.push({ t: now, x: px, y: py });
+    while (p.samples.length > 2 && now - p.samples[0].t > 90) p.samples.shift();
+    if (p.mode === 'water' && Math.random() < .25) bubbles(px, py, 1);
+  }
+  // Finger speed over the last moment before letting go, in pixels per second.
+  function flick(p) {
+    const s = p.samples, now = performance.now();
+    if (s.length < 2 || now - s[s.length - 1].t > 80) return { x: 0, y: 0 };
+    const a = s[0], b = s[s.length - 1], dt = Math.max(.012, (b.t - a.t) / 1000);
+    return { x: (b.x - a.x) / dt, y: (b.y - a.y) / dt };
+  }
+  function up(e) {
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    pointers.delete(e.pointerId);
+    const tap = p.moved < 12 && T - p.t0 < .45;
+    if (p.mode === 'flag') { if (tap) tapFlag(p.flag); return; }
+    if (p.mode === 'bucket') { if (tap) tapBucket(); return; }
+    if (p.mode !== 'thing') return;
+    const th = p.th;
+    th.held = null;
+    if (tap) { act(th); return; }
+    const v = flick(p), max = 3000 * S;
+    let vx = v.x, vy = v.y;
+    const sp = Math.hypot(vx, vy);
+    if (sp > max) { vx *= max / sp; vy *= max / sp; }
+    th.vx = vx; th.vy = vy;
+    th.vr = clamp(vx * .004, -12, 12);
+    th.thrown = sp > 300 * S;
+    if (sp > 650 * S) SFX.whoosh(clamp(sp / (2200 * S), .3, 1));
+    if (th.kind === 'fish' && inMouth(th)) { catchFish(th); return; }
+    if (!played) { played = true; hint('Throw the fish into the bucket'); }
+  }
+  cv.addEventListener('pointerdown', down);
+  cv.addEventListener('pointermove', move);
+  cv.addEventListener('pointerup', up);
+  cv.addEventListener('pointercancel', up);
+  cv.addEventListener('lostpointercapture', e => { if (pointers.has(e.pointerId)) up(e); });
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+
+  // ---------- Playing ----------
+  const timers = [];
+  const later = (sec, f) => timers.push({ at: T + sec, f });
+
+  // Throws th so it arrives at (tx, ty) after t seconds.
+  function lob(th, tx, ty, t) {
+    th.vx = (tx - th.x) / t;
+    th.vy = (ty - th.y - .5 * G * t * t) / t;
+  }
+  function act(th) {
+    if (th.kind === 'fish') {
+      // A tap: the fish leaps out and into the bucket.
+      th.onDock = false; th.entering = false;
+      th.leap = .95; th.wet = th.y > waterY;
+      if (th.y > waterY + 4) { th.y = Math.max(th.y, waterY + 4); }
+      lob(th, bucket.x + rnd(-.1, .1) * bucket.w, bucket.y - 6 * S, th.leap);
+      th.vr = th.vx > 0 ? 5 : -5;
+      if (th.wet) { splash(th.x, waterY, .7); SFX.splash(.6); }
+      else SFX.whoosh(.5);
+    } else if (th.kind === 'duck') {
+      th.vy = Math.min(th.vy, -340 * S); th.vx += rnd(-60, 60) * S; th.sq = .2; th.quack = .6;
+      SFX.quack(); chat(pick(['Quack quack!', 'Quack!']), 'duck', 2);
+      hearts(th.x, th.y - 30 * S, 1);
+    } else if (th.kind === 'frog') {
+      const others = pads.filter(pd => pd !== th.pad);
+      const pd = pick(others);
+      th.pad = null; th.onDock = false;
+      lob(th, pd.x, waterY - 4 * S - footOf(th), .7);
+      th.target = pd; th.jump = .5; th.croak = .6;
+      SFX.ribbit(); chat(pick(['Ribbit!', 'Ribbit ribbit!', 'Hop!']), 'frog', 2);
+    }
+    if (!played) { played = true; hint('Throw the fish into the bucket'); }
+  }
+
+  // The mouth of the bucket: a fish there drops in.
+  function inMouth(th) {
+    return Math.abs(th.x - bucket.x) < bucket.w * .46 && th.y > bucket.y - sizeOf(th) * .9 && th.y < bucket.y + bucket.h * .45;
+  }
+  let lastCaught = null, allDoneAt = -1;
+  function catchFish(th) {
+    th.caught = true; th.held = null; th.leap = 0;
+    th.vx = 0; th.vy = 0; th.vr = 0; th.sink = 0;
+    th.x = bucket.x; th.y = Math.min(th.y, bucket.y);
+    bucket.wob = 1;
+    const L = th.L, w = pick(WORDS[L]);
+    lastCaught = { L, w };
+    const isNew = !caught.has(L);
+    caught.add(L); saveCaught();
+    const f = flags[LETTERS.indexOf(L)];
+    f.pop = 1; f.swing = 1;
+    stars(bucket.x, bucket.y, 8, th.c[0]);
+    SFX.catch();
+    showCard(L, w);
+    later(1.1, () => { if (things.filter(t => t.kind === 'fish' && !t.caught && !t.leaving).length < fishCount()) addFish(); });
+    if (isNew && caught.size === 26) later(3.6, allCaught);
+    if (!played || hintNow === 'Tap a fish to catch its letter') { played = true; hint('Tap the flags to hear them again'); }
+  }
+  function speakLetter(L, w) {
+    const snd = ABC[L][0], word = w.word.replace('-', ' ').toLowerCase();
+    if (L === 'X') say(`${NAMES[L]}! ${snd}, ${snd}. Like ${word}!`);
+    else say(`${NAMES[L]}! ${snd}, ${snd}. ${w.word.replace('-', ' ')}!`);
+  }
+  let cardTimer = 0;
+  function showCard(L, w) {
+    const [c, cd] = colorOf(L);
+    card.style.setProperty('--card', c);
+    card.style.setProperty('--card-dark', cd);
+    cardBig.innerHTML = `${L}<small>${L.toLowerCase()}</small>`;
+    cardPic.textContent = w.pic;
+    const word = w.word;
+    const at = L === 'X' ? word.toUpperCase().lastIndexOf('X') : 0;
+    cardWord.innerHTML = `${esc(word.slice(0, at))}<b>${esc(word.charAt(at))}</b>${esc(word.slice(at + 1))}`;
+    cardSound.textContent = `${L.toLowerCase()} says ${ABC[L][0]}`;
+    card.classList.remove('show');
+    void card.offsetWidth;
+    card.classList.add('show');
+    cardTimer = 3.8;
+    speakLetter(L, w);
+  }
+  const esc = s => s.replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
+
+  function tapFlag(f) {
+    f.swing = 1;
+    const L = f.L;
+    if (caught.has(L)) {
+      showCard(L, pick(WORDS[L]));
+    } else {
+      SFX.hello();
+      say(`${NAMES[L]}! Let's find ${NAMES[L]}.`);
+    }
+    // A fish with this letter swims in if there isn't one already.
+    const there = things.find(t => t.kind === 'fish' && t.L === L && !t.caught && !t.leaving);
+    if (there) { there.glow = 2.5; return; }
+    later(.5, () => {
+      leapIn(L).glow = 3;
+      const extra = things.filter(t => t.kind === 'fish' && !t.caught && !t.leaving && t.held === null);
+      if (extra.length > fishCount() + 1) {
+        const old = extra.slice().sort((a, b) => a.born - b.born)[0];
+        old.leaving = true; old.dir = old.x < W / 2 ? -1 : 1;
+      }
+    });
+  }
+  function tapBucket() {
+    bucket.wob = .7;
+    SFX.clunk(.6);
+    if (lastCaught) showCard(lastCaught.L, lastCaught.w);
+    else chat('Catch a fish!', 'bucket', 3);
+  }
+  function allCaught() {
+    SFX.fanfare();
+    say('You caught every letter, from ay to zee! Hooray!');
+    for (let i = 0; i < 70; i++) part({ kind: 'confetti', x: rnd(0, W), y: rnd(-60, 0), vx: rnd(-60, 60), vy: rnd(60, 200), g: 160, life: rnd(3, 5), vr: rnd(-8, 8), c: pick(COLORS)[0], s: rnd(5, 10) * S });
+    flags.forEach((f, i) => later(i * .06, () => { f.pop = 1; f.swing = 1; }));
+    allDoneAt = T;
+    later(7, () => {
+      caught.clear(); saveCaught();
+      say("Let's catch them all again!");
+      hint('Tap a fish to catch its letter');
+    });
+  }
+
+  // ---------- Particles ----------
+  let parts = [];
+  function part(o) { parts.push(Object.assign({ t: 0, life: 1, vx: 0, vy: 0, g: 0, rot: 0, vr: 0 }, o)); if (parts.length > 320) parts.shift(); }
+  function hearts(x, y, n) { for (let i = 0; i < n; i++) part({ kind: 'heart', x: x + rnd(-10, 10), y, vx: rnd(-20, 20), vy: -60, life: 1.3 }); }
+  function stars(x, y, n, c) { for (let i = 0; i < n; i++) part({ kind: 'star', x, y, vx: rnd(-160, 160) * S, vy: rnd(-380, -160) * S, g: 700 * S, life: rnd(.7, 1.1), vr: rnd(-6, 6), c: i % 2 ? c : '#ffd54a', s: rnd(6, 10) * S }); }
+  function ripple(x, y, v) { part({ kind: 'ripple', x, y, life: 1 + v, s: (20 + 40 * v) * S }); }
+  function bubbles(x, y, n) { for (let i = 0; i < n; i++) part({ kind: 'bubble', x: x + rnd(-8, 8), y: y + rnd(-6, 6), vx: rnd(-10, 10), vy: -rnd(50, 90) * S, life: 3, s: rnd(2.5, 5.5) * S }); }
+  function splash(x, y, v) {
+    v = clamp(v, .2, 1.4);
+    for (let i = 0; i < 6 + v * 14; i++) {
+      const a = -Math.PI / 2 + rnd(-.9, .9);
+      const sp = rnd(140, 420) * S * (.5 + v * .7);
+      part({ kind: 'drop', x: x + rnd(-10, 10) * S, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 1400 * S, life: 1.2, s: rnd(2.5, 5.5) * S, floor: waterY });
+    }
+    ripple(x, waterY, v); if (v > .5) later(.12, () => ripple(x, waterY, v * .6));
+  }
+
+  // ---------- Moving ----------
+  function step(th, dt) {
+    th.t += dt;
+    th.sq *= Math.exp(-dt * 9);
+    for (const key of ['glow', 'quack', 'croak', 'jump']) if (th[key] > 0) th[key] -= dt;
+    const r = sizeOf(th), foot = footOf(th);
+
+    if (th.caught) { // sliding down into the bucket
+      th.sink += dt;
+      th.y += 160 * S * dt;
+      th.rot += (Math.PI / 2 * th.dir - th.rot) * Math.min(1, dt * 8);
+      if (th.sink > .45) th.gone = true;
+      return;
+    }
+    if (th.held !== null) {
+      const p = pointers.get(th.held);
+      if (!p) { th.held = null; return; }
+      const tx = clamp(p.px + th.gx, 10, W - 10), ty = clamp(p.py + th.gy, 10, H - 10), f = Math.min(1, dt * 28);
+      const nx = th.x + (tx - th.x) * f;
+      if (th.kind === 'fish') {
+        const mv = (nx - th.x) / Math.max(dt, .001);
+        if (Math.abs(mv) > 30) th.dir = mv > 0 ? 1 : -1;
+        th.rot = Math.sin(th.t * 14) * .28; // wriggles in your hand
+      } else th.rot += (clamp((nx - th.x) / Math.max(dt, .001) * .0006, -.45, .45) - th.rot) * Math.min(1, dt * 10);
+      th.x = nx; th.y += (ty - th.y) * f;
+      wetCheck(th, true);
+      return;
+    }
+
+    const under = th.y > waterY;
+    if (th.kind === 'fish') stepFish(th, dt, r, foot, under);
+    else if (th.kind === 'duck') stepDuck(th, dt, r, foot, under);
+    else stepFrog(th, dt, r, foot, under);
+
+    // Walls of the pond.
+    if (th.x < r * .7) { th.x = r * .7; if (th.vx < 0) th.vx = -th.vx * .5; if (th.kind === 'fish') th.dir = 1; }
+    const rightWall = th.y > waterY ? W - r * .7 : W + r * 3;
+    if (th.x > rightWall && !th.leaving && !th.entering) { th.x = rightWall; if (th.vx > 0) th.vx = -th.vx * .5; if (th.kind === 'fish') th.dir = -1; }
+    const floor = H - Math.max(SAFE.b, 4) - foot;
+    if (th.y > floor) { th.y = floor; if (th.vy > 0) th.vy = -th.vy * .35; }
+    if (th.y < -400) th.y = -400;
+    wetCheck(th, false);
+  }
+  // Crossing the surface: splash going in, drips coming out.
+  function wetCheck(th, held) {
+    const wet = th.y > waterY;
+    if (wet && !th.wet) {
+      const v = held ? 300 * S : Math.max(th.vy, 0) + Math.abs(th.vx) * .25;
+      if (v > 120 * S) {
+        const vol = clamp(v / (1400 * S), .25, 1);
+        splash(th.x, waterY, vol * 1.2); SFX.splash(vol);
+        if (!held) {
+          th.vy *= .45; th.vx *= .65; th.vr *= .3;
+          if (vol > .55 && th.kind !== 'fish') chat(pick(['Splash!', 'Splish splash!']), 'splash', 4);
+        }
+      } else ripple(th.x, waterY, .3);
+    } else if (!wet && th.wet) {
+      ripple(th.x, waterY, .35);
+      for (let i = 0; i < 4; i++) part({ kind: 'drop', x: th.x + rnd(-8, 8), y: waterY, vx: rnd(-60, 60), vy: -rnd(80, 220) * S, g: 1400 * S, life: 1, s: rnd(2, 4) * S, floor: waterY });
+    }
+    th.wet = wet;
+  }
+  // The dock: things land on the planks.
+  function dockLand(th, foot, prevY) {
+    if (th.x < dock.x || th.x > W + 20) { th.onDock = false; return false; }
+    const top = dock.y - foot;
+    if (th.onDock) { th.y = top; th.vy = 0; return true; }
+    if (prevY <= top + 2 && th.y >= top && th.vy >= 0) {
+      const v = th.vy;
+      th.y = top;
+      if (v > 260 * S) { th.vy = -v * .32; th.sq = clamp(v / (2600 * S), .08, .3); th.kind === 'fish' ? SFX.flop(clamp(v / (1500 * S), .3, 1)) : SFX.boing(clamp(v / (1500 * S), .3, 1)); }
+      else { th.vy = 0; th.onDock = true; th.flop = .5; }
+      th.vx *= .6;
+      return true;
+    }
+    return false;
+  }
+  function stepFish(th, dt, r, foot, under) {
+    const prevY = th.y;
+    if (th.leap > 0) th.leap -= dt;
+    if (!under || th.leap > 0) {
+      // Out of the water: it flies.
+      if (th.onDock) {
+        // Flops about on the planks, back toward the water.
+        th.flop -= dt;
+        th.rot += (Math.sin(th.t * 9) * .5 - th.rot) * Math.min(1, dt * 6);
+        if (th.flop <= 0) {
+          th.flop = rnd(.45, .8); th.onDock = false;
+          th.vy = -rnd(240, 340) * S; th.vx = -rnd(70, 150) * S; th.vr = rnd(-6, 6); th.sq = .25;
+          SFX.flop(.5);
+        }
+        return;
+      }
+      th.vy += G * dt;
+      th.vx *= Math.exp(-dt * .15);
+      th.x += th.vx * dt; th.y += th.vy * dt; th.rot += th.vr * dt;
+      if (Math.abs(th.vx) > 40) th.dir = th.vx > 0 ? 1 : -1;
+      if ((th.leap > 0 || th.vy > 0) && inMouth(th) && th.vy > -200 * S) { catchFish(th); return; }
+      if (th.leap > 0 && th.leap < .04 && Math.abs(th.x - bucket.x) < bucket.w) { catchFish(th); return; }
+      if (dockLand(th, foot, prevY)) { th.leap = 0; if (th.onDock) chat(pick(['Flip flop!', 'Back in the water!']), 'flop', 6); }
+      return;
+    }
+    // In the water: thrown fish slow down, then swim again.
+    th.onDock = false;
+    const drag = Math.exp(-dt * 2.4);
+    if (th.leaving) th.dir = th.x < W / 2 ? -1 : 1;
+    if (th.entering && th.x > r && th.x < dock.x) th.entering = false;
+    th.turnAt -= dt;
+    if (th.turnAt <= 0) {
+      th.turnAt = rnd(4, 9);
+      if (Math.random() < .35) th.dir = -th.dir;
+      th.depth = clamp(th.depth + rnd(-.45, .45), 0, 1);
+      th.speed = rnd(38, 70);
+      if (Math.random() < .5) { bubbles(th.x + th.dir * r * .9, th.y - r * .1, 2); SFX.bloop(); }
+    }
+    if (!th.leaving && !th.entering) {
+      if (th.x < r * 1.8 && th.dir < 0) th.dir = 1;
+      if (th.x > W - r * 1.8 && th.dir > 0) th.dir = -1;
+    }
+    const ty = swimTop() + th.depth * Math.max(10, swimBottom() - swimTop());
+    const spd = th.speed * S * (th.leaving || th.entering ? 2.2 : 1) * (1 + Math.max(0, Math.sin(th.t * 1.7)) * .35);
+    const ax = th.dir * spd, ay = clamp((ty - th.y) * 1.1, -60 * S, 60 * S) + Math.sin(th.t * 2.3) * 10 * S;
+    const k = 1 - Math.exp(-dt * 1.6);
+    th.vx = th.vx * drag + (ax - th.vx * drag) * k;
+    th.vy = th.vy * drag + (ay - th.vy * drag) * k;
+    // Buoyant: a fish that sinks too deep or floats too high corrects itself.
+    th.x += th.vx * dt; th.y += th.vy * dt;
+    th.vr *= Math.exp(-dt * 6);
+    const want = clamp(Math.atan2(th.vy, Math.abs(th.vx) + 20) * .6, -.5, .5) * th.dir;
+    th.rot = wrapAng(th.rot);
+    th.rot += (want - th.rot) * Math.min(1, dt * 4) + th.vr * dt;
+    if (th.y < waterY + r * .5 && th.vy < 0 && !th.thrown) th.vy *= .5;
+    if (th.y > waterY + r) th.thrown = false;
+    if (th.leaving && (th.x < -60 * S || th.x > W + 60 * S)) th.gone = true;
+    if (Math.random() < dt * .25) bubbles(th.x + th.dir * r * .95, th.y - r * .1, 1);
+  }
+  function stepDuck(th, dt, r, foot, under) {
+    const prevY = th.y;
+    const rest = waterY - foot * .45 + Math.sin(T * 1.6 + th.id) * 1.5 * S;
+    if (th.onDock) {
+      th.x -= 40 * S * dt; th.rot = Math.sin(th.t * 8) * .12; // waddles back to the water
+      if (th.x < dock.x) th.onDock = false;
+      return;
+    }
+    if (th.y < rest - 1) {
+      th.vy += G * dt;
+      th.vx *= Math.exp(-dt * .2);
+      th.x += th.vx * dt; th.y += th.vy * dt; th.rot += th.vr * dt;
+      if (inMouth(th) && th.vy > 0) { th.vy = -620 * S; th.vx = -160 * S; bucket.wob = .5; SFX.boing(.6); chat('Not a fish!', 'notfish', 5); }
+      dockLand(th, foot, prevY);
+      if (th.y >= rest && th.vy > 0) { th.vy *= .5; }
+    } else {
+      // Floats: bobs up to the surface and drifts.
+      th.vy += -(th.y - rest) * 26 * dt;
+      th.vy *= Math.exp(-dt * (th.vy > 0 ? 4.5 : 1.4));
+      th.vx *= Math.exp(-dt * .9);
+      th.drift = (th.drift || 0) + dt;
+      if (th.drift > 5) { th.drift = 0; th.vx += rnd(-40, 40) * S; }
+      th.x += th.vx * dt; th.y += th.vy * dt;
+      th.vr += (-wrapAng(th.rot) * 40 - th.vr * 6) * dt; th.rot += th.vr * dt;
+      if (Math.abs(th.vx) > 8) th.dir = th.vx > 0 ? 1 : -1;
+      if (th.x > dock.x - r && th.y > waterY - foot) { th.x = dock.x - r; th.vx = -Math.abs(th.vx) * .4; }
+    }
+  }
+  function stepFrog(th, dt, r, foot, under) {
+    const prevY = th.y;
+    if (th.pad) {
+      const pd = th.pad;
+      th.x += (pd.x - th.x) * Math.min(1, dt * 6);
+      th.y = waterY - 3 * S + Math.sin(T * 1.3 + pd.i) * 2 * S + pd.dip - foot;
+      th.rot *= Math.exp(-dt * 8);
+      th.idle = (th.idle || 0) + dt;
+      if (th.idle > 9 && Math.random() < dt * .3) { th.idle = 0; act(th); }
+      return;
+    }
+    if (th.onDock) {
+      th.idle = (th.idle || 0) + dt;
+      if (th.idle > 1.2) { th.idle = 0; th.onDock = false; const pd = pick(pads); lob(th, pd.x, waterY - 4 * S - foot, .8); th.target = pd; th.jump = .5; SFX.ribbit(); }
+      return;
+    }
+    if (!under || th.jump > 0) {
+      th.vy += G * dt;
+      th.vx *= Math.exp(-dt * .2);
+      th.x += th.vx * dt; th.y += th.vy * dt;
+      th.rot += th.vr * dt;
+      if (th.vy > 0) {
+        if (inMouth(th)) { th.vy = -620 * S; th.vx = -160 * S; bucket.wob = .5; SFX.boing(.6); chat('Not a fish!', 'notfish', 5); return; }
+        if (dockLand(th, foot, prevY)) { th.vr = 0; th.rot = 0; return; }
+        const pd = pads.find(p => Math.abs(th.x - p.x) < p.w * .48);
+        const top = waterY - 3 * S - foot;
+        if (pd && prevY <= top + 2 && th.y >= top) { sit(th, pd); return; }
+      }
+      return;
+    }
+    // In the water: swims to the nearest lily pad, then hops up onto it.
+    const pd = th.target && pads.includes(th.target) ? th.target : pads.slice().sort((a, b) => Math.abs(a.x - th.x) - Math.abs(b.x - th.x))[0];
+    th.target = pd;
+    const ax = clamp((pd.x - th.x) * 2, -150 * S, 150 * S), ay = clamp((waterY + 14 * S - th.y) * 3, -120 * S, 120 * S);
+    const k = 1 - Math.exp(-dt * 3);
+    th.vx += (ax - th.vx) * k; th.vy += (ay - th.vy) * k;
+    th.x += th.vx * dt; th.y += th.vy * dt;
+    th.rot += (-wrapAng(th.rot)) * Math.min(1, dt * 5);
+    th.kick = (th.kick || 0) + dt * 8;
+    if (Math.abs(pd.x - th.x) < pd.w * .45 && th.y < waterY + 26 * S) {
+      th.vy = -460 * S; th.vx = (pd.x - th.x) * 2; th.jump = .5;
+      SFX.ribbit();
+    }
+  }
+  function sit(th, pd) {
+    th.pad = pd; th.vx = th.vy = th.vr = 0; th.rot = 0; th.sq = .2; th.idle = 0;
+    pd.dip = 5 * S;
+    ripple(pd.x, waterY, .3);
+    SFX.plop();
+  }
+
+  function update(dt) {
+    T += dt;
+    for (let i = timers.length - 1; i >= 0; i--) if (timers[i].at <= T) { const f = timers[i].f; timers.splice(i, 1); f(); }
+    things.forEach(th => step(th, dt));
+    things = things.filter(th => !th.gone);
+    // Keep the pond stocked.
+    const swimming = things.filter(t => t.kind === 'fish' && !t.caught && !t.leaving).length;
+    if (swimming < fishCount() - 1 && !timers.length) addFish();
+    pads.forEach(pd => { pd.dip *= Math.exp(-dt * 4); });
+    bucket.wob *= Math.exp(-dt * 3);
+    flags.forEach(f => { f.swing *= Math.exp(-dt * 2.2); f.pop *= Math.exp(-dt * 3); });
+    if (cardTimer > 0) { cardTimer -= dt; if (cardTimer <= 0) card.classList.remove('show'); }
+    parts.forEach(p => {
+      p.t += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+      if (p.kind === 'bubble') { p.vx = Math.sin(p.t * 6 + p.s) * 14; if (p.y < waterY) { p.t = p.life; ripple(p.x, waterY, .1); } }
+      if (p.kind === 'drop' && p.vy > 0 && p.y > p.floor && p.x < dock.x) { p.t = p.life; if (Math.random() < .3) ripple(p.x, waterY, .08); }
+    });
+    parts = parts.filter(p => p.t < p.life);
+  }
+
+  // ---------- Drawing ----------
+  const INK = '#2d2440';
+  function rr(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  const surf = x => waterY + Math.sin(x * .02 + T * 1.8) * 2.2 * S + Math.sin(x * .047 - T * 1.1) * 1.4 * S;
+  function surfacePath() {
+    ctx.beginPath();
+    ctx.moveTo(-2, surf(-2));
+    for (let x = 0; x <= W + 16; x += 16) ctx.lineTo(x, surf(x));
+  }
+  const clouds = [{ x: .15, y: .35, s: 1 }, { x: .55, y: .2, s: .8 }, { x: .85, y: .5, s: 1.15 }];
+
+  function drawSky() {
+    const g = ctx.createLinearGradient(0, 0, 0, waterY);
+    g.addColorStop(0, '#79c9f0'); g.addColorStop(1, '#d4f1ff');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, waterY + 2);
+    // sun
+    const sx = W * .12 + SAFE.l, sy = flagBottom + (waterY - flagBottom) * .32, sr = 22 * S;
+    ctx.save(); ctx.translate(sx, sy); ctx.rotate(T * .15);
+    ctx.strokeStyle = '#ffd54a'; ctx.lineWidth = 4 * S; ctx.lineCap = 'round';
+    for (let i = 0; i < 10; i++) { ctx.rotate(TAU / 10); ctx.beginPath(); ctx.moveTo(sr * 1.3, 0); ctx.lineTo(sr * 1.65, 0); ctx.stroke(); }
+    ctx.restore();
+    ctx.fillStyle = '#ffd54a'; ctx.beginPath(); ctx.arc(sx, sy, sr, 0, TAU); ctx.fill();
+    // clouds drift by
+    ctx.fillStyle = 'rgba(255,255,255,.92)';
+    clouds.forEach((c, i) => {
+      const span = W + 240 * S, x = ((c.x * span + T * (6 + i * 3) * S) % span) - 120 * S;
+      const y = flagBottom + (waterY - flagBottom) * c.y, s = c.s * S;
+      ctx.beginPath();
+      ctx.arc(x, y, 18 * s, 0, TAU); ctx.arc(x + 22 * s, y - 8 * s, 22 * s, 0, TAU); ctx.arc(x + 46 * s, y, 17 * s, 0, TAU);
+      ctx.rect(x, y, 46 * s, 17 * s * .9);
+      ctx.fill();
+    });
+    // far bank: soft hills, trees and bushes
+    ctx.fillStyle = '#9fdc86';
+    ctx.beginPath(); ctx.moveTo(0, waterY);
+    for (let x = 0; x <= W + 20; x += 20) ctx.lineTo(x, waterY - 24 * S - Math.sin(x * .011) * 12 * S - Math.sin(x * .027 + 1) * 6 * S);
+    ctx.lineTo(W, waterY); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#7cc96a';
+    ctx.beginPath(); ctx.moveTo(0, waterY);
+    for (let x = 0; x <= W + 20; x += 20) ctx.lineTo(x, waterY - 10 * S - Math.sin(x * .02 + 2) * 5 * S);
+    ctx.lineTo(W, waterY); ctx.closePath(); ctx.fill();
+    [.3, .62].forEach((f, i) => {
+      const x = W * f, y = waterY - 16 * S, s = S * (i ? .85 : 1);
+      ctx.fillStyle = '#9a6b45'; ctx.fillRect(x - 4 * s, y - 34 * s, 8 * s, 34 * s);
+      ctx.fillStyle = i ? '#4fb35f' : '#5dbf63';
+      ctx.beginPath(); ctx.arc(x, y - 44 * s, 22 * s, 0, TAU); ctx.arc(x - 16 * s, y - 32 * s, 15 * s, 0, TAU); ctx.arc(x + 16 * s, y - 32 * s, 15 * s, 0, TAU); ctx.fill();
+    });
+  }
+  function drawWater() {
+    const g = ctx.createLinearGradient(0, waterY, 0, H);
+    g.addColorStop(0, '#5cc4e8'); g.addColorStop(.55, '#3aa6d6'); g.addColorStop(1, '#2a86bd');
+    ctx.fillStyle = g;
+    surfacePath(); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+    // sunbeams through the water
+    ctx.save();
+    ctx.globalAlpha = .1; ctx.fillStyle = '#fff';
+    for (let i = 0; i < 4; i++) {
+      const x = W * (.12 + i * .24) + Math.sin(T * .4 + i) * 20 * S, w = 26 * S;
+      ctx.beginPath(); ctx.moveTo(x, waterY); ctx.lineTo(x + w, waterY); ctx.lineTo(x + w + 70 * S, H); ctx.lineTo(x + 30 * S, H); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+    // pebbles and swaying weeds on the bottom
+    const by = H - Math.max(SAFE.b, 4);
+    ctx.fillStyle = '#e9d9a6';
+    ctx.beginPath(); ctx.moveTo(0, by);
+    for (let x = 0; x <= W + 20; x += 20) ctx.lineTo(x, by - 14 * S - Math.sin(x * .03) * 5 * S);
+    ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+    const pebC = ['#b9a3d9', '#f2a0a0', '#9ad0b5', '#f5c96b'];
+    for (let i = 0; i < 18; i++) {
+      const x = (i * 97.3) % W, y = by - 8 * S - (i % 3) * 3 * S;
+      ctx.fillStyle = pebC[i % 4]; ctx.beginPath(); ctx.ellipse(x, y, (5 + i % 4) * S, (3.5 + i % 3) * S, 0, 0, TAU); ctx.fill();
+    }
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 9; i++) {
+      const x = W * ((i * .113 + .04) % 1), h = (50 + (i * 37) % 60) * S;
+      ctx.strokeStyle = i % 2 ? '#3fa66a' : '#58bf6f'; ctx.lineWidth = 7 * S;
+      ctx.beginPath(); ctx.moveTo(x, by - 6 * S);
+      const sw = Math.sin(T * 1.2 + i) * 12 * S;
+      ctx.quadraticCurveTo(x + sw, by - h * .5, x + sw * 1.6, by - h);
+      ctx.stroke();
+    }
+  }
+  function drawPads() {
+    pads.forEach(pd => {
+      const y = waterY - 1 * S + Math.sin(T * 1.3 + pd.i) * 2 * S + pd.dip, w = pd.w / 2;
+      ctx.fillStyle = '#4fb35f'; ctx.strokeStyle = '#2f7d3e'; ctx.lineWidth = 3 * S;
+      ctx.beginPath(); ctx.ellipse(pd.x, y, w, w * .32, 0, .28, TAU - .28); ctx.lineTo(pd.x, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(47,125,62,.6)'; ctx.lineWidth = 2 * S;
+      ctx.beginPath(); ctx.moveTo(pd.x, y); ctx.lineTo(pd.x - w * .6, y - w * .12); ctx.moveTo(pd.x, y); ctx.lineTo(pd.x - w * .5, y + w * .16); ctx.stroke();
+      if (pd.i === 1) { // a pink flower on the middle pad
+        ctx.fillStyle = '#ff8fb8';
+        for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; ctx.beginPath(); ctx.ellipse(pd.x + w * .55 + Math.cos(a) * 6 * S, y - 6 * S + Math.sin(a) * 3 * S, 6 * S, 4 * S, a, 0, TAU); ctx.fill(); }
+        ctx.fillStyle = '#ffd54a'; ctx.beginPath(); ctx.arc(pd.x + w * .55, y - 6 * S, 3.5 * S, 0, TAU); ctx.fill();
+      }
+    });
+  }
+  function drawReeds() {
+    // cattails at the left edge and by the dock
+    const spots = [SAFE.l + 8 * S, SAFE.l + 22 * S, dock.x - 14 * S];
+    spots.forEach((x, i) => {
+      const h = (70 + i * 14) * S, sw = Math.sin(T * 1.1 + i) * 4 * S;
+      ctx.strokeStyle = '#4c9a4a'; ctx.lineWidth = 4 * S; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x, waterY + 8 * S); ctx.quadraticCurveTo(x, waterY - h * .5, x + sw, waterY - h); ctx.stroke();
+      ctx.fillStyle = '#8a5a3c'; rr(x + sw - 5 * S, waterY - h - 6 * S, 10 * S, 24 * S, 5 * S); ctx.fill();
+    });
+  }
+  function drawDock() {
+    const x = dock.x, y = dock.y, w = W - x + 10, th = 14 * S;
+    // posts going down into the water
+    ctx.fillStyle = '#8b5e3c';
+    [x + 14 * S, x + dock.w * .55, W - 16 * S].forEach(px => { ctx.fillRect(px - 6 * S, y, 12 * S, waterY - y + 46 * S); });
+    // planks
+    ctx.fillStyle = '#c88a55'; ctx.strokeStyle = INK; ctx.lineWidth = 3 * S;
+    rr(x, y, w, th, 4 * S); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(45,36,64,.35)'; ctx.lineWidth = 2 * S;
+    for (let px = x + 26 * S; px < W; px += 26 * S) { ctx.beginPath(); ctx.moveTo(px, y + 2 * S); ctx.lineTo(px, y + th - 2 * S); ctx.stroke(); }
+  }
+  function drawBucket(front) {
+    const { x, w, h } = bucket, y = bucket.y, wob = Math.sin(T * 22) * bucket.wob * .12;
+    ctx.save(); ctx.translate(x, dock.y); ctx.rotate(wob);
+    const top = -h, tw = w / 2, bw = w * .38;
+    if (!front) {
+      // inside of the bucket, with the tails of the fish already caught
+      ctx.fillStyle = '#2a86bd'; ctx.beginPath(); ctx.ellipse(0, top, tw, tw * .28, 0, 0, TAU); ctx.fill();
+      const n = Math.min(caught.size, 6);
+      for (let i = 0; i < n; i++) {
+        const fx = (-.55 + i * .22) * tw, c = colorOf(LETTERS[i * 4 % 26])[0];
+        ctx.fillStyle = c; ctx.strokeStyle = INK; ctx.lineWidth = 2.5 * S;
+        ctx.save(); ctx.translate(fx, top + 2 * S); ctx.rotate(Math.sin(T * 3 + i) * .2 + (i % 2 ? .3 : -.3));
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-7 * S, -12 * S); ctx.lineTo(0, -8 * S); ctx.lineTo(7 * S, -12 * S); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+      return;
+    }
+    // body
+    ctx.fillStyle = '#7ab8e0'; ctx.strokeStyle = INK; ctx.lineWidth = 4 * S;
+    ctx.beginPath(); ctx.moveTo(-tw, top); ctx.lineTo(-bw, 0); ctx.quadraticCurveTo(0, 6 * S, bw, 0); ctx.lineTo(tw, top);
+    ctx.quadraticCurveTo(0, top + tw * .28, -tw, top); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(45,36,64,.3)'; ctx.lineWidth = 3 * S;
+    ctx.beginPath(); ctx.moveTo(-tw * .86, top + h * .32); ctx.quadraticCurveTo(0, top + h * .42, tw * .86, top + h * .32); ctx.stroke();
+    // rim
+    ctx.strokeStyle = INK; ctx.lineWidth = 4 * S; ctx.fillStyle = 'transparent';
+    ctx.beginPath(); ctx.ellipse(0, top, tw, tw * .28, 0, 0, Math.PI); ctx.stroke();
+    // handle
+    ctx.strokeStyle = '#6c6a80'; ctx.lineWidth = 4 * S;
+    ctx.beginPath(); ctx.moveTo(-tw, top + 4 * S); ctx.quadraticCurveTo(0, top - h * .55, tw, top + 4 * S); ctx.stroke();
+    // how many letters caught, drawn as a little star badge
+    if (caught.size) {
+      ctx.fillStyle = '#ffd54a'; ctx.strokeStyle = INK; ctx.lineWidth = 3 * S;
+      starPath(0, top + h * .6, 14 * S, 7 * S); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function starPath(x, y, ro, ri) {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? ri : ro; ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+    ctx.closePath();
+  }
+
+  function drawFish(th) {
+    const r = sizeOf(th), [c, cd] = th.c;
+    const wag = Math.sin(th.t * (th.held !== null ? 16 : 8)) * .32;
+    ctx.save();
+    ctx.translate(th.x, th.y); ctx.rotate(th.rot);
+    if (th.glow > 0) {
+      ctx.fillStyle = `rgba(255,236,120,${.35 + .25 * Math.sin(T * 8)})`;
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.6, 0, TAU); ctx.fill();
+    }
+    ctx.save();
+    ctx.scale(th.dir * (1 + th.sq), 1 - th.sq);
+    ctx.strokeStyle = INK; ctx.lineWidth = 3 * S; ctx.lineJoin = 'round';
+    // tail
+    ctx.save(); ctx.translate(-r * .82, 0); ctx.rotate(wag);
+    ctx.fillStyle = cd;
+    ctx.beginPath(); ctx.moveTo(r * .1, 0); ctx.lineTo(-r * .55, -r * .52); ctx.quadraticCurveTo(-r * .35, 0, -r * .55, r * .52); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    // top fin
+    ctx.fillStyle = cd;
+    ctx.beginPath(); ctx.moveTo(-r * .35, -r * .5); ctx.quadraticCurveTo(-r * .05, -r * .95, r * .3, -r * .52); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // body
+    ctx.fillStyle = c;
+    ctx.beginPath(); ctx.ellipse(0, 0, r, r * .64, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.28)';
+    ctx.beginPath(); ctx.ellipse(r * .05, r * .3, r * .7, r * .22, 0, 0, TAU); ctx.fill();
+    // side fin, flapping
+    ctx.fillStyle = cd;
+    ctx.save(); ctx.translate(r * .1, r * .28); ctx.rotate(.5 + Math.sin(th.t * 7) * .3);
+    ctx.beginPath(); ctx.ellipse(-r * .16, 0, r * .2, r * .1, 0, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore();
+    // eye and smile
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(r * .6, -r * .16, r * .17, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(r * .64, -r * .15, r * .08, 0, TAU); ctx.fill();
+    ctx.lineWidth = 2.5 * S;
+    ctx.beginPath(); ctx.arc(r * .72, r * .1, r * .14, .2, 1.6); ctx.stroke();
+    ctx.restore();
+    // the letter on its side, never back to front
+    const lx = -r * .12 * th.dir;
+    ctx.fillStyle = '#fffdf8'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5 * S;
+    ctx.beginPath(); ctx.arc(lx, r * .02, r * .44, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = cd;
+    ctx.font = `700 ${Math.round(r * .66)}px Fredoka, "Arial Rounded MT Bold", sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(th.L, lx, r * .06);
+    ctx.restore();
+  }
+  function drawDuck(th) {
+    const r = sizeOf(th);
+    ctx.save(); ctx.translate(th.x, th.y); ctx.rotate(th.rot); ctx.scale(th.dir * (1 + th.sq), 1 - th.sq);
+    ctx.strokeStyle = INK; ctx.lineWidth = 3 * S; ctx.lineJoin = 'round';
+    ctx.fillStyle = '#ffd23f';
+    ctx.beginPath(); ctx.moveTo(-r, -r * .1); ctx.quadraticCurveTo(-r * 1.15, -r * .6, -r * .7, -r * .35);
+    ctx.quadraticCurveTo(-r * .2, -r * .15, r * .2, -r * .2); ctx.quadraticCurveTo(r * .9, -r * .1, r * .75, r * .35);
+    ctx.quadraticCurveTo(r * .2, r * .72, -r * .55, r * .5); ctx.quadraticCurveTo(-r * 1.05, r * .3, -r, -r * .1); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(r * .35, -r * .62, r * .42, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ff9f43';
+    const open = th.quack > 0 ? r * .12 : 0;
+    ctx.beginPath(); ctx.moveTo(r * .7, -r * .66); ctx.quadraticCurveTo(r * 1.15, -r * .7 - open, r * 1.12, -r * .56); ctx.quadraticCurveTo(r * 1.05, -r * .46 + open, r * .72, -r * .5); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(r * .48, -r * .72, r * .07, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#f5b800'; ctx.beginPath(); ctx.ellipse(-r * .2, r * .08, r * .4, r * .2, -.3, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+  function drawFrog(th) {
+    const r = sizeOf(th), air = !th.pad && !th.onDock && th.held === null;
+    ctx.save(); ctx.translate(th.x, th.y); ctx.rotate(th.rot); ctx.scale(1 + th.sq, 1 - th.sq);
+    ctx.strokeStyle = INK; ctx.lineWidth = 3 * S; ctx.lineJoin = 'round';
+    // legs stretch out when jumping or swimming
+    ctx.fillStyle = '#3fa14f';
+    const kick = th.wet ? Math.sin(th.kick || 0) * .4 : 0, stretch = air || th.wet ? 1 : 0;
+    [-1, 1].forEach(sd => {
+      ctx.save(); ctx.translate(sd * r * .55, r * .3); ctx.rotate(sd * (.4 + stretch * .5 + kick));
+      ctx.beginPath(); ctx.ellipse(0, r * .2 * (1 + stretch), r * .22, r * .38 * (1 + stretch * .6), 0, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    });
+    ctx.fillStyle = '#5cc463';
+    ctx.beginPath(); ctx.ellipse(0, 0, r * .9, r * .68, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#c8f0a8'; ctx.beginPath(); ctx.ellipse(0, r * .25, r * .55, r * .32, 0, 0, TAU); ctx.fill();
+    [-1, 1].forEach(sd => {
+      ctx.fillStyle = '#5cc463'; ctx.beginPath(); ctx.arc(sd * r * .42, -r * .55, r * .3, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(sd * r * .42, -r * .58, r * .19, 0, TAU); ctx.fill();
+      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(sd * r * .42, -r * .56, r * .09, 0, TAU); ctx.fill();
+    });
+    ctx.lineWidth = 2.5 * S;
+    ctx.beginPath();
+    if (th.croak > 0) { ctx.fillStyle = '#ff8fa3'; ctx.ellipse(0, -r * .05, r * .3, r * .18, 0, 0, TAU); ctx.fill(); ctx.stroke(); }
+    else { ctx.arc(0, -r * .2, r * .35, .5, Math.PI - .5); ctx.stroke(); }
+    ctx.restore();
+  }
+  function drawFlags() {
+    const left = SAFE.l + 6, right = W - SAFE.r - 6;
+    for (let r = 0; r < flagRows; r++) {
+      const row = flags.filter(f => f.row === r);
+      if (!row.length) continue;
+      ctx.strokeStyle = '#8a6a4e'; ctx.lineWidth = 2.5 * S;
+      ctx.beginPath();
+      const y0 = row[0].y - 10 * Math.sin(Math.PI * ((row[0].x - left) / (right - left))) ;
+      ctx.moveTo(left, y0 - 4);
+      row.forEach(f => ctx.lineTo(f.x, f.y));
+      ctx.lineTo(right, y0 - 4);
+      ctx.stroke();
+    }
+    flags.forEach(f => {
+      const got = caught.has(f.L), [c, cd] = colorOf(f.L);
+      const sw = Math.sin(T * 6 + f.x * .05) * f.swing * .35 + Math.sin(T * 1.4 + f.x * .03) * .04;
+      ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(sw);
+      const s = 1 + f.pop * .35; ctx.scale(s, s);
+      const w = f.w / 2, h = f.h;
+      ctx.beginPath(); ctx.moveTo(-w, 0); ctx.lineTo(w, 0); ctx.lineTo(w, h * .7); ctx.lineTo(0, h); ctx.lineTo(-w, h * .7); ctx.closePath();
+      ctx.fillStyle = got ? c : 'rgba(255,253,248,.62)'; ctx.fill();
+      ctx.strokeStyle = got ? cd : 'rgba(92,90,116,.35)'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = got ? '#fff' : 'rgba(92,90,116,.55)';
+      ctx.font = `700 ${Math.round(f.w * .62)}px Fredoka, "Arial Rounded MT Bold", sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(f.L, 0, h * .42);
+      ctx.restore();
+    });
+  }
+  function drawParts(under) {
+    parts.forEach(p => {
+      const k = 1 - p.t / p.life;
+      if ((p.kind === 'bubble') !== under) return;
+      ctx.save();
+      switch (p.kind) {
+        case 'bubble':
+          ctx.globalAlpha = .75; ctx.strokeStyle = '#eafaff'; ctx.lineWidth = 1.6 * S;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, TAU); ctx.stroke();
+          ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.arc(p.x - p.s * .35, p.y - p.s * .35, p.s * .3, 0, TAU); ctx.fill();
+          break;
+        case 'drop':
+          ctx.globalAlpha = Math.min(1, k * 2); ctx.fillStyle = '#dff6ff';
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, TAU); ctx.fill();
+          break;
+        case 'ripple': {
+          const g = p.t / p.life;
+          ctx.globalAlpha = (1 - g) * .8; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * S;
+          ctx.beginPath(); ctx.ellipse(p.x, p.y + 2 * S, p.s * (.4 + g), p.s * (.4 + g) * .22, 0, 0, TAU); ctx.stroke();
+          break;
+        }
+        case 'star':
+          ctx.globalAlpha = Math.min(1, k * 2); ctx.fillStyle = p.c;
+          ctx.translate(p.x, p.y); ctx.rotate(p.rot); starPath(0, 0, p.s, p.s * .45); ctx.fill();
+          break;
+        case 'heart':
+          ctx.globalAlpha = k; ctx.fillStyle = '#ff6f91';
+          ctx.translate(p.x, p.y); ctx.scale(S, S);
+          ctx.beginPath(); ctx.moveTo(0, 4); ctx.bezierCurveTo(-10, -4, -6, -12, 0, -6); ctx.bezierCurveTo(6, -12, 10, -4, 0, 4); ctx.fill();
+          break;
+        case 'confetti':
+          ctx.globalAlpha = Math.min(1, k * 3); ctx.fillStyle = p.c;
+          ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2);
+          break;
+      }
+      ctx.restore();
+    });
+  }
+  function drawThing(th) {
+    if (th.kind === 'fish') drawFish(th); else if (th.kind === 'duck') drawDuck(th); else drawFrog(th);
+  }
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    drawSky();
+    drawWater();
+    drawParts(true);
+    drawBucket(false);
+    const held = things.filter(t => t.held !== null);
+    const free = things.filter(t => t.held === null);
+    // fish falling into the bucket go behind its front
+    free.filter(t => t.caught).forEach(drawThing);
+    drawDock();
+    drawBucket(true);
+    free.filter(t => !t.caught && (t.kind !== 'frog' || !t.pad)).forEach(drawThing);
+    // the water over anything below the surface
+    ctx.save();
+    surfacePath(); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath();
+    ctx.fillStyle = 'rgba(40,140,205,.22)'; ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 3 * S; ctx.lineCap = 'round';
+    surfacePath(); ctx.stroke();
+    drawPads();
+    free.filter(t => t.kind === 'frog' && t.pad).forEach(drawThing);
+    drawReeds();
+    held.forEach(drawThing);
+    drawParts(false);
+    drawFlags();
+  }
+
+  let lastT = 0;
+  function frame(now) {
+    const dt = Math.min(.05, Math.max(0, (now - (lastT || now)) / 1000));
+    lastT = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- Full screen ----------
+  const fsOk = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+  if (!fsOk) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', () => {
+    wake();
+    const el = document.documentElement;
+    try {
+      if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    } catch {}
+  });
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => {
+    const on = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+    setTimeout(resize, 120);
+  }));
+
+  // ---------- Start ----------
+  addEventListener('resize', resize);
+  resize();
+  for (let i = 0; i < fishCount(); i++) {
+    const th = addFish();
+    th.x = rnd(.08, .9) * dock.x; th.entering = false;
+  }
+  make('duck', dock.x * .33, waterY - 12 * S, {});
+  const frog = make('frog', pads[2].x, waterY - 20 * S, {});
+  sit(frog, pads[2]);
+  requestAnimationFrame(frame);
+
+  // exposed for automated checks only
+  window.__pond = { things: () => things, parts: () => parts, flags: () => flags, caught: () => caught, act, catchFish, tapFlag, tapBucket, step: update, draw,
+    get waterY() { return waterY; }, bucket, dock, pads: () => pads, inMouth };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
