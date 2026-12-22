@@ -1,0 +1,861 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Take Me Home · Help the baby turtle reach the sea</title>
+<meta name="description" content="A first maze for little ones: slide the baby turtle along the sandy path, collect the shells and bring it home to the sea.">
+<meta name="theme-color" content="#f4ca7d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%231fb39a'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%23117a68'%3ET%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/maze/apple-touch-icon.png">
+<link rel="manifest" href="/maze/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Take Me Home">
+<meta name="application-name" content="Take Me Home">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/maze/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/maze/">
+<meta property="og:title" content="Take Me Home · Help the baby turtle reach the sea">
+<meta property="og:description" content="A first maze for little ones: slide the baby turtle along the sandy path, collect the shells and bring it home to the sea.">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* Take Me Home: slide the baby turtle along the sandy path to its mama in the sea, picking up shells
+   to count on the way. The turtle always stays on the path, wrong turns lead to a friend, and any key
+   takes a step. The paths grow from one easy bend to a real maze. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #f4ca7d;
+  --rim: #1fb39a;
+  --rim-dark: #117a68;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--bg);
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.stage {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 6px;
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 10px;
+}
+
+/* Top bar (same as the other games) */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+/* A bubble per shell, gold once it is found */
+.found { display: flex; gap: 6px; }
+.found b {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  background: #fff; box-shadow: inset 0 0 0 2.5px color-mix(in srgb, var(--rim) 55%, transparent);
+  font: 700 18px/1 var(--font-display); color: var(--rim);
+}
+.found b svg { width: 30px; height: 30px; }
+.found b.got { background: #fff7c2; box-shadow: inset 0 0 0 2.5px #ffc94d; animation: got .5s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes got { from { transform: scale(.3); } }
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+}
+[hidden] { display: none !important; }
+
+/* The whole beach is one SVG in screen pixels; the script lays it out for any shape of screen. */
+#world { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; background: var(--sand); }
+#world, .stage { transition: opacity .35s; }
+#world.swap { opacity: 0; }
+#world[data-sky="day"] { --sand: #f4ca7d; --edge: #d29a4c; --path: #fff4d6; --sea: #4cc3ec; --deep: #2f9fd6; --foam: #fff; --track: #dcb679; }
+#world[data-sky="sunset"] { --sand: #f7b089; --edge: #cf7657; --path: #ffeedd; --sea: #a58af0; --deep: #7f68d6; --foam: #fff0f5; --track: #e3a688; }
+#world[data-sky="moon"] { --sand: #9a96cc; --edge: #6a65a3; --path: #e9e6fb; --sea: #4569c0; --deep: #314f9e; --foam: #dfe9ff; --track: #b1abd9; }
+.wave { animation: lap 3.2s ease-in-out infinite alternate; }
+.wave.b { animation-delay: -1.6s; }
+@keyframes lap { from { transform: translate(0, 0); } to { transform: translate(var(--lx), var(--ly)); } }
+.bob { animation: bob 2s ease-in-out infinite alternate; }
+@keyframes bob { from { transform: translateY(-4px) rotate(-3deg); } to { transform: translateY(5px) rotate(3deg); } }
+.happy .bob { animation-duration: .45s; }
+.jig { animation: jig .6s ease; }
+@keyframes jig { 25% { transform: rotate(-12deg) scale(1.15); } 60% { transform: rotate(10deg) scale(1.08); } }
+.shell { animation: twinkle 1.6s ease-in-out infinite alternate; }
+@keyframes twinkle { to { transform: scale(1.14) rotate(6deg); } }
+/* A soft ring under the turtle, so little ones know what to touch */
+#ring { fill: #fff; fill-opacity: .35; stroke: var(--rim); stroke-width: 4; animation: ring 1.1s ease-in-out infinite alternate; transition: opacity .3s; }
+#ring.off { opacity: 0; }
+@keyframes ring { to { transform: scale(1.18); } }
+#hand { pointer-events: none; opacity: 0; transition: opacity .3s; font-family: var(--font-emoji); }
+#hand.on { opacity: 1; }
+
+/* Five shells and four buttons have to share a phone's top bar */
+@media (max-width: 940px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+}
+@media (max-width: 480px) {
+  .hint > i { display: none; }
+  .hint { padding: 6px; }
+  .found { gap: 3px; }
+  .found b { width: 26px; height: 26px; }
+  .found b svg { width: 20px; height: 20px; }
+  .controls { gap: 5px; }
+  .top { gap: 6px; }
+}
+
+.stage { position: relative; pointer-events: none; }
+.stage .controls { pointer-events: auto; }
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+@media (prefers-reduced-motion: reduce) {
+  .wave, .bob, .shell, #ring, .found b { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<svg id="world" data-sky="day" role="img" aria-label="A sandy path from a turtle nest to the sea">
+  <g id="pathL"></g><g id="tracksL"></g><g id="decorL"></g><g id="seaL"></g><g id="mamaL"></g><g id="thingsL"></g>
+  <g id="babyL"><circle id="ring"/><g id="babyIn"><g id="baby"></g></g></g>
+  <g id="flyL"></g>
+  <g id="hand" aria-hidden="true"><text font-size="58" text-anchor="middle" y="52">👆</text></g>
+</svg>
+
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true"><svg width="20" height="20" viewBox="-12 -12 24 24"><path d="M-10 7C-4 7-6-1 0-1S4-8 10-8" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg></i><span class="say" id="hintText">Take me to the sea!</span><span class="found" id="found" aria-hidden="true"></span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="sizeBtn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="4" cy="16" r="3"/><circle cx="11" cy="12" r="3.6"/><circle cx="19" cy="7" r="4.2"/></svg>
+        <span>Easy path</span>
+      </button>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- The turtles ----------
+  // The Coloring baby turtle, already colored in. Mama is the same turtle, bigger, with a flower.
+  const TURTLE = '<g stroke="#2d2440" stroke-width="9" stroke-linejoin="round"><path fill="#5fd3b0" d="M240 452 196 448q-8 4 0 10l46 16z"/><path fill="#46b996" d="M268 462c-34 4-66 24-84 46-8 12 4 22 18 16 30-12 62-28 86-46z"/><path fill="#46b996" d="M500 460c30-4 62 6 88 26 10 8 2 20-10 16-30-8-58-18-82-30z"/><path fill="#5fd3b0" d="M478 456c14-24 32-46 48-60-10-50 24-98 76-96 52 2 78 52 68 92-8 34-40 56-74 58-22 2-40-4-56-14-14 10-30 20-44 30z"/><path fill="#ffe28a" d="M222 446q153 52 306 0q14 22-6 32q-147 46-294 0q-20-10-6-32z"/><path fill="#ff9f43" d="M222 446c0-140 306-140 306 0q-153 40-306 0z"/><path fill="#ffd43b" d="M338 340h76l32 46-28 46h-84l-28-46z"/><path fill="#ffd43b" d="M296 356 324 386 300 434q-28-2-56-10c2-30 22-56 52-68z"/><path fill="#ffd43b" d="M454 356 426 386 450 434q28-2 56-10c-2-30-22-56-52-68z"/><path fill="#5fd3b0" d="M452 466c40-10 96 14 126 50 10 12-2 24-16 18-36-12-76-24-108-40z"/><ellipse fill="#ff8fab" cx="600" cy="398" rx="17" ry="10"/><ellipse fill="#2d2440" stroke="none" cx="626" cy="362" rx="14" ry="17"/><circle fill="#fff" stroke="none" cx="631" cy="355" r="5.5"/><circle fill="#fff" stroke="none" cx="622" cy="370" r="2.5"/><path fill="none" stroke="#2d2440" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" d="M636 398q14 12 28-2"/><circle fill="#2d2440" stroke="none" cx="664" cy="368" r="2.6"/></g>';
+  const VB = { x: 426, y: 430, w: 511 }; // the middle of the drawing and how wide it is
+
+  // ---------- Drawing helpers ----------
+  const INK = '#2d2440';
+  const S = `stroke="${INK}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"`;
+  const L = `fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"`;
+  const face = (x, y, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})"><circle cx="-9" r="3.6" fill="${INK}"/><circle cx="9" r="3.6" fill="${INK}"/><circle cx="-7.8" cy="-1.3" r="1.2" fill="#fff"/><circle cx="10.2" cy="-1.3" r="1.2" fill="#fff"/><ellipse cx="-16" cy="6" rx="4" ry="2.6" fill="#ff8fab" opacity=".8"/><ellipse cx="16" cy="6" rx="4" ry="2.6" fill="#ff8fab" opacity=".8"/><path d="M-5 5q5 5 10 0" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/></g>`;
+  const frond = (r, l) => `<path ${S} fill="#5cc46a" transform="rotate(${r})" d="M0 0C${l * .3}-22 ${l * .8}-16 ${l} 12 ${l * .7} 2 ${l * .3} 8 0 0z"/>`;
+
+  // Everything below is drawn around 0,0 and is about 100 wide.
+  const SHELL = c => `<path ${S} fill="${c}" d="M-12 30C-46 14-44-34 0-36 44-34 46 14 12 30L16 40H-16z"/><path ${L} stroke-width="3.5" opacity=".55" d="M0-26V24M-16-22-6 24M16-22 6 24M-30-6-11 22M30-6 11 22"/>`;
+  const SHELL_COLORS = ['#ff8fab', '#ffb04d', '#b48cf2', '#5fd3e8', '#ffd43b'];
+  // Who (or what) waits at the end of a wrong turn. A wrong turn is a nice surprise, never a mistake.
+  const FINDS = [
+    { hi: 'Hello, crab!', art: `<path ${L} stroke-width="6" d="M-30 18-46 30M-24 26-34 42M30 18 46 30M24 26 34 42M-32-4-46-18M32-4 46-18"/><path ${S} fill="#ff6b5e" d="M-46-16C-66-22-62-48-44-46L-46-34-34-40C-28-28-34-18-46-16zM46-16C66-22 62-48 44-46L46-34 34-40C28-28 34-18 46-16z"/><ellipse ${S} fill="#ff6b5e" cy="8" rx="38" ry="28"/>${face(0, 2, 1.4)}` },
+    { hi: 'Hello, starfish!', art: `<path ${S} fill="#ffa94d" d="M0-48C10-46 12-20 18-16 26-12 50-18 50-6 50 4 28 14 26 22 26 32 38 48 28 52 18 54 8 36 0 36-8 36-18 54-28 52-38 48-26 32-26 22-28 14-50 4-50-6-50-18-26-12-18-16-12-20-10-46 0-48z"/>${face(0, 4, 1.4)}` },
+    { hi: 'Wow, a sandcastle!', art: `<path ${L} d="M0-34V-62"/><path ${S} fill="#ff6b8b" d="M0-62 24-54 0-46z"/><path ${S} fill="#ffd98a" d="M-18-34h9v7h6v-7h6v7h6v-7h9V0h-36z"/><path ${S} fill="#f2bd62" d="M-46-6h10v8h9v-8h10v8h9v-8h10v8h9v-8h10v8h9v-8h10V44H-46z"/><path fill="${INK}" d="M-10 44V28a10 10 0 0 1 20 0v16z"/><path ${L} stroke-width="3" opacity=".5" d="M-34 18h8M26 18h8M-32 32h6"/>` },
+    { hi: 'Look, a beach ball!', art: `<circle ${S} fill="#fff" r="42"/><path fill="#ff6b8b" d="M0-42C-34-24-34 24 0 42 14 24 14-24 0-42z"/><path fill="#4cb8f0" d="M-39-14C-30 12-18 30 0 42-24 42-44 18-39-14z"/><path fill="#ffd43b" d="M0-42C20-24 26 14 18 38 48 26 52-30 0-42z"/><circle ${S} fill="none" r="42"/>` },
+    { hi: 'Hello, little snail!', art: `<path ${S} fill="#ffd9a8" d="M-48 34C-52 6-30 2-26 14L-20 22H34C46 22 48 34 40 36H-40z"/><path ${L} d="M-42 8-48-10M-32 6-30-12"/><circle cx="-48" cy="-12" r="5" fill="${INK}"/><circle cx="-30" cy="-14" r="5" fill="${INK}"/><circle ${S} fill="#b48cf2" cx="10" cy="-4" r="30"/><path ${L} d="M10-4c0-8 12-6 12 2 0 14-24 14-26-2-2-22 32-26 36-2"/><path ${L} stroke-width="3" d="M-44 24q4 4 9 0"/>` },
+    { hi: 'Mmm, a coconut!', art: `<circle ${S} fill="#a9673a" r="38"/><path fill="none" stroke="#8a4f28" stroke-width="4" stroke-linecap="round" d="M-26-16q6-10 14-13M22 20q8-7 10-16M-12 30q8 4 16 2"/>${face(0, 2, 1.5)}` },
+  ];
+  const PALM = `<path ${S} fill="#d9a066" d="M-8 52C-10 20-4-10 6-30L16-26C10-4 8 24 12 52z"/><path ${L} stroke-width="3" opacity=".5" d="M-6 34h14M-5 18h13M-1 2h12"/><g transform="translate(10 -30)">${frond(20, 56)}${frond(-20, 58)}${frond(-62, 46)}<g transform="scale(-1 1)">${frond(20, 56)}${frond(-20, 58)}${frond(-62, 46)}</g><circle ${S} fill="#a9673a" cx="-6" cy="6" r="8"/><circle ${S} fill="#a9673a" cx="9" cy="8" r="8"/></g>`;
+  const BUSH = `<path ${S} fill="#6fcf73" d="M-42 32c-18-4-20-30-2-36-4-26 24-36 38-20 14-20 44-10 42 12 20 4 20 40-2 44z"/><path ${L} opacity=".4" d="M-30 2q2-12 14-14M12-18q12-2 16 8"/><g fill="#ff8fab"><circle cx="-24" cy="18" r="6"/><circle cx="22" cy="14" r="6"/><circle cx="0" cy="-10" r="6"/></g>`;
+  const ROCK = `<path ${S} fill="#c3bfd3" d="M-46 30C-52 4-34-20-10-22 14-34 46-14 48 30z"/><path ${L} opacity=".35" d="M-28 4q6-10 16-12M14 12h14"/>`;
+  const TUFT = `<path ${S} fill="#7ed07a" d="M-34 26C-34 6-42-8-48-14-28-12-20 0-16 10-16-14-10-32 0-44 10-32 16-14 16 10 20 0 28-12 48-14 42-8 34 6 34 26z"/>`;
+  const PEBBLES = `<ellipse ${S} fill="#d6d1e4" cx="-16" cy="8" rx="22" ry="15"/><ellipse ${S} fill="#efeaf6" cx="20" cy="14" rx="15" ry="11"/>`;
+  const FLOWER = `<path ${S} fill="#ff8fab" d="M0-14C-10-44 30-44 14-8 46-20 50 20 14 12 26 46-18 46-8 14-40 32-50-10-14-6-34-36 0-48 0-14z"/><circle ${S} fill="#ffe28a" r="11"/>`;
+  const NEST = `<ellipse ${S} fill="#d9a865" cy="8" rx="56" ry="38"/><ellipse cy="10" rx="43" ry="27" fill="#b98548"/><path ${S} stroke-width="4" fill="#fffdf8" d="M-24 4-15-5-7 4 1-6 9 4 17-5 25 4C26 20 14 29 0 29S-26 20-24 4z"/><path ${S} stroke-width="4" fill="#fffdf8" transform="translate(-26 -10) rotate(-24)" d="M-15 6C-13-12 13-12 15 6L8 1 2 7-4 1-9 7z"/><g fill="#8fdcc5"><circle cx="-8" cy="15" r="3.5"/><circle cx="5" cy="20" r="3"/><circle cx="13" cy="12" r="3"/></g>`;
+
+  const $ = id => document.getElementById(id);
+  const svg = $('world'), foundEl = $('found'), hintText = $('hintText'), soundBtn = $('soundBtn'), fsBtn = $('fsBtn'), sizeBtn = $('sizeBtn'), hand = $('hand');
+  const layer = id => $(id + 'L'); // the svg groups things are drawn into, back to front
+  const pick = a => a[Math.random() * a.length | 0];
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rejig = el => { el.classList.remove('jig'); void el.getBoundingClientRect(); el.classList.add('jig'); };
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('maze-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine') {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  // "Hee-hee-hee": quick wobbly notes stepping down.
+  function giggle(base = 880) {
+    if (!soundOn || !actx) return;
+    try {
+      [0, .13, .26, .39].forEach((at, k) => {
+        const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+        const lfo = actx.createOscillator(), lg = actx.createGain();
+        o.type = 'triangle';
+        const f = base * Math.pow(.92, k);
+        o.frequency.setValueAtTime(f * 1.12, t);
+        o.frequency.exponentialRampToValueAtTime(f, t + .09);
+        lfo.frequency.value = 28; lg.gain.value = f * .04;
+        lfo.connect(lg).connect(o.frequency);
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(.16, t + .012);
+        g.gain.exponentialRampToValueAtTime(.001, t + .11);
+        o.connect(g).connect(actx.destination);
+        o.start(t); o.stop(t + .13); lfo.start(t); lfo.stop(t + .13);
+      });
+    } catch {}
+  }
+  const twinkle = () => [1046.5, 1318.5, 1568].forEach((f, k) => tone(f, k * .07, .25, .09));
+  const fanfare = () => [0, 4, 7, 12, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .13, .5, .14));
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  function say(text, rate = .85) {
+    if (!soundOn || !canSpeak) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = rate;
+      u.pitch = 1.2;
+      speechSynthesis.speak(u);
+    } catch {}
+  }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on && canSpeak) { try { speechSynthesis.cancel(); } catch {} }
+    try { localStorage.setItem('maze-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) twinkle(); });
+
+  // A note that slides up or down.
+  function slide(a, b, dur, vol = .14, type = 'sine') {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(a, t);
+      o.frequency.exponentialRampToValueAtTime(b, t + dur);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(.001, t + dur + .06);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .08);
+    } catch {}
+  }
+  const step = () => tone(170 + Math.random() * 40, 0, .07, .07, 'triangle');
+  const NUM = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five'];
+  // Water: a burst of noise that gets darker.
+  function splash() {
+    if (!soundOn || !actx) return;
+    try {
+      const len = actx.sampleRate * .7, buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2;
+      const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain(), t = actx.currentTime;
+      src.buffer = buf; f.type = 'lowpass'; g.gain.value = .4;
+      f.frequency.setValueAtTime(4200, t); f.frequency.exponentialRampToValueAtTime(500, t + .6);
+      src.connect(f).connect(g).connect(actx.destination);
+      src.start();
+    } catch {}
+  }
+
+  // ---------- Making a path ----------
+  // The beach is a grid: "along" goes from the nest to the sea, "across" goes sideways. On wide screens the
+  // sea is on the right, on upright phones it is at the bottom. Each round takes the next size up.
+  const LEVELS = [
+    { along: 4, across: 2, turns: 0 }, { along: 4, across: 3, turns: 0 }, { along: 5, across: 3, turns: 1 },
+    { along: 5, across: 3, turns: 2 }, { along: 6, across: 3, turns: 2 }, { along: 6, across: 4, turns: 3 },
+    { along: 7, across: 4, turns: 4 }, { along: 7, across: 4, turns: 6 },
+  ];
+  const SIZES = [{ name: 'Easy path', from: 0 }, { name: 'Twisty path', from: 3 }, { name: 'Big maze', from: 6 }];
+  const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+  const PER = 8;          // points on the path per square
+  const REACH = 13;       // how far ahead of the turtle a finger can lead, in points. Less than two squares, so she can't jump to the next path over.
+
+  function makeMaze({ along: n, across: m, turns }) {
+    const id = (a, b) => a * m + b, inside = (a, b) => a >= 0 && b >= 0 && a < n && b < m;
+    const want = Math.round(n * m * (turns > 1 ? .5 : .6));
+    let best = null;
+    for (let tries = 0; tries < 40; tries++) {
+      // Grow a random tree that touches every square, then find the one way through it.
+      const from = new Array(n * m).fill(-1), next = Array.from({ length: n * m }, () => []);
+      const start = id(0, Math.random() * m | 0), end = id(n - 1, Math.random() * m | 0);
+      const stack = [start]; from[start] = start;
+      while (stack.length) {
+        const c = stack[stack.length - 1], a = c / m | 0, b = c % m;
+        const free = DIRS.map(([x, y]) => [a + x, b + y]).filter(([x, y]) => inside(x, y) && from[id(x, y)] < 0).map(q => id(...q));
+        if (!free.length) { stack.pop(); continue; }
+        const d = pick(free);
+        from[d] = c; next[c].push(d); next[d].push(c); stack.push(d);
+      }
+      const way = [end];
+      while (way[0] !== start) way.unshift(from[way[0]]);
+      // Best is the right length with enough places to put a wrong turn.
+      const sides = way.slice(1, -1).reduce((k, c) => k + next[c].length - 2, 0);
+      const off = Math.abs(way.length - want) + Math.max(0, turns - sides) * 2;
+      if (!best || off < best.off) best = { off, way, next, start, end };
+    }
+    const { way, next } = best, open = new Map(way.map(c => [c, new Set()]));
+    const join = (c, d) => { for (const [p, q] of [[c, d], [d, c]]) { if (!open.has(p)) open.set(p, new Set()); open.get(p).add(q); } };
+    way.forEach((c, i) => { if (i) join(way[i - 1], c); });
+    // Keep a few of the wrong turns, up to three squares long.
+    const spurs = shuffle(way.slice(1, -1).flatMap(c => next[c].filter(d => !open.has(d)).map(d => [c, d]))).slice(0, turns);
+    const ends = spurs.map(([c, d]) => {
+      join(c, d);
+      for (let k = Math.random() * 3 | 0; k > 0; k--) {
+        const on = next[d].filter(e => !open.has(e));
+        if (!on.length) break;
+        const e = pick(on); join(d, e); c = d; d = e;
+      }
+      return { cell: d, from: c };
+    });
+    return { n, m, way, open, ends, start: best.start, end: best.end };
+  }
+
+  // Turn the squares into a line of small points the turtle can walk along, with round corners.
+  function makePoints(z) {
+    const pts = [], keys = new Map(), lines = [], last = new Map();
+    const point = (a, b) => {
+      const k = a.toFixed(3) + ',' + b.toFixed(3);
+      if (!keys.has(k)) { keys.set(k, pts.length); pts.push({ a, b, near: [] }); }
+      return keys.get(k);
+    };
+    // stop: how many points at the end are drawn but not walked, to leave room for whoever waits there
+    const line = (list, stop = 0) => {
+      const ids = list.slice(0, list.length - stop).map(q => point(...q));
+      ids.forEach((p, i) => { if (i) { pts[p].near.push(ids[i - 1]); pts[ids[i - 1]].near.push(p); } });
+      lines.push(list);
+      return ids[ids.length - 1];
+    };
+    const between = (p, q, k) => Array.from({ length: k + 1 }, (_, i) => [p[0] + (q[0] - p[0]) * i / k, p[1] + (q[1] - p[1]) * i / k]);
+    for (const [c, set] of z.open) {
+      const a = (c / z.m | 0) + .5, b = c % z.m + .5;
+      const sides = [...set].map(d => [a + ((d / z.m | 0) + .5 - a) / 2, b + (d % z.m + .5 - b) / 2]);
+      if (c === z.end) sides.push([a + .5, b]);
+      if (sides.length === 2) {
+        const [p, q] = sides; // straight on, or a round bend through the middle
+        line(Array.from({ length: PER + 1 }, (_, i) => { const t = i / PER, u = 1 - t; return [u * u * p[0] + 2 * u * t * a + t * t * q[0], u * u * p[1] + 2 * u * t * b + t * t * q[1]]; }));
+      } else sides.forEach(p => last.set(c, line(between(p, [a, b], PER / 2), sides.length === 1 && c !== z.start ? 2 : 0)));
+    }
+    const eb = z.end % z.m + .5;
+    line(between([z.n, eb], [z.n + .3, eb], 3));
+    return { pts, lines, start: point(.5, z.start % z.m + .5), exit: point(z.n + .3, eb), last };
+  }
+  // For every point: the next step toward `to`, and how many steps are left.
+  function routes(to) {
+    const step = new Array(pts.length).fill(-1), dist = new Array(pts.length).fill(Infinity), q = [to];
+    dist[to] = 0; step[to] = to;
+    for (let i = 0; i < q.length; i++) for (const p of pts[q[i]].near) if (dist[p] === Infinity) { dist[p] = dist[q[i]] + 1; step[p] = q[i]; q.push(p); }
+    return { step, dist };
+  }
+
+  // ---------- The beach ----------
+  let W = 1000, H = 600, tall = false, cA = 100, cB = 100, U = 100, A0 = 0, B0 = 0, shore = 800;
+  let level = 0, size = 0, rounds = 0, busy = false, greeted = false, doneAt = 0;
+  let maze, pts = [], lines = [], exit = 0, home, shells = [], finds = [], scenery = [], tracks = [], got = 0;
+  let cur = 0, nxt = -1, f = 0, target = 0, way, flip = 1, walked = 0, swim = null, finger = null;
+  let lastFinds = [];
+  const timers = new Set();
+  const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); };
+  const XY = (a, b) => tall ? [B0 + b * cB, A0 + a * cA] : [A0 + a * cA, B0 + b * cB];
+  const put = (x, y, k, html, cls = '') => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${k.toFixed(3)})"><g${cls && ` class="${cls}"`}>${html}</g></g>`;
+
+  function newRound() {
+    timers.forEach(clearTimeout); timers.clear();
+    maze = makeMaze(LEVELS[level]);
+    const P = makePoints(maze);
+    ({ pts, lines, exit } = P);
+    home = routes(exit);
+    cur = target = P.start; nxt = -1; f = 0; flip = 1; swim = null; finger = null; got = 0; tracks = [];
+    busy = false; greeted = false;
+    way = routes(target);
+    // Shells to count, spread along the way to the sea.
+    const line = [P.start];
+    while (line[line.length - 1] !== exit) line.push(home.step[line[line.length - 1]]);
+    const many = clamp(Math.round(maze.way.length / 3) + 1, 3, 5), last = line.length - 9, colors = shuffle(SHELL_COLORS.slice());
+    shells = Array.from({ length: many }, (_, i) => ({ p: line[Math.round(7 + (last - 7) * i / (many - 1))], c: colors[i], got: false }));
+    // Someone to meet at the end of each wrong turn, new ones first.
+    const order = shuffle(FINDS.filter(x => !lastFinds.includes(x))).concat(shuffle(lastFinds.slice()));
+    finds = maze.ends.map(({ cell, from }, i) => {
+      const m = maze.m, a = (cell / m | 0) + .5, b = cell % m + .5, da = a - (from / m | 0) - .5, db = b - from % m - .5;
+      return { ...order[i % order.length], a: a + da * .16, b: b + db * .16, p: P.last.get(cell), at: 0 };
+    });
+    if (finds.length) lastFinds = order.slice(0, finds.length);
+    // Plants and rocks: big ones where there is no path, little ones in the corners.
+    scenery = [];
+    for (let a = -3; a < maze.n; a++) for (let b = -3; b < maze.m + 3; b++) {
+      const on = a >= 0 && b >= 0 && b < maze.m;
+      if (on ? !maze.open.has(a * maze.m + b) : Math.random() < .6)
+        scenery.push({ a: a + .5 + (Math.random() - .5) * .16, b: b + .5 + (Math.random() - .5) * .16, k: .0078, art: pick([PALM, PALM, BUSH, ROCK, BUSH]), out: !on });
+      if (a > -3 && Math.random() < .75) scenery.push({ a, b, k: .0032, art: pick([TUFT, TUFT, PEBBLES, FLOWER]) });
+    }
+    svg.dataset.sky = ['day', 'sunset', 'moon'][rounds % 3];
+    svg.classList.remove('happy');
+    hintText.textContent = 'Take me to the sea!';
+    foundEl.innerHTML = shells.map(s => `<b><svg viewBox="-52 -48 104 96">${SHELL('#e6e2ee')}</svg></b>`).join('');
+    $('ring').classList.remove('off');
+    layout();
+    idle();
+  }
+
+  function layout() {
+    W = innerWidth; H = innerHeight; tall = H > W;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const cs = getComputedStyle(document.documentElement);
+    const top = 64 + parseFloat(cs.paddingTop || 0), foot = parseFloat(cs.paddingBottom || 0);
+    const { n, m } = maze;
+    const long = tall ? H : W, wide = tall ? W - 16 : H - top - foot - 12, lead = tall ? top + 6 : 14;
+    const sea = tall ? Math.max(150, H * .2) + foot : Math.max(190, W * .2);
+    const room = long - lead - sea;
+    cA = Math.min(room / n, 240); cB = Math.min(wide / m, 240);
+    cA = Math.min(cA, cB * 1.35); cB = Math.min(cB, cA * 1.35);
+    U = Math.min(cA, cB);
+    A0 = lead + (room - n * cA) * .4; shore = A0 + n * cA;
+    B0 = (tall ? 8 : top) + (wide - m * cB) / 2;
+    draw();
+  }
+
+  // A wavy line from one side of the screen to the other, `at` away from the nest.
+  function waterline(at, bump, shift) {
+    const end = tall ? W : H, len = 46;
+    const xy = (a, b) => tall ? `${b.toFixed(1)} ${a.toFixed(1)}` : `${a.toFixed(1)} ${b.toFixed(1)}`;
+    let d = `M${xy(at, -60 + shift)}`;
+    for (let b = -60 + shift, s = 1; b < end + 60; b += len, s = -s) d += `Q${xy(at - bump * s, b + len / 2)} ${xy(at, b + len)}`;
+    return { d, area: `${d}L${xy((tall ? H : W) + 60, end + 160)}L${xy((tall ? H : W) + 60, -160)}Z` };
+  }
+  const seaSpot = () => {
+    // Mama waits beside the end of the path, on the side with more room.
+    const deep = (tall ? H : W) - shore, [ex, ey] = XY(maze.n + .3, maze.end % maze.m + .5);
+    const w = clamp(tall ? Math.min(W * .42, deep * 1.15) : deep * .74, 100, 300), at = shore + deep * (tall ? .46 : .52);
+    if (tall) { const s = ex < W / 2 ? 1 : -1; return { w, x: clamp(ex + s * (w * .5 + U * .5), w * .55, W - w * .55), y: at, bx: ex, by: at + 4, s: -s }; }
+    const s = ey < H / 2 + 30 ? 1 : -1; return { w, x: at, y: clamp(ey + s * (w * .3 + U * .4), 64 + w * .3, H - w * .3), bx: at - w * .05, by: ey, s: -1 };
+  };
+
+  function draw() {
+    const d = lines.map(l => 'M' + l.map(q => XY(...q).map(v => v.toFixed(1)).join(' ')).join('L')).join('');
+    const w = U * .56;
+    layer('path').innerHTML = `<path d="${d}" fill="none" stroke="var(--edge)" stroke-width="${w + Math.max(8, U * .09)}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="var(--path)" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const [nx, ny] = XY(.5, maze.start % maze.m + .5);
+    layer('decor').innerHTML = put(nx, ny, U * .0088, NEST) + scenery.map(s => ({ s, at: XY(s.a, s.b) }))
+      .filter(({ s, at: [x, y] }) => x > -20 && y > (tall ? A0 - U * .1 : B0 - U * .4) && x < W + 20 && y < H + 20 && (tall ? y : x) < shore - U * .3)
+      .sort((p, q) => p.at[1] - q.at[1]).map(({ s, at }) => put(...at, U * s.k, s.art)).join('');
+    drawTracks();
+    layer('things').innerHTML = finds.map(x => put(...XY(x.a, x.b), U * .0058, x.art, 'find')).join('') +
+      shells.map((s, i) => s.got ? '' : put(...XY(pts[s.p].a, pts[s.p].b), U * .0036, SHELL(s.c), 'shell')).join('');
+    finds.forEach((x, i) => { x.el = layer('things').children[i].firstChild; });
+    let k = finds.length;
+    shells.forEach(s => { s.el = s.got ? null : layer('things').children[k++]; });
+    const a = waterline(shore + 6, 16, 0), b = waterline(shore + 26, 14, -30), c = waterline(shore + ((tall ? H : W) - shore) * .55, 10, -10);
+    svg.style.setProperty('--lx', tall ? '10px' : '-9px'); svg.style.setProperty('--ly', tall ? '-9px' : '10px');
+    layer('sea').innerHTML = `<g class="wave"><path d="${a.area}" fill="var(--foam)" opacity=".75"/></g><g class="wave b"><path d="${b.area}" fill="var(--sea)"/><path d="${b.d}" fill="none" stroke="var(--foam)" stroke-width="7" stroke-linecap="round"/></g><g class="wave"><path d="${c.area}" fill="var(--deep)" opacity=".55"/></g>`;
+    const m = seaSpot(), mk = m.w / VB.w;
+    layer('mama').innerHTML = `<g transform="translate(${m.x.toFixed(1)} ${m.y.toFixed(1)})"><g class="bob"><g transform="scale(${mk * m.s} ${mk}) translate(${-VB.x} ${-VB.y})">${TURTLE}<g transform="translate(548 318) scale(.8)">${FLOWER}</g></g></g><g transform="scale(${mk * 5})" fill="none" stroke="var(--foam)" stroke-width="4" stroke-linecap="round"><path d="M-46 25q8 6 16 0t16 0 16 0 16 0 16 0"/></g></g>`;
+    $('baby').innerHTML = `<g transform="scale(${U * .94 / VB.w}) translate(${-VB.x} ${-VB.y})">${TURTLE}</g>`;
+    $('ring').setAttribute('r', U * .5);
+    if (swim) { const s = seaSpot(); swim.to = [s.bx, s.by]; }
+    place();
+  }
+    function drawTracks() {
+    layer('tracks').innerHTML = tracks.map(track).join('');
+  }
+  // One pair of little flipper prints
+  const track = ([p, q]) => {
+    const [x, y] = XY(pts[p].a, pts[p].b), [x2, y2] = XY(pts[q].a, pts[q].b), r = Math.atan2(y2 - y, x2 - x) * 180 / Math.PI;
+    return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${r.toFixed(0)}) scale(${(U / 100).toFixed(2)})" fill="var(--track)"><ellipse cy="-12" rx="6" ry="3.6" transform="rotate(-24 0 -12)"/><ellipse cy="12" rx="6" ry="3.6" transform="rotate(24 0 12)"/></g>`;
+  };
+  function babyAt() {
+    const p = XY(pts[cur].a, pts[cur].b);
+    if (nxt < 0) return p;
+    const q = XY(pts[nxt].a, pts[nxt].b);
+    return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
+  }
+  let tilt = 0;
+  function place(x, y, r = 0) {
+    if (x === undefined) [x, y] = babyAt();
+    $('babyL').setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+    $('baby').setAttribute('transform', `scale(${flip} 1) rotate(${r.toFixed(1)})`);
+  }
+
+  // ---------- Walking ----------
+  function aim(p) {
+    if (p === target) return;
+    target = p; way = routes(p);
+    $('ring').classList.add('off');
+  }
+  function arrive(p) {
+    if (++walked % 3 === 0) {
+      tracks.push([p, home.step[p] === p ? pts[p].near[0] : home.step[p]]);
+      if (tracks.length > 400) tracks.shift();
+      layer('tracks').insertAdjacentHTML('beforeend', track(tracks[tracks.length - 1]));
+      step();
+    }
+    const s = shells.find(q => !q.got && q.p === p);
+    if (s) {
+      s.got = true; s.el?.remove(); s.el = null;
+      const b = foundEl.children[got++];
+      b.className = 'got'; b.innerHTML = `<svg viewBox="-52 -48 104 96">${SHELL(s.c)}</svg>`;
+      tone(523.25 * Math.pow(2, [0, 2, 4, 7, 9][got - 1] / 12), 0, .45, .18, 'triangle');
+      sparkle(...XY(pts[p].a, pts[p].b), 8, s.c, U * .5);
+      say(NUM[got] + '!');
+    }
+    for (const x of finds) if (beside(p, x.p) && performance.now() - x.at > 4000) {
+      x.at = performance.now();
+      rejig(x.el); giggle(760);
+      say(x.hi + ' The sea is the other way!');
+    }
+    if (p === exit) win();
+  }
+  // Is p within two steps of q?
+  const beside = (p, q) => p === q || pts[p].near.some(n => n === q || pts[n].near.includes(q));
+
+  function win() {
+    busy = true; finger = null; doneAt = performance.now();
+    const s = seaSpot(), [x, y] = babyAt();
+    svg.classList.add('happy');
+    swim = { from: [x, y], to: [s.bx, s.by], t0: performance.now(), wet: false };
+    hintText.textContent = 'Home at last!';
+    hand.classList.remove('on');
+    slide(300, 900, .3, .16);
+  }
+  function landed() {
+    splash();
+    const [x, y] = swim.to;
+    sparkle(x, y, 18, '#bfeaff', U * 1.1);
+    say('Splash! Baby turtle is home!');
+    later(() => { fanfare(); confetti(); }, 500);
+    const m = seaSpot();
+    for (let i = 0; i < 6; i++) later(() => heart((m.x + x) / 2 + (Math.random() - .5) * m.w * .7, (m.y + y) / 2 - 10), 900 + i * 320);
+    later(() => say('Mama turtle is so happy. You did it!'), 3300);
+    later(next, 7600);
+  }
+  function next() {
+    timers.forEach(clearTimeout); timers.clear();
+    rounds++;
+    level = Math.min(level + 1, LEVELS.length - 1);
+    showSize();
+    svg.classList.add('swap');
+    doneAt = Infinity;
+    later(() => { newRound(); svg.classList.remove('swap'); say('Another baby turtle! Take me to the sea!'); greeted = true; }, 380);
+  }
+
+  // ---------- Little sparkles, drops and hearts ----------
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  function fly(html, x, y, dx, dy, ms) {
+    if (calm.matches) return;
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.innerHTML = html;
+    layer('fly').appendChild(g);
+    g.animate([{ transform: `translate(${x}px, ${y}px) scale(.4)`, opacity: 1 }, { transform: `translate(${x + dx * .8}px, ${y + dy * .8}px) scale(1)`, opacity: 1, offset: .6 }, { transform: `translate(${x + dx}px, ${y + dy}px) scale(.7)`, opacity: 0 }], { duration: ms, easing: 'ease-out' }).onfinish = () => g.remove();
+  }
+  function sparkle(x, y, n, color, far) {
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2 + Math.random() * .4, r = far * (.6 + Math.random() * .5);
+      fly(`<circle r="${U * .05 + 2}" fill="${color}" stroke="${INK}" stroke-width="2.5"/>`, x, y, Math.cos(a) * r, Math.sin(a) * r, 600 + Math.random() * 250);
+    }
+  }
+  const heart = (x, y) => fly(`<path ${S} stroke-width="4" fill="#ff6b8b" transform="scale(${clamp(U / 110, .7, 1.4)})" d="M0 18C-14 8-24-2-22-12-19-24-4-24 0-12 4-24 19-24 22-12 24-2 14 8 0 18z"/>`, x, y, (Math.random() - .5) * 40, -90 - Math.random() * 40, 1500);
+
+  // ---------- Every frame ----------
+  let lastT = performance.now();
+  function frame(t) {
+    const dt = Math.min(.05, (t - lastT) / 1000);
+    lastT = t;
+    tick(t, dt);
+    requestAnimationFrame(frame);
+  }
+  function tick(t, dt) {
+    if (swim) {
+      const k = clamp((t - swim.t0) / 800, 0, 1), [x, y] = swim.from, [x2, y2] = swim.to;
+      if (k === 1 && !swim.wet) { swim.wet = true; landed(); }
+      const b = swim.wet && !calm.matches ? Math.sin(t / 160) : 0;
+      if (Math.abs(x2 - x) > 4 && k < 1) flip = x2 > x ? 1 : -1;
+      if (k === 1) flip = tall ? -seaSpot().s : 1;
+      place(x + (x2 - x) * k, y + (y2 - y) * k - Math.sin(k * Math.PI) * U * .7 + b * 5, b * 5 - Math.sin(k * Math.PI) * 14);
+      return;
+    }
+    if (nxt < 0 && cur === target) { if (tilt) { tilt = 0; place(); } return; }
+    // Hurry when the finger is far ahead, stroll when it is close.
+    let go = dt * Math.min(26, 9 + way.dist[cur] * 2.2);
+    while (go > 0 && !busy) {
+      if (nxt >= 0 && way.step[cur] !== nxt) { [cur, nxt] = [nxt, cur]; f = 1 - f; if (cur === target && f === 0) { nxt = -1; break; } }
+      if (nxt < 0) { if (cur === target) break; nxt = way.step[cur]; f = 0; }
+      const left = 1 - f;
+      if (go < left) { f += go; break; }
+      go -= left; cur = nxt; nxt = -1; f = 0;
+      arrive(cur);
+    }
+    if (busy) return;
+    if (nxt >= 0) {
+      const p = XY(pts[cur].a, pts[cur].b), q = XY(pts[nxt].a, pts[nxt].b), dx = q[0] - p[0], dy = q[1] - p[1];
+      if (Math.abs(dx) > Math.abs(dy) * .5) flip = dx > 0 ? 1 : -1;
+      tilt += (clamp(dy / (Math.abs(dx) + Math.abs(dy) + .01), -1, 1) * 14 - tilt) * Math.min(1, dt * 10);
+    }
+    place(undefined, undefined, tilt + (calm.matches ? 0 : Math.sin(t / 75) * 5));
+  }
+
+  // ---------- Touch: slide a finger along the path, or tap a bit ahead ----------
+  const at = e => { const r = svg.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
+  // The spot on the path closest to the finger, as long as it is a short walk from where the turtle is headed.
+  function follow([x, y]) {
+    const seen = new Map([[target, 0]]), q = [target];
+    let best = -1, bd = U * .85;
+    for (let i = 0; i < q.length; i++) {
+      const p = pts[q[i]], [px, py] = XY(p.a, p.b), k = seen.get(q[i]);
+      // Out in the water counts as reaching the end of the path.
+      const d = q[i] === exit && (tall ? y : x) > shore ? 0 : Math.hypot(px - x, py - y);
+      if (d < bd) { bd = d; best = q[i]; }
+      if (k < REACH) for (const o of p.near) if (!seen.has(o)) { seen.set(o, k + 1); q.push(o); }
+    }
+    if (best < 0) return false;
+    aim(best);
+    return true;
+  }
+  let nagT = -1e9;
+  svg.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    e.preventDefault();
+    wake(); idle();
+    if (busy) { if (performance.now() - doneAt > 4200) next(); return; }
+    if (finger !== null) return;
+    finger = e.pointerId;
+    const [bx, by] = babyAt(), m = at(e), onBaby = Math.hypot(m[0] - bx, m[1] - by) < U * .5;
+    const ok = follow(m);
+    if (!greeted) { greeted = true; say('Take me to the sea!'); slide(500, 760, .12, .1); }
+    else if (onBaby) slide(500, 760, .12, .1);
+    if (!ok) {
+      // Too far away: the turtle wiggles to say "I'm over here".
+      rejig($('babyIn')); $('ring').classList.remove('off');
+      slide(420, 520, .12, .1);
+      if (performance.now() - nagT > 6000) { nagT = performance.now(); later(() => say("I'm over here! Slide me along the path!"), 50); }
+    }
+  });
+  addEventListener('pointermove', e => { if (e.pointerId === finger && !busy) { follow(at(e)); idle(); } });
+  const letGo = e => { if (e.pointerId === finger) { finger = null; idle(); } };
+  addEventListener('pointerup', letGo);
+  addEventListener('pointercancel', letGo);
+
+  // ---------- A little help ----------
+  // If nobody plays for a while, a hand slides from the turtle along the path to show how.
+  let idleT = 0, handAnim = 0;
+  function idle() {
+    clearTimeout(idleT); cancelAnimationFrame(handAnim);
+    hand.classList.remove('on');
+    idleT = setTimeout(() => {
+      if (busy || finger !== null || document.hidden) return idle();
+      $('ring').classList.remove('off');
+      say('Slide me along the path to the sea!');
+      const list = [cur];
+      while (list.length < 16 && list[list.length - 1] !== exit) list.push(home.step[list[list.length - 1]]);
+      const t0 = performance.now();
+      hand.classList.add('on');
+      const go = t => {
+        const k = ((t - t0) / 1700 % 1) * 1.25, i = Math.min(k, 1) * (list.length - 1), p = pts[list[i | 0]], q = pts[list[Math.min(list.length - 1, (i | 0) + 1)]], r = i % 1;
+        const [x, y] = XY(p.a + (q.a - p.a) * r, p.b + (q.b - p.b) * r);
+        hand.setAttribute('transform', `translate(${x.toFixed(1)} ${(y + 8).toFixed(1)})`);
+        if (t - t0 < 5100) handAnim = requestAnimationFrame(go); else idle();
+      };
+      handAnim = requestAnimationFrame(go);
+    }, 7000);
+  }
+
+  // ---------- Keyboard: arrows steer, any other key takes a step toward the sea ----------
+  let keyT = 0;
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('button, a')) return;
+    if (e.key === 'Tab' || e.key === 'Escape' || /^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    const now = performance.now();
+    if (now - keyT < 160) return;
+    keyT = now;
+    wake(); idle();
+    if (busy) { if (now - doneAt > 4200 && !e.repeat) next(); return; }
+    if (way.dist[cur] > REACH) return; // let her catch up
+    const dir = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key];
+    if (!dir) { if (e.repeat) return; let p = target; for (let i = 0; i < 6; i++) p = home.step[p]; aim(p); return; }
+    // The point about one square away that lies most in that direction
+    const [x, y] = XY(pts[target].a, pts[target].b), seen = new Map([[target, 0]]), q = [target];
+    let best = -1, bs = U * .12;
+    for (let i = 0; i < q.length; i++) {
+      const p = pts[q[i]], [px, py] = XY(p.a, p.b), k = seen.get(q[i]);
+      const s = (px - x) * dir[0] + (py - y) * dir[1] - Math.abs((px - x) * dir[1] + (py - y) * dir[0]) * .6;
+      if (s > bs) { bs = s; best = q[i]; }
+      if (k < 7) for (const o of p.near) if (!seen.has(o)) { seen.set(o, k + 1); q.push(o); }
+    }
+    if (best >= 0) aim(best); else rejig($('babyIn'));
+  });
+
+  // ---------- Path size (for grown-ups) ----------
+  // The paths grow by themselves round after round; this button jumps to easy, twisty or big. The choice is
+  // remembered, and the next visit starts there.
+  try { size = clamp(+localStorage.getItem('maze-size') || 0, 0, 2); } catch {}
+  level = SIZES[size].from;
+  function showSize() {
+    size = level >= SIZES[2].from ? 2 : level >= SIZES[1].from ? 1 : 0;
+    sizeBtn.querySelector('span').textContent = SIZES[size].name;
+    sizeBtn.setAttribute('aria-label', `Path size: ${SIZES[size].name}`);
+    sizeBtn.querySelectorAll('circle').forEach((c, i) => c.setAttribute('fill-opacity', i <= size ? 1 : .22));
+  }
+  sizeBtn.addEventListener('click', () => {
+    wake();
+    level = SIZES[(size + 1) % 3].from;
+    showSize();
+    try { localStorage.setItem('maze-size', size); } catch {}
+    newRound();
+    say(SIZES[size].name + '!');
+  });
+  showSize();
+
+  // ---------- Confetti ----------
+  const cv = document.getElementById('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 120; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+  newRound();
+  addEventListener('resize', layout);
+  requestAnimationFrame(frame);
+  window.__maze = { XY, makeMaze, LEVELS, tick, state: () => ({ level, busy, got, cur, target, exit, pts, home, maze, finds, shells, U }), setLevel(l, r = 0) { level = l; rounds = r; showSize(); newRound(); } };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
