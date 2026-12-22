@@ -1,0 +1,842 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>How Do They Feel? · Help a friend feel better</title>
+<meta name="description" content="A kindness game for little ones: give the sad bear a hug, the sleepy monkey a blanket, and help every friend feel better.">
+<meta name="theme-color" content="#bfeaff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%23ffc53d'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%23d99a0b'%3E♥%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/feelings/apple-touch-icon.png">
+<link rel="manifest" href="/feelings/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="How Do They Feel?">
+<meta name="application-name" content="How Do They Feel?">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/feelings/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/feelings/">
+<meta property="og:title" content="How Do They Feel? · Help a friend feel better">
+<meta property="og:description" content="Give the sad bear a hug and the sleepy monkey a blanket. Learn feelings by being kind.">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* One friend at a time has a big feeling: sad, sleepy, cold, mad... Three kind things sit in the
+   tray. Tap one or drag it to the friend. The right one makes the friend feel better; any other
+   one still gets a thank you. Five friends helped and everyone has a party. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #bfeaff;
+  --rim: #ffc53d;
+  --rim-dark: #d99a0b;
+  --grass: #9be48a;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--grass);
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* The scene behind everything: sky, sun, clouds, hills, grass */
+.scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: linear-gradient(#7fd3fb, #d3f3ff 34%); }
+.scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cloud { animation: drift 40s linear infinite; }
+.cloud.b { animation-duration: 55s; animation-delay: -20s; }
+@keyframes drift { from { transform: translateX(-30%); } to { transform: translateX(130%); } }
+
+.stage {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 6px;
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 10px;
+}
+
+/* Top bar (same as the other games) */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+/* One heart per friend, filled in once they feel better */
+.found { display: flex; gap: 6px; }
+.found b {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  background: #fff; box-shadow: inset 0 0 0 2.5px color-mix(in srgb, var(--rim) 55%, transparent);
+  font: 700 18px/1 var(--font-display); color: #e3dce8;
+}
+.found b.got { background: #fff7c2; color: #ff4d6d; box-shadow: inset 0 0 0 2.5px #ffc94d; animation: got .5s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes got { from { transform: scale(.3); } }
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+  .found { gap: 3px; }
+  .found b { width: 28px; height: 28px; font-size: 16px; }
+  .hint { padding-left: 8px; }
+  .hint > i { display: none; }
+}
+[hidden] { display: none !important; }
+
+/* The weather and light follow the feeling: snow when it's cold, night when it's bedtime or scary */
+.mood { position: absolute; inset: 0; opacity: 0; transition: opacity .9s ease; }
+.mood.night { background: linear-gradient(#1f2358, #4a4a94 60%, #3c5a78); }
+.mood.night i { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #fff6c9; animation: blink 2.4s ease-in-out infinite; }
+.mood.night b { position: absolute; right: 10%; top: 14%; width: 13vmin; height: 13vmin; border-radius: 50%; box-shadow: inset -3.6vmin -1.2vmin 0 0 #ffe9a3; transform: rotate(-25deg); }
+.mood.snow { background: linear-gradient(#a9c9e8cc, #eaf5ffe6 55%, #ffffffd9); }
+.mood.snow i { position: absolute; top: -20px; width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px #b5cfe6; animation: snow 6s linear infinite; }
+[data-mood="night"] .mood.night, [data-mood="snow"] .mood.snow { opacity: 1; }
+[data-mood="night"].lit .mood.night { opacity: .55; }
+@keyframes blink { 50% { opacity: .25; } }
+@keyframes snow { to { transform: translate(30px, 110vh); } }
+
+/* Friend in the middle, tray underneath (beside it on a phone held sideways) */
+.play {
+  min-height: 0;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  justify-items: center;
+  gap: 1vh;
+}
+.feeling {
+  position: relative; z-index: 2;
+  display: inline-flex; align-items: center; gap: .4em;
+  margin: 0; padding: .16em .7em .16em .25em; border-radius: 999px;
+  background: #fff; box-shadow: 0 5px 0 rgba(45, 36, 64, .14);
+  font: 700 clamp(26px, 6.4vmin, 58px)/1.1 var(--font-display); color: var(--ink);
+}
+.feeling svg { width: 1.45em; height: 1.45em; flex: none; }
+.feeling.new { animation: bubble .5s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes bubble { from { transform: scale(.3); opacity: 0; } }
+
+.friend {
+  width: 100%; height: 100%; min-height: 0;
+  margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer;
+}
+.friend > svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.friend:focus-visible { outline: 3px dashed var(--ink); outline-offset: -4px; border-radius: 24px; }
+.friend.come { animation: come .8s cubic-bezier(.3, 1.2, .5, 1) both; }
+.friend.leave { animation: leave .6s ease-in both; }
+@keyframes come { from { transform: translateX(90vw); } }
+@keyframes leave { to { transform: translateX(-100vw); } }
+
+/* How the body moves with each feeling */
+.body { transform-box: view-box; transform-origin: var(--ox) var(--oy); }
+.f-sad .body { animation: droop 3s ease-in-out infinite; }
+.f-lonely .body { animation: droop 3.6s ease-in-out infinite; }
+.f-sleepy .body { animation: nod 3.4s ease-in-out infinite; }
+.f-hungry .body { animation: rumble 2.2s ease-in-out infinite; }
+.f-cold .body { animation: shiver .16s linear infinite; }
+.f-scared .body { animation: shiver .22s linear infinite; }
+.f-hurt .body { animation: nod 2.6s ease-in-out infinite; }
+.f-mad .body { animation: stomp .7s ease-in-out infinite; }
+.f-happy .body { animation: joy .6s ease-in-out infinite alternate; }
+.f-cozy .body, .f-breathe .body { animation: breathe 2.6s ease-in-out infinite; }
+.f-hug .body { animation: squeeze 1.2s ease-in-out infinite; }
+.f-calm .body { animation: breathe 3.4s ease-in-out infinite; }
+@keyframes droop { 50% { transform: scale(1.02, .965); } }
+@keyframes nod { 60% { transform: rotate(2.5deg) scaleY(.98); } }
+@keyframes rumble { 0%, 60%, 100% { transform: none; } 68%, 84% { transform: scale(1.025, .985); } 76%, 92% { transform: scale(.985, 1.015); } }
+@keyframes shiver { 0%, 100% { transform: translateX(-3px); } 50% { transform: translateX(3px); } }
+@keyframes stomp { 0%, 100% { transform: none; } 40% { transform: translateY(-9px) rotate(-1deg); } 60% { transform: scale(1.03, .97); } }
+@keyframes joy { from { transform: rotate(-2.5deg); } to { transform: rotate(2.5deg) translateY(-14px); } }
+@keyframes breathe { 50% { transform: scale(1.045, 1.06); } }
+@keyframes squeeze { 50% { transform: scale(.965, 1.02); } }
+
+/* Little signs of a feeling */
+.tear { animation: tear 1.8s ease-in infinite; }
+.tear.b { animation-delay: .9s; }
+@keyframes tear { 0% { transform: translateY(0) scale(.4); opacity: 0; } 20% { opacity: 1; transform: none; } 100% { transform: translateY(70px); opacity: 0; } }
+.zz { font: 700 44px var(--font-display); fill: #fff; stroke: var(--ink); stroke-width: 7; paint-order: stroke; stroke-linejoin: round; animation: zz 2.7s ease-out infinite; }
+@keyframes zz { from { transform: translate(0, 10px) scale(.4); opacity: 0; } 30% { opacity: 1; } to { transform: translate(36px, -70px) scale(1.2); opacity: 0; } }
+.puff { transform-box: fill-box; transform-origin: 50% 100%; animation: puff 1.1s ease-out infinite; }
+.puff.b { animation-delay: .55s; }
+@keyframes puff { from { transform: translateY(12px) scale(.3); opacity: 0; } 35% { opacity: 1; } to { transform: translateY(-46px) scale(1.25); opacity: 0; } }
+.throb { transform-box: fill-box; transform-origin: center; animation: throb .9s ease-in-out infinite; }
+@keyframes throb { 50% { transform: scale(1.18); } }
+.grumble { animation: grumble 2.2s ease-in-out infinite; }
+@keyframes grumble { 0%, 55%, 100% { opacity: 0; } 65%, 90% { opacity: 1; } }
+
+/* How the kind things arrive */
+.fx { transform-box: fill-box; transform-origin: center; animation: arrive .55s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes arrive { from { transform: scale(.2); opacity: 0; } }
+.fx-up { animation: tuck .9s ease-out both; }
+@keyframes tuck { from { transform: translateY(190px); opacity: 0; } }
+.fx-arm { stroke-dasharray: 1; stroke-dashoffset: 1; animation: wrap .7s ease-out .35s forwards; }
+@keyframes wrap { to { stroke-dashoffset: 0; } }
+.fx-hand { animation: arrive .3s ease-out .95s both; transform-box: fill-box; transform-origin: center; }
+.fx-eat { transform-box: fill-box; transform-origin: 100% 50%; animation: eat 2s steps(1) both; }
+@keyframes eat { 0% { transform: none; } 25% { transform: scale(.78); } 50% { transform: scale(.55); } 75% { transform: scale(.3); } 100% { transform: scale(0); } }
+.fx-ball { animation: bounce .62s cubic-bezier(.3, 0, .7, 1) infinite alternate; transform-box: fill-box; transform-origin: center; }
+@keyframes bounce { from { transform: translateY(0) rotate(0); } to { transform: translateY(-190px) rotate(120deg); } }
+.heart { position: fixed; z-index: 8; pointer-events: none; width: 34px; height: 34px; margin: -17px; animation: heart 1.9s ease-out both; }
+@keyframes heart { from { transform: scale(.2); opacity: 0; } 20% { opacity: 1; } to { transform: translate(var(--dx), -34vh) scale(1.3) rotate(var(--r)); opacity: 0; } }
+
+/* The tray: three kind things */
+.tray { display: flex; justify-content: center; gap: clamp(12px, 3.5vmin, 36px); padding-bottom: 8px; transition: transform .4s ease, opacity .4s ease; }
+.tray.away { transform: translateY(30%); opacity: 0; pointer-events: none; }
+.item {
+  --s: clamp(92px, min(25vw, 21vh), 190px);
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  width: var(--s); height: var(--s); padding: calc(var(--s) * .07) 0 calc(var(--s) * .1);
+  border: 0; border-radius: 26%; cursor: grab;
+  background: #fff; box-shadow: inset 0 0 0 5px var(--rim), 0 7px 0 var(--rim-dark);
+  font: 700 calc(var(--s) * .145)/1 var(--font-display); color: var(--ink);
+  touch-action: none;
+  transition: transform .15s ease;
+}
+.item svg { width: 74%; height: 74%; overflow: visible; pointer-events: none; }
+.item:active { transform: scale(.95); }
+.item.used { opacity: .35; }
+.item.hintme { animation: hintme .8s ease-in-out 2; }
+@keyframes hintme { 20%, 60% { transform: rotate(-7deg) scale(1.08); } 40%, 80% { transform: rotate(7deg) scale(1.08); } }
+.flying { position: fixed; z-index: 10; pointer-events: none; margin: 0; left: 0; top: 0; }
+.flying svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 8px 6px rgba(45, 36, 64, .25)); }
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .play { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; column-gap: 16px; }
+  .tray { grid-column: 2; grid-row: 1 / 3; flex-direction: column; gap: 10px; padding-bottom: 6px; }
+  .item { --s: min(25vh, 120px); }
+  .stage { padding-block: 8px 6px; }
+}
+
+@media (orientation: portrait) {
+  .play { grid-template-rows: auto minmax(0, 96vw) auto; align-content: space-evenly; }
+  .feeling { font-size: clamp(34px, 10vw, 72px); }
+}
+
+/* Everyone feels good: the party */
+.party {
+  position: absolute; inset: 70px 14px 14px; z-index: 3;
+  display: flex; flex-wrap: wrap; align-content: center; justify-content: center; align-items: flex-end; gap: 2vmin 3vmin;
+}
+.party h2 { width: 100%; margin: 0 0 2vmin; text-align: center; font: 700 clamp(30px, 8vmin, 76px)/1.1 var(--font-display); color: var(--ink); -webkit-text-stroke: .16em #fff; paint-order: stroke fill; }
+.party svg { width: min(29vw, 38vh); height: min(24vw, 33vh); overflow: visible; animation: dance .6s ease-in-out infinite alternate, bubble .6s cubic-bezier(.3, 1.6, .5, 1) both; transform-origin: 50% 100%; }
+.party svg:nth-of-type(2n) { animation-delay: -.3s, .15s; }
+@keyframes dance { from { transform: rotate(-6deg); } to { transform: rotate(6deg) translateY(-7%); } }
+@media (orientation: portrait) { .party svg { width: 42vw; height: 21vh; } }
+
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+@media (prefers-reduced-motion: reduce) {
+  .cloud, .mood i, .body, .friend, .throb, .fx-ball, .party svg, .item.hintme { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="scene" aria-hidden="true">
+  <svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice">
+    <g stroke="#2d2440" stroke-width="3" stroke-linecap="round" fill="none" opacity=".5">
+      <path d="M880 18v-14M880 150v-14M814 84h-14M960 84h-14M833 37l-10-10M927 131l10 10M927 37l10-10M833 131l-10 10"/>
+    </g>
+    <circle cx="880" cy="84" r="44" fill="#ffd93b" stroke="#2d2440" stroke-width="4"/>
+    <g class="cloud"><path d="M140 110c-22 0-24-32-2-35 3-22 34-28 45-11 11-21 47-17 50 7 22 0 26 32 3 36z" fill="#fff" stroke="#2d2440" stroke-width="4" stroke-linejoin="round"/></g>
+    <g class="cloud b"><path d="M420 70c-16 0-18-24-1-26 3-16 25-20 33-8 8-14 34-12 36 6 16 0 19 24 3 28z" fill="#fff" stroke="#2d2440" stroke-width="4" stroke-linejoin="round"/></g>
+    <path d="M-20 250C120 190 260 200 380 240c120-50 300-70 640-10V620H-20z" fill="#b9ecaa"/>
+    <path d="M-20 300c200-30 380 10 560-6s320-14 480 6V620H-20z" fill="#9be48a"/>
+    <g stroke="#5fae55" stroke-width="3" stroke-linecap="round" fill="none">
+      <path d="M60 420l6-12 6 12M240 540l6-12 6 12M540 470l6-12 6 12M800 560l6-12 6 12M920 400l6-12 6 12M380 360l6-12 6 12"/>
+    </g>
+  </svg>
+  <div class="mood night"><b></b><i style="left:33%;top:23%;animation-delay:-0.3s"></i><i style="left:95%;top:29%;animation-delay:-1.5s"></i><i style="left:22%;top:9%;animation-delay:-0.2s"></i><i style="left:5%;top:29%;animation-delay:-1.7s"></i><i style="left:40%;top:7%;animation-delay:-0.7s"></i><i style="left:69%;top:38%;animation-delay:-1.1s"></i><i style="left:38%;top:15%;animation-delay:-0.3s"></i><i style="left:36%;top:17%;animation-delay:-0.0s"></i><i style="left:85%;top:20%;animation-delay:-0.8s"></i><i style="left:27%;top:14%;animation-delay:-0.9s"></i><i style="left:40%;top:27%;animation-delay:-0.2s"></i><i style="left:80%;top:25%;animation-delay:-2.1s"></i><i style="left:52%;top:36%;animation-delay:-0.7s"></i><i style="left:25%;top:19%;animation-delay:-1.5s"></i></div>
+  <div class="mood snow"><i style="left:0%;animation-delay:-0.5s;animation-duration:8.5s"></i><i style="left:5%;animation-delay:-0.0s;animation-duration:6.8s"></i><i style="left:12%;animation-delay:-4.5s;animation-duration:6.9s"></i><i style="left:17%;animation-delay:-1.2s;animation-duration:7.6s"></i><i style="left:21%;animation-delay:-3.8s;animation-duration:6.8s"></i><i style="left:26%;animation-delay:-2.8s;animation-duration:6.0s"></i><i style="left:29%;animation-delay:-1.9s;animation-duration:6.6s"></i><i style="left:33%;animation-delay:-0.5s;animation-duration:5.2s"></i><i style="left:41%;animation-delay:-4.0s;animation-duration:6.7s"></i><i style="left:47%;animation-delay:-3.4s;animation-duration:8.0s"></i><i style="left:50%;animation-delay:-0.9s;animation-duration:6.2s"></i><i style="left:53%;animation-delay:-2.6s;animation-duration:6.2s"></i><i style="left:61%;animation-delay:-1.7s;animation-duration:6.1s"></i><i style="left:65%;animation-delay:-2.7s;animation-duration:8.7s"></i><i style="left:70%;animation-delay:-4.0s;animation-duration:8.5s"></i><i style="left:74%;animation-delay:-5.7s;animation-duration:7.0s"></i><i style="left:78%;animation-delay:-5.3s;animation-duration:5.3s"></i><i style="left:84%;animation-delay:-1.7s;animation-duration:8.7s"></i><i style="left:92%;animation-delay:-5.5s;animation-duration:6.5s"></i><i style="left:93%;animation-delay:-2.1s;animation-duration:6.1s"></i></div>
+</div>
+
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">♥</i><span class="say">How do they feel?</span><span class="found" id="found" aria-label="Friends helped"></span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+  <main class="play" id="play">
+    <p class="feeling" id="feeling" aria-live="polite"></p>
+    <button class="friend" id="friend" type="button"></button>
+    <div class="tray" id="tray" aria-label="Kind things to give"></div>
+  </main>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- Faces ----------
+  // Drawn around 0,0 so any friend can wear any feeling. d is 1 for the left eye, -1 for the right eye
+  // and for friends seen from the side (their brows read the right way round like that).
+  const INK = '#2d2440';
+  const L = `fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"`;
+  const S5 = `stroke="${INK}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"`;
+  const dot = `<ellipse rx="11" ry="13" fill="${INK}"/><circle cx="4" cy="-5" r="4" fill="#fff"/>`;
+  const EYES = {
+    open: () => dot,
+    sad: d => `${dot}<path ${L} d="M${-15 * d} -21L${11 * d} -32"/>`,
+    mad: d => `${dot}<path ${L} d="M${-15 * d} -33L${13 * d} -20"/>`,
+    half: () => `<path fill="${INK}" d="M-12 0a12 13 0 0 0 24 0z"/><path ${L} d="M-16 0h32"/>`,
+    shut: () => `<path ${L} d="M-14 0q14 13 28 0"/>`,
+    joy: () => `<path ${L} d="M-14 5q14 -18 28 0"/>`,
+    wide: () => `<circle r="18" fill="#fff" stroke="${INK}" stroke-width="6"/><circle r="6.5" fill="${INK}"/>`,
+    wince: d => `<path ${L} d="M${-11 * d} -10L${10 * d} 0L${-11 * d} 10"/>`,
+  };
+  const MOUTHS = {
+    smile: '<path LINE d="M-20 -4q20 18 40 0"/>',
+    grin: `<path ${S5} fill="#b8324f" d="M-20 -6h40q-2 26-20 26t-20-26z"/><path fill="#ff8fab" d="M-10 14q10-9 20 0-4 5-10 5t-10-5z"/>`,
+    frown: '<path LINE d="M-18 8q18-20 36 0"/>',
+    wobble: '<path LINE d="M-21 3q5-9 10.5 0t10.5 0 10.5 0 10.5 0"/>',
+    flat: '<path LINE d="M-14 3h28"/>',
+    yawn: `<ellipse cy="3" rx="13" ry="16" ${S5} fill="#b8324f"/>`,
+    oh: `<ellipse cy="3" rx="9" ry="11" ${S5} fill="#b8324f"/>`,
+    grit: `<rect x="-19" y="-7" width="38" height="18" rx="7" ${S5} fill="#fff"/><path ${S5} stroke-width="3.5" d="M-7 -7v18M6 -7v18M-19 2h38"/>`,
+  };
+  for (const k in MOUTHS) MOUTHS[k] = MOUTHS[k].replace('LINE', L);
+  const at = (x, y, s, svg, more = '') => `<g transform="translate(${x} ${y}) scale(${s})${more}">${svg}</g>`;
+  const face = (f, eyes, mouth) =>
+    f.eyes.map((e, i) => at(e[0], e[1], f.es, EYES[eyes](f.eyes.length > 1 ? (i ? -1 : 1) : eyes === 'wince' ? 1 : -1))).join('')
+    + at(f.mouth[0], f.mouth[1], f.ms, MOUTHS[mouth]);
+
+  // ---------- The friends ----------
+  // The Coloring animals without eyes and mouth (the feeling draws those).
+  // Spots in the picture: neck [x, y, half width, tilt], boo-boo, blanket [left, top, right, bottom],
+  // tummy, and the head top (for steam and snores).
+  const FRIENDS = [
+    {"id":"bear","name":"bear","vb":[170,95,460,485],"eyes":[[362,226],[438,226]],"es":1,"mouth":[400,299],"ms":0.85,"neck":[400,340,80,0],"boo":[505,412],"quilt":[256,356,544,570],"tummy":[400,440],"top":[400,132],"lamp":205,"hug":[400,370,135],"food":"honey","foodSay":"Some honey","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><ellipse fill=\"#c48a5a\" cx=\"400\" cy=\"430\" rx=\"112\" ry=\"106\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"450\" rx=\"66\" ry=\"66\"/><ellipse fill=\"#c48a5a\" cx=\"298\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(24 298 420)\"/><ellipse fill=\"#c48a5a\" cx=\"502\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(-24 502 420)\"/><ellipse fill=\"#c48a5a\" cx=\"326\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#c48a5a\" cx=\"474\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#f3d2a8\" cx=\"326\" cy=\"532\" rx=\"22\" ry=\"15\"/><ellipse fill=\"#f3d2a8\" cx=\"474\" cy=\"532\" rx=\"22\" ry=\"15\"/><circle fill=\"#c48a5a\" cx=\"318\" cy=\"168\" r=\"38\"/><circle fill=\"#c48a5a\" cx=\"482\" cy=\"168\" r=\"38\"/><circle fill=\"#f3d2a8\" cx=\"318\" cy=\"168\" r=\"19\"/><circle fill=\"#f3d2a8\" cx=\"482\" cy=\"168\" r=\"19\"/><circle fill=\"#c48a5a\" cx=\"400\" cy=\"240\" r=\"100\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"282\" rx=\"50\" ry=\"38\"/><ellipse fill=\"#2d2440\" cx=\"400\" cy=\"266\" rx=\"18\" ry=\"12\"/><ellipse fill=\"#ff8fab\" cx=\"334\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"466\" cy=\"270\" rx=\"14\" ry=\"9\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M400 278v12\"/></g>"},
+    {"id":"monkey","name":"monkey","vb":[170,95,460,485],"eyes":[[372,234],[428,234]],"es":1,"mouth":[400,285],"ms":0.95,"neck":[400,338,62,0],"boo":[464,505],"quilt":[276,350,524,584],"tummy":[400,416],"top":[400,132],"lamp":205,"hug":[400,390,120],"food":"banana","foodSay":"A banana","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#b9824f\" d=\"M466 436c70 0 94-50 76-90-12-26-46-24-48 0-1 12 14 16 18 6 2-8 14-6 16 6 10 34-14 62-62 62z\"/><ellipse fill=\"#b9824f\" cx=\"400\" cy=\"400\" rx=\"82\" ry=\"90\"/><ellipse fill=\"#f6d7b0\" cx=\"400\" cy=\"416\" rx=\"50\" ry=\"58\"/><path fill=\"#b9824f\" d=\"M344 470c-6 40-8 70-4 90h44c0-24 2-50 8-80zM456 470c6 40 8 70 4 90h-44c0-24-2-50-8-80z\"/><ellipse fill=\"#f6d7b0\" cx=\"352\" cy=\"562\" rx=\"30\" ry=\"16\"/><ellipse fill=\"#f6d7b0\" cx=\"448\" cy=\"562\" rx=\"30\" ry=\"16\"/><path fill=\"#b9824f\" d=\"M334 352c-34 30-46 80-42 122h30c-2-34 6-70 30-96zM466 352c34 30 46 80 42 122h-30c2-34-6-70-30-96z\"/><circle fill=\"#f6d7b0\" cx=\"307\" cy=\"480\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"493\" cy=\"480\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"300\" cy=\"226\" r=\"38\"/><circle fill=\"#b9824f\" cx=\"500\" cy=\"226\" r=\"38\"/><circle fill=\"#f6d7b0\" cx=\"300\" cy=\"226\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"500\" cy=\"226\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"400\" cy=\"236\" r=\"96\"/><path fill=\"#f6d7b0\" d=\"M400 196c36-34 84-14 72 30 20 34 2 84-72 86-74-2-92-52-72-86-12-44 36-64 72-30z\"/><ellipse fill=\"#ff8fab\" cx=\"350\" cy=\"276\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#ff8fab\" cx=\"450\" cy=\"276\" rx=\"13\" ry=\"8\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"392\" cy=\"262\" r=\"3\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"408\" cy=\"262\" r=\"3\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M392 140q8-18 22-12\"/></g>"},
+    {"id":"elephant","name":"elephant","vb":[90,165,640,410],"eyes":[[568,284]],"es":1.15,"mouth":[556,346],"ms":0.72,"neck":[505,372,58,-14],"boo":[290,492],"quilt":[196,266,402,556],"tummy":[350,415],"top":[530,205],"lamp":130,"hug":[350,400,135],"food":"melon","foodSay":"Some melon","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#9aa6c2\" d=\"M240 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#9aa6c2\" d=\"M420 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M214 360c-20 10-30 30-34 56l8 2c4-20 12-36 28-46z\"/><path fill=\"#b8c2d9\" d=\"M176 410c-6 8-6 20 2 26 8-4 12-14 10-24z\"/><ellipse fill=\"#b8c2d9\" cx=\"350\" cy=\"380\" rx=\"148\" ry=\"104\"/><path fill=\"#b8c2d9\" d=\"M262 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M402 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M276 548v-10M290 548v-10M304 548v-10M416 548v-10M430 548v-10M444 548v-10\"/><path fill=\"#b8c2d9\" d=\"M600 320c26 30 34 70 32 110 0 22 22 30 34 14l14 10c-14 34-70 32-72-18-2-36-8-60-36-84z\"/><circle fill=\"#b8c2d9\" cx=\"540\" cy=\"296\" r=\"84\"/><path fill=\"#fffaf0\" d=\"M584 352c14 16 32 18 46 10-18-2-30-10-38-20z\"/><path fill=\"#b8c2d9\" d=\"M490 230c-50-20-100 10-100 70s50 100 100 80c30-12 40-50 36-80-4-34-10-60-36-70z\"/><path fill=\"#ffc4d0\" d=\"M488 256c-30-10-64 10-64 46s32 62 62 50c18-8 24-32 22-50-2-22-4-40-20-46z\"/><ellipse fill=\"#ff8fab\" cx=\"576\" cy=\"320\" rx=\"13\" ry=\"8\"/></g>"},
+    {"id":"turtle","name":"baby turtle","vb":[90,245,650,330],"eyes":[[618,358]],"es":1.3,"mouth":[634,404],"ms":0.8,"neck":[540,424,42,-58],"boo":[508,488],"quilt":[208,328,512,540],"tummy":[375,440],"top":[600,288],"lamp":140,"hug":[370,415,125],"food":"berry","foodSay":"A strawberry","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#5fd3b0\" d=\"M240 452 196 448q-8 4 0 10l46 16z\"/><path fill=\"#46b996\" d=\"M268 462c-34 4-66 24-84 46-8 12 4 22 18 16 30-12 62-28 86-46z\"/><path fill=\"#46b996\" d=\"M500 460c30-4 62 6 88 26 10 8 2 20-10 16-30-8-58-18-82-30z\"/><path fill=\"#5fd3b0\" d=\"M478 456c14-24 32-46 48-60-10-50 24-98 76-96 52 2 78 52 68 92-8 34-40 56-74 58-22 2-40-4-56-14-14 10-30 20-44 30z\"/><path fill=\"#ffe28a\" d=\"M222 446q153 52 306 0q14 22-6 32q-147 46-294 0q-20-10-6-32z\"/><path fill=\"#ff9f43\" d=\"M222 446c0-140 306-140 306 0q-153 40-306 0z\"/><path fill=\"#ffd43b\" d=\"M338 340h76l32 46-28 46h-84l-28-46z\"/><path fill=\"#ffd43b\" d=\"M296 356 324 386 300 434q-28-2-56-10c2-30 22-56 52-68z\"/><path fill=\"#ffd43b\" d=\"M454 356 426 386 450 434q28-2 56-10c-2-30-22-56-52-68z\"/><path fill=\"#5fd3b0\" d=\"M452 466c40-10 96 14 126 50 10 12-2 24-16 18-36-12-76-24-108-40z\"/><ellipse fill=\"#ff8fab\" cx=\"600\" cy=\"398\" rx=\"17\" ry=\"10\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"664\" cy=\"368\" r=\"2.6\"/></g>"},
+    {"id":"brachiosaurus","name":"brachiosaurus","vb":[40,70,680,505],"eyes":[[598,134]],"es":1.05,"mouth":[628,161],"ms":0.62,"neck":[531,240,40,18],"boo":[465,492],"quilt":[238,320,462,556],"tummy":[380,430],"top":[575,95],"lamp":150,"hug":[380,410,130],"food":"leaves","foodSay":"Some leaves","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#58b86a\" d=\"M282 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#58b86a\" d=\"M452 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M436 372c34-60 66-136 80-206h58c-6 86-36 172-80 252z\"/><path fill=\"#7ed957\" d=\"M505 160c-5-40 25-60 60-56 20-8 45-4 55 8 30 4 48 24 42 44-6 20-42 28-82 26-35 0-68-2-75-22z\"/><path fill=\"#7ed957\" d=\"M262 398c-70 10-122 40-192 72-10 6-4 18 8 14 72-14 142-24 202-34z\"/><ellipse fill=\"#7ed957\" cx=\"380\" cy=\"410\" rx=\"136\" ry=\"82\"/><path fill=\"#7ed957\" d=\"M300 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M440 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M314 548v-10M325 548v-10M336 548v-10M454 548v-10M465 548v-10M476 548v-10\"/><circle fill=\"#4fae4a\" cx=\"342\" cy=\"368\" r=\"17\"/><circle fill=\"#4fae4a\" cx=\"396\" cy=\"352\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"296\" cy=\"398\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"430\" cy=\"384\" r=\"10\"/><ellipse fill=\"#ff8fab\" cx=\"594\" cy=\"160\" rx=\"13\" ry=\"8\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"650\" cy=\"134\" r=\"2.6\"/></g>"},
+    {"id":"triceratops","name":"triceratops","vb":[60,190,650,385],"eyes":[[568,360]],"es":1.15,"mouth":[600,408],"ms":0.75,"neck":[470,402,50,-62],"boo":[490,498],"quilt":[214,306,424,556],"tummy":[380,425],"top":[520,225],"lamp":140,"hug":[350,405,125],"food":"leaves","foodSay":"Some leaves","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e88f2e\" d=\"M286 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#e88f2e\" d=\"M466 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M252 398c-70 12-120 40-160 70-8 8 2 18 12 12 46-16 106-26 166-36z\"/><ellipse fill=\"#ffab4c\" cx=\"372\" cy=\"402\" rx=\"146\" ry=\"88\"/><path fill=\"#b48cf2\" d=\"M620 330A21 21 0 0 1 609 373A21 21 0 0 1 580 406A21 21 0 0 1 539 421A21 21 0 0 1 495 416A21 21 0 0 1 459 391A21 21 0 0 1 439 352A21 21 0 0 1 439 308A21 21 0 0 1 459 269A21 21 0 0 1 495 244A21 21 0 0 1 539 239A21 21 0 0 1 580 254A21 21 0 0 1 609 287A21 21 0 0 1 620 330z\"/><circle fill=\"#ffd84d\" cx=\"464\" cy=\"320\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"480\" cy=\"284\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"512\" cy=\"264\" r=\"11\"/><path fill=\"#fff6dc\" d=\"M506 318c4-30 18-56 42-78-2 30-6 56-14 82z\"/><path fill=\"#fff6dc\" d=\"M538 322c10-32 28-60 54-82-4 30-12 60-24 88z\"/><path fill=\"#ffab4c\" d=\"M480 330c20-30 80-30 110 0 25 20 50 45 65 70 10 20-5 40-30 38-35-2-85-8-115-28-25-18-40-55-30-80z\"/><path fill=\"#fff6dc\" d=\"M620 372c4-18 12-30 26-40 0 18-2 32-8 46z\"/><path fill=\"#ffab4c\" d=\"M304 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M464 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M318 548v-10M330 548v-10M342 548v-10M478 548v-10M490 548v-10M502 548v-10\"/><circle fill=\"#e07b12\" cx=\"330\" cy=\"356\" r=\"16\"/><circle fill=\"#e07b12\" cx=\"384\" cy=\"342\" r=\"11\"/><circle fill=\"#e07b12\" cx=\"280\" cy=\"392\" r=\"12\"/><circle fill=\"#e07b12\" cx=\"400\" cy=\"384\" r=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"574\" cy=\"398\" rx=\"14\" ry=\"9\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"644\" cy=\"398\" r=\"2.6\"/></g>"},
+  ];
+
+  // ---------- Kind things ----------
+  // Each drawn in a 100 x 100 box.
+  const HEART = 'M50 88C22 68 8 52 8 34 8 20 18 11 30 11c9 0 16 5 20 13 4-8 11-13 20-13 12 0 22 9 22 23 0 18-14 34-42 54z';
+  const blossom = [0, 60, 120, 180, 240, 300].map(a => `<ellipse cx="50" cy="16" rx="12" ry="15" transform="rotate(${a} 50 34)" fill="#ffa3c4" ${S5} stroke-width="4"/>`).join('');
+  const ART = {
+    hug: `<path ${L} stroke-width="17" d="M18 50Q2 40 4 20M82 50Q98 40 96 20"/><path fill="none" stroke="#ff6b8b" stroke-width="8" stroke-linecap="round" d="M18 50Q2 40 4 20M82 50Q98 40 96 20"/>
+      <path ${S5} fill="#ff6b8b" d="${HEART}"/><path fill="#ffb3c4" d="M20 32q2-11 12-11-2 9-12 11z"/>
+      ${at(37, 42, .5, EYES.joy())}${at(63, 42, .5, EYES.joy())}${at(50, 55, .5, MOUTHS.grin)}`,
+    blanket: `<path ${S5} fill="#6c8cff" d="M8 34q0-10 10-10h64q10 0 10 10v46q0 8-8 8H16q-8 0-8-8z"/><path ${S5} fill="#a9bcff" d="M8 34q0-10 10-10h64q10 0 10 10v10H8z"/>
+      <path ${S5} stroke-width="3.5" fill="none" d="M8 66h84M36 44v44M64 44v44"/><g fill="#ffd93b"><circle cx="22" cy="55" r="5"/><circle cx="50" cy="77" r="5"/><circle cx="78" cy="55" r="5"/></g><g fill="#ff8fab"><circle cx="50" cy="55" r="5"/><circle cx="22" cy="77" r="5"/><circle cx="78" cy="77" r="5"/></g>`,
+    scarf: `<path ${S5} fill="#ff5a5f" d="M54 44l22 6-6 42-24-3z"/><path ${S5} stroke="#fff" stroke-width="7" stroke-linecap="butt" d="M54 62l18 3M52 77l18 3"/><path ${S5} fill="none" d="M54 44l22 6-6 42-24-3z"/>
+      <path ${S5} fill="#ff5a5f" fill-rule="evenodd" d="M50 8C22 8 6 20 6 34s16 26 44 26 44-12 44-26S78 8 50 8zM50 22c16 0 26 5 26 11s-10 10-26 10-26-4-26-10 10-11 26-11z"/><path stroke="#fff" stroke-width="7" d="M20 42l-7 8M36 47l-4 10M80 42l7 8"/>`,
+    bandage: `<g transform="rotate(-28 50 50)"><rect ${S5} x="4" y="32" width="92" height="36" rx="18" fill="#ffcf9e"/><rect ${S5} stroke-width="4" x="33" y="32" width="34" height="36" fill="#fff0dc"/>
+      <path fill="#ff6b8b" d="M50 61c-9-6-12-10-12-14.5a6 6 0 0 1 12-2 6 6 0 0 1 12 2c0 4.5-3 8.5-12 14.5z"/><g fill="#d99a63"><circle cx="18" cy="45" r="2.5"/><circle cx="18" cy="55" r="2.5"/><circle cx="82" cy="45" r="2.5"/><circle cx="82" cy="55" r="2.5"/></g></g>`,
+    lamp: `<circle cx="50" cy="40" r="46" fill="#ffe98a" opacity=".5"/><path ${S5} fill="#a07cf0" d="M30 92q0-14 12-14h16q12 0 12 14z"/>
+      <path ${S5} fill="#ffd93b" d="M50 6l11 22 24 4-17 17 4 25-22-11-22 11 4-25-17-17 24-4z"/>${at(41, 42, .45, EYES.joy())}${at(59, 42, .45, EYES.joy())}${at(50, 52, .42, MOUTHS.smile)}`,
+    flower: `<path ${L} stroke-width="13" d="M50 50v44"/><path fill="none" stroke="#4fae4a" stroke-width="6" stroke-linecap="round" d="M50 50v44"/><path ${S5} stroke-width="4" fill="#7ed957" d="M52 82c4-16 18-20 30-16-4 14-16 20-30 16z"/>${blossom}
+      <circle ${S5} stroke-width="4" cx="50" cy="34" r="13" fill="#ffd93b"/>`,
+    ball: `<circle cx="50" cy="50" r="42" fill="#fff"/><path fill="#ff5a5f" d="M50 50C40 34 40 20 50 8a42 42 0 0 1 36 21C72 30 60 38 50 50z"/><path fill="#4cb8f0" d="M50 50c18-4 32 2 41 13a42 42 0 0 1-34 28C62 76 60 62 50 50z"/><path fill="#ffd93b" d="M50 50C46 68 34 80 20 80A42 42 0 0 1 9 42c14-6 30-4 41 8z"/>
+      <circle ${S5} cx="50" cy="50" r="42" fill="none"/><path ${S5} stroke-width="3.5" fill="none" d="M50 50C40 34 40 20 50 8M50 50c10-12 22-20 36-21M50 50c18-4 32 2 41 13M50 50c10 12 12 26 7 41M50 50C46 68 34 80 20 80M50 50C39 38 23 36 9 42"/><circle ${S5} stroke-width="3.5" cx="50" cy="50" r="7" fill="#fff"/>`,
+    banana: `<path ${S5} fill="#ffd93b" d="M22 12l12-4 4 14c4 26 20 40 48 42l6 10c-12 16-40 18-58 4C16 64 14 40 24 24z"/><path ${S5} stroke-width="3.5" fill="none" d="M30 26c0 26 18 48 48 50"/><path fill="${INK}" d="M22 12l12-4 2 7-12 4z"/>`,
+    honey: `<path ${S5} fill="#ffb938" d="M22 32h56c14 16 14 40 2 56H20C8 72 8 48 22 32z"/><path ${S5} fill="#ffe06b" d="M16 14h68q6 0 6 9t-6 9c-2 8-8 6-9 16-2 8-11 6-11-1-1-8-10-8-12 0-3 14-13 13-15 1-2-8-10-6-14-8s-3-6-7-8q-6 0-6-9t6-9z"/><path ${L} stroke-width="4" d="M36 74h28"/>`,
+    berry: `<path ${S5} fill="#ff4d5e" d="M50 94C22 80 10 58 14 40c4-14 20-18 36-12 16-6 32-2 36 12 4 18-8 40-36 54z"/><path ${S5} stroke-width="4" fill="#5cc46a" d="M50 32c-8 10-18 10-26 4 4-8 10-12 18-12-2-8 2-14 8-18 6 4 10 10 8 18 8 0 14 4 18 12-8 6-18 6-26-4z"/><g fill="#ffe28a"><ellipse cx="32" cy="50" rx="3" ry="4.5"/><ellipse cx="50" cy="54" rx="3" ry="4.5"/><ellipse cx="68" cy="50" rx="3" ry="4.5"/><ellipse cx="40" cy="68" rx="3" ry="4.5"/><ellipse cx="60" cy="68" rx="3" ry="4.5"/></g>`,
+    melon: `<path ${S5} fill="#4fae4a" d="M4 32h92c0 32-20 54-46 54S4 64 4 32z"/><path fill="#e9fbd8" d="M12 34h76c-2 26-18 43-38 43S14 60 12 34z"/><path fill="#ff5a6e" d="M18 34h64c-2 22-15 36-32 36S20 56 18 34z"/><path ${S5} d="M4 32h92"/><g fill="${INK}"><ellipse cx="34" cy="45" rx="3" ry="4.5"/><ellipse cx="50" cy="45" rx="3" ry="4.5"/><ellipse cx="66" cy="45" rx="3" ry="4.5"/><ellipse cx="42" cy="58" rx="3" ry="4.5"/><ellipse cx="58" cy="58" rx="3" ry="4.5"/></g>`,
+    leaves: `<path ${L} stroke-width="6" d="M50 94C50 70 50 50 52 34"/><g ${S5} fill="#5cc46a"><path d="M52 44C36 34 36 16 52 4c16 12 16 30 0 40z"/><path d="M50 66C32 70 16 60 10 40c20-2 36 8 40 26z"/><path fill="#7ed957" d="M52 66c2-20 18-30 38-28-4 20-20 30-38 28z"/><path fill="#7ed957" d="M50 88c-14 2-26-4-32-16 14-4 28 2 32 16z"/><path d="M50 88c4-14 18-20 32-16-6 12-18 18-32 16z"/></g>`,
+  };
+  const art = k => `<svg viewBox="0 0 100 100" aria-hidden="true">${ART[k]}</svg>`;
+  const FOODS = { banana: 'Banana', honey: 'Honey', berry: 'Berry', melon: 'Melon', leaves: 'Leaves' };
+  const THINGS = {
+    hug: ['Hug', 'A hug'], blanket: ['Blanket', 'A blanket'], food: [], scarf: ['Scarf', 'A scarf'],
+    bandage: ['Bandage', 'A bandage'], lamp: ['Light', 'A night light'], flower: ['Flower', 'A flower'], ball: ['Ball', 'A ball'],
+  };
+
+  // ---------- Feelings ----------
+  // needs: what helps. not: other things that would help too, so they never sit beside it as a "wrong" one.
+  const drop = c => `<path class="tear ${c}" fill="#6cc9ff" ${S5} stroke-width="4" d="M0 0c9 12 11 18 11 23a11 11 0 0 1-22 0c0-5 2-11 11-23z"/>`;
+  const FEELINGS = {
+    sad: { word: 'Sad', say: 'sad', eyes: 'sad', mouth: 'frown', tint: '#9fd3ff', needs: 'hug', not: ['ball', 'flower'], tune: [392, 349, 294],
+      sign: f => f.eyes.map((e, i) => at(e[0], e[1] + 15, f.es * .8, drop(i ? 'b' : ''))).join(''),
+      ask: n => `Give the ${n} a hug!`, give: () => 'A big, warm hug!', took: 3000, via: ['joy', 'smile', 'hug'] },
+    sleepy: { word: 'Sleepy', say: 'sleepy', eyes: 'half', mouth: 'yawn', tint: '#c9bcff', needs: 'blanket', not: ['lamp', 'hug'], mood: 'night', tune: [330, 262, 220],
+      sign: () => '', ask: n => `Give the ${n} a blanket!`, give: () => 'A cozy blanket. Night night!', took: 0, end: ['shut', 'smile', 'cozy'], endWord: 'Cozy', endSay: n => `Shhh. Sweet dreams, ${n}.` },
+    hungry: { word: 'Hungry', say: 'hungry', eyes: 'sad', mouth: 'oh', tint: '#ffd9a0', needs: 'food', not: [], tune: [147, 131, 156],
+      sign: f => at(f.tummy[0], f.tummy[1], 1, `<g class="grumble"><path ${L} stroke="#fff" stroke-width="14" d="M-46 -20q-14 20 0 40M46 -20q14 20 0 40"/><path ${L} d="M-46 -20q-14 20 0 40M46 -20q14 20 0 40"/><path ${L} d="M-24 0q6-12 12 0t12 0 12 0 12 0"/></g>`),
+      ask: n => `Give the ${n} something yummy!`, give: () => 'Yum, yum, yum!', took: 2100, via: ['open', 'grin', 'rumbling'] },
+    cold: { word: 'Cold', say: 'cold', eyes: 'sad', mouth: 'grit', tint: '#cdeaff', needs: 'scarf', not: ['blanket', 'hug'], mood: 'snow', tune: [1319, 1245, 1319],
+      sign: () => '', ask: n => `Give the ${n} a scarf!`, give: () => 'A nice, warm scarf!', took: 1300, via: ['open', 'smile', 'calm'], endWord: 'Warm', endSay: n => `Ahh! The ${n} feels warm now. Thank you!` },
+    hurt: { word: 'Hurt', say: 'hurt', eyes: 'wince', mouth: 'wobble', tint: '#ffc2c9', needs: 'bandage', not: ['hug'], tune: [523, 466, 392], cry: 'Ouch!',
+      sign: f => at(f.eyes[0][0], f.eyes[0][1] + 13, f.es * .8, drop('')) + at(f.boo[0], f.boo[1], 1, `<g class="throb"><path ${S5} stroke-width="4" fill="#ff5a5f" d="M0 -25l7 14 15-5-5 15 14 7-15 5 4 15-14-6-8 13-6-14-15 4 6-14-13-8 14-5-3-15 14 7z"/></g>`),
+      ask: n => `Give the ${n} a bandage!`, give: () => 'A bandage for the boo-boo!', took: 1700, via: ['open', 'smile', 'calm'], endWord: 'Better', endSay: n => `All better! The ${n} says thank you!` },
+    scared: { word: 'Scared', say: 'scared of the dark', eyes: 'wide', mouth: 'wobble', tint: '#d8c9ff', needs: 'lamp', not: ['hug', 'blanket'], mood: 'night', tune: [220, 233, 220],
+      sign: () => '', ask: n => `Give the ${n} a light!`, give: () => 'A little night light!', took: 1600, via: ['open', 'smile', 'calm'], endWord: 'Safe', endSay: n => `Now it's bright! The ${n} feels safe.` },
+    mad: { word: 'Mad', say: 'mad', eyes: 'mad', mouth: 'grit', tint: '#ff9d8a', needs: 'flower', not: ['hug'], tune: [165, 156, 165], cry: 'Grrr!',
+      sign: f => at(f.top[0], f.top[1], 1, ['', 'b'].map((c, i) => `<g transform="translate(${i ? 44 : -44} -4)"><path class="puff ${c}" fill="#fff" ${S5} d="M-18 10c-14 0-14-20 0-20 2-14 24-14 26-2 14-2 16 22 2 22z"/></g>`).join('')),
+      ask: n => `Give the ${n} a flower to smell!`, give: () => 'Smell the flower. Breathe in. And breathe out.', took: 5400, via: ['shut', 'smile', 'breathe'], endWord: 'Calm', endSay: n => `Ahh! The ${n} feels calm now.` },
+    lonely: { word: 'Lonely', say: 'lonely', eyes: 'sad', mouth: 'flat', tint: '#bcd0e8', needs: 'ball', not: ['hug', 'flower'], tune: [440, 330, 330],
+      sign: () => '', ask: n => `Play ball with the ${n}!`, give: () => "Let's play ball!", took: 2600, via: ['joy', 'grin', 'happy'], endSay: n => `So much fun! The ${n} feels happy now.` },
+  };
+
+  // What the kind thing looks like once the friend has it. back is drawn behind the friend.
+  const GIVEN = {
+    hug: f => {
+      const [x, y, r] = f.hug, w = r * 1.02;
+      const arm = d => { const p = `M${x + d * w} ${y - r * .1}C${x + d * (w + 30)} ${y + r * .55} ${x + d * r * .7} ${y + r * .72} ${x + d * r * .2} ${y + r * .6}`;
+        return `<path class="fx-arm" pathLength="1" d="${p}" fill="none" stroke="${INK}" stroke-width="50" stroke-linecap="round"/><path class="fx-arm" pathLength="1" d="${p}" fill="none" stroke="#ff6b8b" stroke-width="34" stroke-linecap="round"/>
+          <g class="fx-hand"><circle cx="${x + d * r * .2}" cy="${y + r * .6}" r="29" fill="#ff8fa9" stroke="${INK}" stroke-width="8"/></g>`; };
+      return { back: `<g class="fx"><path transform="translate(${x - r * 1.35} ${y - r * 1.25}) scale(${r * 2.7 / 100})" fill="#ff6b8b" stroke="${INK}" stroke-width="${8 / (r * 2.7 / 100)}" stroke-linejoin="round" d="${HEART}"/></g>`, front: arm(-1) + arm(1) };
+    },
+    blanket: f => {
+      const [a, t, b, m] = f.quilt, w = b - a, c = ['#ffd93b', '#ff8fab', '#7ed957', '#fff'];
+      const edge = `M${a} ${m - 24}C${a - 14} ${t + 90} ${a + w * .1} ${t} ${a + w / 2} ${t}S${b + 14} ${t + 90} ${b} ${m - 24}Q${b} ${m} ${b - 22} ${m}H${a + 22}Q${a} ${m} ${a} ${m - 24}z`;
+      let dots = '';
+      for (let r = 0, y = t + 34; y < m - 50; r++, y += 46) for (let x = a + (r % 2 ? 4 : 30), k = r; x < b; x += 52, k++) dots += `<circle cx="${x}" cy="${y}" r="10" fill="${c[k % 4]}"/>`;
+      return { front: `<g class="fx-up"><clipPath id="quilt"><path d="${edge}"/></clipPath><path fill="#6c8cff" d="${edge}"/><g clip-path="url(#quilt)">${dots}<path fill="#a9bcff" stroke="${INK}" stroke-width="7" d="M${a - 20} ${m - 36}H${b + 20}V${m + 20}H${a - 20}z"/></g>
+        <path fill="none" stroke="${INK}" stroke-width="9" stroke-linejoin="round" d="${edge}"/></g>
+        ${[0, .9, 1.8].map(d => `<g transform="translate(${f.top[0] + 50} ${f.top[1] + 10})"><text class="zz" style="animation-delay:${d}s">z</text></g>`).join('')}` };
+    },
+    food: f => ({ front: at(f.mouth[0] + 6, f.mouth[1] - 22, 1.05, `<g class="fx-eat" style="transform-origin:0 25%">${ART[f.food]}</g>`) }),
+    scarf: f => {
+      const [x, y, w, r] = f.neck;
+      return { front: `<g transform="translate(${x} ${y}) rotate(${r})"><g class="fx"><path fill="#ff5a5f" stroke="${INK}" stroke-width="8" stroke-linejoin="round" d="M${w * .3} 8l34 6-8 84-38-4z"/><path stroke="#fff" stroke-width="11" d="M${w * .3 - 2} 46l31 4M${w * .3 - 3} 72l31 4"/>
+        <path fill="#ff5a5f" stroke="${INK}" stroke-width="8" stroke-linejoin="round" d="M${-w} -20Q0 14 ${w} -20q14 20 0 38Q0 52 ${-w} 18q-14-18 0-38z"/><path stroke="#fff" stroke-width="11" d="M${-w * .62} -5l-3 29M${-w * .1} 3v30M${w * .5} -2l5 28"/></g></g>` };
+    },
+    bandage: f => ({ front: at(f.boo[0], f.boo[1], .86, `<g class="fx"><g transform="translate(-50 -50)">${ART.bandage}</g></g>`) }),
+    lamp: f => ({ back: `<g class="fx"><circle cx="${f.lamp}" cy="450" r="210" fill="#fff1a8" opacity=".35"/><circle cx="${f.lamp}" cy="450" r="130" fill="#fff1a8" opacity=".5"/></g>`, front: `<g transform="translate(${f.lamp - 75} 418) scale(1.5)"><g class="fx">${ART.lamp}</g></g>` }),
+    flower: f => ({ front: at(f.mouth[0] - 25, f.mouth[1] + 8, 1.15, `<g class="fx">${ART.flower}</g>`) }),
+    ball: f => ({ front: `<g transform="translate(${f.lamp - 62} 446) scale(1.15)"><g class="fx-ball">${ART.ball}</g></g>` }),
+  };
+
+  const playEl = document.getElementById('play'), friendEl = document.getElementById('friend'), tray = document.getElementById('tray');
+  const pill = document.getElementById('feeling'), dots = document.getElementById('found');
+  const soundBtn = document.getElementById('soundBtn'), fsBtn = document.getElementById('fsBtn');
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = a => a[Math.random() * a.length | 0];
+
+  function draw(f, eyes, mouth, { back = '', front = '', sign = '' } = {}) {
+    const [x, , w] = f.vb;
+    return `<svg viewBox="${f.vb.join(' ')}" preserveAspectRatio="xMidYMax meet" aria-hidden="true" style="--ox:${x + w / 2}px;--oy:555px">
+      <ellipse cx="${x + w / 2}" cy="556" rx="${w * .4}" ry="16" fill="${INK}" opacity=".13"/>${back}<g class="body">${f.svg}${face(f, eyes, mouth)}${sign}${front}</g></svg>`;
+  }
+  const moodFace = (eyes, mouth, tint) => `<svg viewBox="-60 -60 120 120" aria-hidden="true"><circle r="53" fill="${tint}" stroke="${INK}" stroke-width="7"/>${at(-20, -6, 1, EYES[eyes](1))}${at(20, -6, 1, EYES[eyes](-1))}${at(0, 26, .95, MOUTHS[mouth])}</svg>`;
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('feelings-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine') {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  // The pop as a friend jumps out: a quick slide up.
+  function pop() {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(260, t);
+      o.frequency.exponentialRampToValueAtTime(900, t + .14);
+      g.gain.setValueAtTime(.22, t);
+      g.gain.exponentialRampToValueAtTime(.001, t + .2);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + .22);
+    } catch {}
+  }
+  const twinkle = () => [1046.5, 1318.5, 1568].forEach((f, k) => tone(f, k * .07, .25, .09));
+  const fanfare = () => [0, 4, 7, 12, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .13, .5, .14));
+  const munch = () => [0, .5, 1, 1.5].forEach(t => { tone(190, t, .09, .2, 'square'); tone(130, t + .1, .09, .2, 'square'); });
+  const lullaby = () => [392, 392, 466, 392, 392, 466].forEach((f, k) => tone(f, [0, .35, .7, 1.6, 1.95, 2.3][k], .8, .08));
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // Says each line after the one before.
+  function say(...lines) {
+    if (!soundOn || !canSpeak) return;
+    try {
+      speechSynthesis.cancel();
+      for (const text of lines) {
+        const u = new SpeechSynthesisUtterance(text);
+        if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+        u.rate = .85;
+        u.pitch = 1.2;
+        speechSynthesis.speak(u);
+      }
+    } catch {}
+  }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on && canSpeak) { try { speechSynthesis.cancel(); } catch {} }
+    try { localStorage.setItem('feelings-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) twinkle(); });
+
+  // ---------- A round of five friends ----------
+  const ROUND = 5;
+  let round = [], step = 0, cur = null, busy = true, first = true, lastPair = '';
+  const timers = new Set();
+  const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); };
+
+  function newRound() {
+    document.querySelector('.party')?.remove();
+    playEl.hidden = false;
+    const friends = shuffle(FRIENDS.slice()), feels = shuffle(Object.keys(FEELINGS));
+    if (first) { // the very first two: a sad bear and a sleepy monkey
+      const front = (a, test, i) => { const j = a.findIndex(test); [a[i], a[j]] = [a[j], a[i]]; };
+      front(friends, f => f.id === 'bear', 0); front(friends, f => f.id === 'monkey', 1);
+      front(feels, k => k === 'sad', 0); front(feels, k => k === 'sleepy', 1);
+      first = false;
+    } else if (friends[0].id === lastPair) friends.push(friends.shift());
+    round = friends.slice(0, ROUND).map((f, i) => ({ f, k: feels[i] }));
+    lastPair = round[ROUND - 1].f.id;
+    dots.innerHTML = round.map(() => '<b>♥</b>').join('');
+    step = 0;
+    meet();
+  }
+
+  function setPill(word, eyes, mouth, tint) {
+    pill.innerHTML = moodFace(eyes, mouth, tint) + `<span>${word}</span>`;
+    pill.classList.remove('new'); void pill.offsetWidth; pill.classList.add('new');
+  }
+  const thing = k => k === 'food' ? [FOODS[cur.f.food], cur.f.foodSay] : THINGS[k];
+
+  function meet() {
+    cur = { ...round[step], done: false };
+    const { f, k } = cur, F = FEELINGS[k];
+    document.body.dataset.mood = F.mood || 'day';
+    document.body.classList.remove('lit');
+    friendEl.className = `friend come f-${k}`;
+    friendEl.setAttribute('aria-label', `The ${f.name} is ${F.say}`);
+    friendEl.innerHTML = draw(f, F.eyes, F.mouth, { sign: F.sign(f) });
+    setPill(F.word, F.eyes, F.mouth, F.tint);
+    const others = shuffle(Object.keys(THINGS).filter(t => t !== F.needs && !F.not.includes(t))).slice(0, 2);
+    tray.innerHTML = '';
+    shuffle([F.needs, ...others]).forEach(t => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'item'; b.dataset.thing = t;
+      b.innerHTML = art(t === 'food' ? f.food : t) + `<span>${thing(t)[0]}</span>`;
+      tray.appendChild(b);
+    });
+    tray.classList.remove('away');
+    F.tune.forEach((n, i) => tone(n, .5 + i * .22, .35, .11, 'triangle'));
+    later(() => { busy = false; tellFeeling(); idle(); }, 800);
+  }
+  function tellFeeling(ask = 'What will help?') {
+    const F = FEELINGS[cur.k];
+    say((F.cry ? F.cry + ' ' : '') + `The ${cur.f.name} is ${F.say}.`, ask);
+  }
+
+  // Send a copy of the thing from where it is to the friend, then run fn.
+  function fly(el, from, fn) {
+    const to = friendEl.querySelector('.body').getBoundingClientRect(), s = from.width;
+    const x = to.left + to.width / 2 - s / 2, y = to.top + to.height / 2 - s / 2;
+    const go = el.animate([
+      { transform: `translate(${from.left}px, ${from.top}px)` },
+      { transform: `translate(${(from.left + x) / 2}px, ${Math.min(from.top, y) - 30}px) scale(1.2) rotate(8deg)`, offset: .5 },
+      { transform: `translate(${x}px, ${y}px) scale(1)` },
+    ], { duration: 450, easing: 'ease-in-out', fill: 'forwards' });
+    go.onfinish = () => { el.remove(); fn(); };
+  }
+  function ghost(btn) {
+    const g = document.createElement('div'), r = btn.querySelector('svg').getBoundingClientRect();
+    g.className = 'flying'; g.innerHTML = btn.querySelector('svg').outerHTML;
+    g.style.width = r.width + 'px'; g.style.height = r.height + 'px';
+    g.style.transform = `translate(${r.left}px, ${r.top}px)`;
+    document.body.appendChild(g);
+    return g;
+  }
+
+  function give(btn, g = ghost(btn)) {
+    if (busy) { g.remove(); return; }
+    busy = true;
+    clearTimeout(idleT);
+    btn.classList.add('used');
+    pop();
+    const t = btn.dataset.thing;
+    fly(g, g.getBoundingClientRect(), () => t === FEELINGS[cur.k].needs ? helped(t) : kindTry(btn, t));
+  }
+
+  // Not what the friend needed: still a thank you, then the right thing wiggles.
+  function kindTry(btn, t) {
+    const F = FEELINGS[cur.k], c = cur;
+    twinkle();
+    say(`${thing(t)[1]}! Thank you!`, `But the ${c.f.name} is still ${F.say}.`);
+    later(() => {
+      btn.classList.remove('used');
+      busy = false;
+      hint();
+      idle();
+    }, 1500);
+  }
+  function hint() {
+    const b = tray.querySelector(`[data-thing="${FEELINGS[cur.k].needs}"]`);
+    if (!b) return;
+    b.classList.remove('hintme'); void b.offsetWidth; b.classList.add('hintme');
+  }
+
+  function helped(t) {
+    const { f, k } = cur, F = FEELINGS[k], given = GIVEN[t](f);
+    cur.done = true;
+    tray.classList.add('away');
+    const show = (eyes, mouth, cls, extra) => { friendEl.className = `friend f-${cls}`; friendEl.innerHTML = draw(f, eyes, mouth, extra); };
+    if (t === 'lamp') document.body.classList.add('lit');
+    if (t === 'food') munch(); else if (t === 'blanket') lullaby(); else twinkle();
+    const end = F.end || ['joy', 'grin', 'happy'];
+    say(F.give());
+    if (F.took) show(...F.via, given);
+    if (t === 'food') [0, 1, 2, 3].forEach(i => later(() => {
+      const m = friendEl.querySelector('.body');
+      m?.animate([{ transform: 'none' }, { transform: 'scale(1.02,.97)' }, { transform: 'none' }], 260);
+    }, i * 500));
+    if (t === 'hug') later(hearts, 700);
+    later(() => {
+      if (!F.took) show(...end, given);
+      else {
+        // Keep what the friend is wearing or holding, without playing its entrance again.
+        const old = friendEl.querySelector('.body');
+        friendEl.className = `friend f-${end[2]}`;
+        const next = document.createElement('div');
+        next.innerHTML = draw(f, end[0], end[1], t === 'food' ? {} : given);
+        if (t !== 'ball') next.querySelectorAll('.fx, .fx-arm, .fx-hand').forEach(e => { e.style.animation = 'none'; e.style.strokeDashoffset = 0; });
+        old.closest('svg').replaceWith(next.firstElementChild);
+      }
+      setPill(F.endWord || 'Happy', end[0], end[1], '#ffe066');
+      dots.children[step].classList.add('got');
+      if (k !== 'sleepy') { fanfare(); hearts(); }
+      const thanks = F.endSay || (n => `The ${n} feels happy now. Thank you!`);
+      later(() => say(thanks(f.name)), k === 'sleepy' ? 2600 : 300);
+      later(next, k === 'sleepy' ? 6200 : 4300);
+    }, F.took);
+  }
+
+  function next() {
+    friendEl.classList.add('leave');
+    step++;
+    later(() => step < ROUND ? meet() : party(), 600);
+  }
+
+  function party() {
+    document.body.dataset.mood = 'day';
+    playEl.hidden = true;
+    const p = document.createElement('div');
+    p.className = 'party';
+    p.innerHTML = '<h2>You are so kind!</h2>' + round.map(r => draw(r.f, 'joy', 'grin')).join('');
+    playEl.parentNode.appendChild(p);
+    fanfare(); confetti();
+    say('You helped everyone feel better!', 'You are so kind! Hooray!');
+    later(newRound, 7500);
+  }
+
+  function hearts() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const r = friendEl.getBoundingClientRect();
+    for (let i = 0; i < 9; i++) {
+      const h = document.createElement('div');
+      h.className = 'heart';
+      h.innerHTML = `<svg viewBox="0 0 100 100"><path fill="${pick(['#ff6b8b', '#ffb3c4', '#ffd93b', '#a07cf0'])}" stroke="${INK}" stroke-width="7" d="${HEART}"/></svg>`;
+      h.style.cssText = `left:${r.left + r.width * (.3 + Math.random() * .4)}px;top:${r.top + r.height * (.25 + Math.random() * .4)}px;--dx:${(Math.random() - .5) * 160}px;--r:${(Math.random() - .5) * 50}deg;animation-delay:${i * .09}s`;
+      document.body.appendChild(h);
+      h.addEventListener('animationend', () => h.remove());
+    }
+  }
+
+  // ---------- Tap or drag ----------
+  let drag = null;
+  tray.addEventListener('pointerdown', e => {
+    const b = e.target.closest('.item');
+    if (!b || busy || drag || e.button) return;
+    wake();
+    e.preventDefault();
+    const r = b.querySelector('svg').getBoundingClientRect();
+    drag = { id: e.pointerId, b, g: ghost(b), x: e.clientX, y: e.clientY, left: r.left, top: r.top, far: 0 };
+    b.classList.add('used');
+    clearTimeout(idleT);
+  });
+  addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.far = Math.max(drag.far, Math.hypot(dx, dy));
+    drag.g.style.transform = `translate(${drag.left + dx}px, ${drag.top + dy}px) scale(1.15)`;
+  });
+  function release(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { b, g, far } = drag;
+    drag = null;
+    const r = friendEl.getBoundingClientRect(), a = g.getBoundingClientRect();
+    const cx = a.left + a.width / 2, cy = a.top + a.height / 2;
+    const near = cx > r.left && cx < r.right && cy > r.top - 40 && cy < r.bottom;
+    b.classList.remove('used');
+    if (e.type === 'pointerup' && (far < 14 || near)) give(b, g);
+    else { g.remove(); idle(); }
+  }
+  addEventListener('pointerup', release);
+  addEventListener('pointercancel', release);
+  // Enter, Space and screen readers click without a pointer.
+  tray.addEventListener('click', e => { const b = e.target.closest('.item'); if (b && e.detail === 0) { wake(); give(b); } });
+
+  // Tap the friend: a little boop, and it tells you again.
+  friendEl.addEventListener('click', () => {
+    wake();
+    if (busy) return;
+    pop();
+    friendEl.querySelector('svg').animate([{ transform: 'none' }, { transform: 'scale(1.04, .95)' }, { transform: 'none' }], 300);
+    tellFeeling();
+    idle();
+  });
+
+  // Nobody has helped for a while: say what would help and wiggle it.
+  let idleT = 0;
+  function idle() {
+    clearTimeout(idleT);
+    idleT = setTimeout(() => {
+      if (!busy && !document.hidden) { tellFeeling(FEELINGS[cur.k].ask(cur.f.name)); hint(); }
+      idle();
+    }, 9000);
+  }
+
+  // ---------- Keyboard: 1, 2, 3 pick a thing, any other key picks one for you ----------
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('button, a')) return;
+    if (e.key === 'Tab' || e.key === 'Escape' || /^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    wake();
+    if (busy || drag) return;
+    give(tray.children['123'.indexOf(e.key)] || pick([...tray.children]));
+  });
+
+  // ---------- Confetti ----------
+  const cv = document.getElementById('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 120; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+  newRound();
+  window.__feelings = { FRIENDS, FEELINGS, state: () => ({ cur, step, busy }) };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>

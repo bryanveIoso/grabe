@@ -1,0 +1,834 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Build a Dino · Mix and match your own dinosaur</title>
+<meta name="description" content="A mix-and-match dinosaur maker for little ones: pick a head, a back, a tail and a color, then watch your dino dance.">
+<meta name="theme-color" content="#bfeaff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%232fb5a0'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%23178573'%3EB%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/build/apple-touch-icon.png">
+<link rel="manifest" href="/build/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Build a Dino">
+<meta name="application-name" content="Build a Dino">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/build/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/build/">
+<meta property="og:title" content="Build a Dino · Mix and match your own dinosaur">
+<meta property="og:description" content="Pick a head, a back, a tail and a color, then watch your dino dance!">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* Mix and match a dinosaur. The shelf has four drawers: heads, backs, tails and colors.
+   Tap a part (or tap the dino itself) and it pops on and says its name.
+   The big Dance button plays a tune and the dino boogies. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #bfeaff;
+  --rim: #2fb5a0;
+  --rim-dark: #178573;
+  --grass: #9be48a;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--grass);
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* The scene behind everything: sky, sun, clouds, hills, grass */
+.scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: linear-gradient(#7fd3fb, #d3f3ff 34%); }
+.scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cloud { animation: drift 40s linear infinite; }
+.cloud.b { animation-duration: 55s; animation-delay: -20s; }
+@keyframes drift { from { transform: translateX(-30%); } to { transform: translateX(130%); } }
+
+/* Top bar (same as the other games) */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+}
+[hidden] { display: none !important; }
+
+/* Dino on one side, shelf on the other (dino on top on a phone held upright) */
+.stage {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px;
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 14px;
+}
+.play {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(260px, 36vw, 540px);
+  gap: 14px;
+}
+.yard { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; justify-items: center; }
+
+/* The dino's silly name */
+.tag {
+  margin: 0; padding: .22em .8em; border-radius: 999px;
+  background: #fff; box-shadow: 0 3px 0 rgba(45, 36, 64, .15);
+  font: 700 clamp(17px, 3.4vmin, 34px)/1.15 var(--font-display); text-align: center;
+}
+.tag.new { animation: got .45s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes got { from { transform: scale(.6); } }
+
+#dino { width: 100%; height: 100%; min-height: 0; overflow: visible; display: block; }
+
+/* Paint: every part takes its color from these, so one tap repaints the whole dino */
+.m { fill: var(--m); }
+.k { fill: var(--k); }
+.s { fill: var(--s); }
+.a { fill: var(--a); }
+.b { fill: var(--b); }
+.ms { stroke: var(--m); fill: none; }
+.art { stroke: var(--ink); stroke-width: 9; stroke-linejoin: round; }
+.line { fill: none; stroke: var(--ink); stroke-width: 7; stroke-linecap: round; }
+.ink { fill: var(--ink); stroke: none; }
+.shine { fill: #fff; stroke: none; }
+
+/* Moving bits. Origins are in the dino's own 800 x 600 drawing units. */
+#dino g { transform-box: view-box; }
+#dino [data-cat] { cursor: pointer; }
+.j-head { transform-origin: 470px 390px; animation: nod 3.2s ease-in-out infinite alternate; }
+.j-tail { transform-origin: 262px 405px; animation: wag 1.9s ease-in-out infinite alternate; }
+.j-back { transform-origin: 380px 330px; }
+#dino .wing { transform-origin: 372px 345px; animation: flap 1.5s ease-in-out infinite alternate; }
+#dino .wing.far { animation-delay: -.12s; }
+.legA { transform-origin: 340px 440px; }
+.legB { transform-origin: 440px 440px; }
+.all { transform-origin: 390px 548px; }
+.eye { transform-box: fill-box !important; transform-origin: 50% 50%; animation: blink 4.5s linear infinite; }
+@keyframes nod { from { transform: rotate(-1.5deg); } to { transform: rotate(2.5deg); } }
+@keyframes wag { from { transform: rotate(-4deg); } to { transform: rotate(5deg); } }
+@keyframes flap { from { transform: rotate(-5deg); } to { transform: rotate(9deg); } }
+@keyframes blink { 0%, 95%, 100% { transform: none; } 97.5% { transform: scaleY(.1); } }
+.pop { animation: partPop .5s cubic-bezier(.3, 1.7, .45, 1); }
+.all.pop { animation-name: bodyPop; }
+@keyframes partPop { from { transform: scale(.35); } }
+@keyframes bodyPop { 35% { transform: scale(1.06, .92); } 70% { transform: scale(.97, 1.04); } }
+
+/* Dancing: everything moves on the beat (120 beats a minute, so half a second each) */
+.dancing .all { animation: boogie 8s linear both; }
+.dancing .j-head { animation: headBang .5s ease-in-out infinite alternate; }
+.dancing .j-tail { animation: tailShake .25s ease-in-out infinite alternate; }
+.dancing #dino .wing { animation: wingFlap .25s ease-in-out infinite alternate; }
+.dancing .legA { animation: step .5s ease-in-out infinite; }
+.dancing .legB { animation: step .5s ease-in-out -.25s infinite; }
+@keyframes headBang { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+@keyframes tailShake { from { transform: rotate(-11deg); } to { transform: rotate(11deg); } }
+@keyframes wingFlap { from { transform: rotate(-14deg); } to { transform: rotate(16deg); } }
+@keyframes step { 0%, 50%, 100% { transform: none; } 25% { transform: translateY(-20px) rotate(-7deg); } }
+@keyframes boogie {
+  /* sway */
+  0% { transform: none; }
+  6.25% { transform: rotate(-6deg); } 12.5% { transform: rotate(6deg); }
+  18.75% { transform: rotate(-6deg); } 25% { transform: none; }
+  /* bounce */
+  28.1% { transform: translateY(-48px) scale(.97, 1.05); } 31.25% { transform: scale(1.06, .92); }
+  34.4% { transform: translateY(-48px) scale(.97, 1.05); } 37.5% { transform: scale(1.06, .92); }
+  40.6% { transform: translateY(-48px) scale(.97, 1.05); } 43.75% { transform: scale(1.06, .92); }
+  46.9% { transform: translateY(-48px) scale(.97, 1.05); } 50% { transform: none; }
+  /* twirl */
+  56.25% { transform: scaleX(-1); } 62.5% { transform: scaleX(-1) rotate(-5deg); }
+  68.75% { transform: scaleX(-1) rotate(5deg); } 75% { transform: none; }
+  /* wiggle, then one big jump */
+  78.1% { transform: translateX(-24px) rotate(-4deg); } 81.25% { transform: translateX(24px) rotate(4deg); }
+  84.4% { transform: translateX(-24px) rotate(-4deg); } 87.5% { transform: scale(1.1, .85); }
+  93.75% { transform: translateY(-70px) scale(.95, 1.08); } 98% { transform: scale(1.07, .92); }
+  100% { transform: none; }
+}
+.note {
+  position: absolute; z-index: 5; pointer-events: none;
+  font: clamp(26px, 6vmin, 56px)/1 var(--font-emoji);
+  animation: floatUp 1.8s ease-out forwards;
+}
+@keyframes floatUp { 0% { transform: scale(.2); opacity: 0; } 20% { transform: translateY(-20%) scale(1.1); opacity: 1; } 100% { transform: translate(var(--dx), -260%) rotate(var(--r)); opacity: 0; } }
+
+/* Dance and Surprise */
+.big { display: flex; gap: 14px; align-items: center; padding-bottom: 5px; }
+.go {
+  display: inline-flex; align-items: center; justify-content: center; gap: .35em;
+  height: clamp(54px, 11vmin, 92px); padding: 0 .9em; border: 0; border-radius: 999px;
+  background: #ff6b9a; color: #fff; box-shadow: 0 5px 0 #cf3f70;
+  font: 700 clamp(22px, 4.6vmin, 42px)/1 var(--font-display); cursor: pointer; touch-action: manipulation;
+}
+.go svg { height: 62%; width: auto; flex: none; }
+.go.dice { background: #ffc22e; color: var(--ink); box-shadow: 0 5px 0 #d1930a; padding: 0; aspect-ratio: 1; }
+.go:active { transform: translateY(4px); box-shadow: 0 1px 0 #cf3f70; }
+.go.ready { animation: ready 1s ease-in-out infinite; }
+.dancing .go.ready { animation: none; }
+@keyframes ready { 50% { transform: scale(1.07) rotate(-1.5deg); } }
+
+/* The shelf */
+.shelf {
+  min-width: 0; min-height: 0;
+  display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px;
+  padding: 10px; border-radius: 26px;
+  background: color-mix(in srgb, var(--face) 88%, transparent);
+  box-shadow: 0 5px 0 rgba(45, 36, 64, .12);
+}
+.tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tab {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  height: clamp(56px, 13vmin, 104px); padding: 5px 2px; border: 0; border-radius: 18px;
+  background: #d8f5ef; color: var(--ink); cursor: pointer;
+  font: 700 clamp(13px, 2.3vmin, 20px)/1.1 var(--font-display);
+}
+.tab svg { flex: 1; min-height: 0; width: 86%; }
+.tab[aria-selected="true"] { background: var(--rim); box-shadow: 0 4px 0 var(--rim-dark); }
+.tab.next { animation: ready 1s ease-in-out infinite; }
+.parts { min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 8px; }
+.part {
+  min-width: 0; min-height: 0; padding: 6px; border: 0; border-radius: 20px;
+  background: #fff; box-shadow: inset 0 0 0 3px #cdebe4; cursor: pointer; color: var(--ink);
+}
+.part svg { width: 100%; height: 100%; display: block; }
+.part[aria-pressed="true"] { background: #fff7c2; box-shadow: inset 0 0 0 5px #ffc22e; }
+.part:active { transform: scale(.94); }
+.part, .tab, #dino { touch-action: manipulation; }
+
+@media (orientation: portrait) {
+  .play { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 44%); }
+  .parts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .parts.color { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+/* Phones held sideways: save height */
+@media (orientation: landscape) and (max-height: 500px) {
+  .stage { padding-block: 6px 8px; gap: 4px; }
+  .shelf { padding: 7px; gap: 7px; }
+  .parts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .parts.color { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .go { height: 48px; }
+}
+
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cloud, #dino g, .go, .tab, .tag, .note { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="scene" aria-hidden="true">
+  <svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice">
+    <g stroke="#2d2440" stroke-width="3" stroke-linecap="round" fill="none" opacity=".5">
+      <path d="M880 18v-14M880 150v-14M814 84h-14M960 84h-14M833 37l-10-10M927 131l10 10M927 37l10-10M833 131l-10 10"/>
+    </g>
+    <circle cx="880" cy="84" r="44" fill="#ffd93b" stroke="#2d2440" stroke-width="4"/>
+    <g class="cloud"><path d="M140 110c-22 0-24-32-2-35 3-22 34-28 45-11 11-21 47-17 50 7 22 0 26 32 3 36z" fill="#fff" stroke="#2d2440" stroke-width="4" stroke-linejoin="round"/></g>
+    <g class="cloud b"><path d="M420 70c-16 0-18-24-1-26 3-16 25-20 33-8 8-14 34-12 36 6 16 0 19 24 3 28z" fill="#fff" stroke="#2d2440" stroke-width="4" stroke-linejoin="round"/></g>
+    <path d="M-20 250C120 190 260 200 380 240c120-50 300-70 640-10V620H-20z" fill="#b9ecaa"/>
+    <path d="M-20 300c200-30 380 10 560-6s320-14 480 6V620H-20z" fill="#9be48a"/>
+    <g stroke="#5fae55" stroke-width="3" stroke-linecap="round" fill="none">
+      <path d="M60 420l6-12 6 12M240 540l6-12 6 12M540 470l6-12 6 12M800 560l6-12 6 12M920 400l6-12 6 12M380 360l6-12 6 12"/>
+    </g>
+  </svg>
+</div>
+
+<!-- Rainbow paint, shared by the dino and the shelf -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="rainbow" gradientUnits="userSpaceOnUse" x1="90" y1="300" x2="670" y2="420">
+    <stop offset="0" stop-color="#ff7b7f"/><stop offset=".2" stop-color="#ffb04d"/><stop offset=".4" stop-color="#ffe04d"/><stop offset=".6" stop-color="#74db86"/><stop offset=".8" stop-color="#6fbcf0"/><stop offset="1" stop-color="#b48cf2"/>
+  </linearGradient>
+</defs></svg>
+
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">B</i><span class="say">Build a dino!</span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+  <main class="play">
+    <section class="yard" aria-label="Your dino">
+      <p class="tag" id="tag" aria-live="polite"></p>
+      <svg id="dino" viewBox="0 0 800 600" role="img" aria-label="Your dino"></svg>
+      <div class="big">
+        <button class="go dice" id="diceBtn" type="button" aria-label="Surprise dino">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="5" width="38" height="38" rx="10" fill="#fffdf8" stroke="#2d2440" stroke-width="4"/><g fill="#2d2440"><circle cx="16" cy="16" r="4"/><circle cx="32" cy="16" r="4"/><circle cx="24" cy="24" r="4"/><circle cx="16" cy="32" r="4"/><circle cx="32" cy="32" r="4"/></g></svg>
+        </button>
+        <button class="go" id="danceBtn" type="button">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 36V11l22-5v25" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><ellipse cx="11.500" cy="36" rx="7" ry="5.500" fill="#fff"/><ellipse cx="33.500" cy="31" rx="7" ry="5.500" fill="#fff"/></svg>
+          Dance!
+        </button>
+      </div>
+    </section>
+    <section class="shelf" aria-label="Dino parts">
+      <div class="tabs" id="tabs" role="tablist"></div>
+      <div class="parts" id="parts" role="tabpanel"></div>
+    </section>
+  </main>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- The parts ----------
+  // Everything is drawn on one 800 x 600 sheet around the same round body, so any head,
+  // back and tail fit together. Classes pick the paint: m = main, k = darker, s = spots,
+  // a / b = the two spike colors. "behind" goes under the body, "front" over it
+  // (bodyOnly: the front bit, like T. rex's arm, is left off the shelf picture).
+  const BODY = { cx: 380, cy: 402, rx: 144, ry: 88 };
+  const eye = (x, y, r = 10) => `<g class="eye"><ellipse class="ink" cx="${x}" cy="${y}" rx="${r}" ry="${r * 1.2}"/><circle class="shine" cx="${x + r * .4}" cy="${y - r * .5}" r="${r * .4}"/></g>`;
+  const cheek = (x, y, r = 13) => `<ellipse fill="#ff8fab" cx="${x}" cy="${y}" rx="${r}" ry="${r * .62}"/>`;
+
+  // Repeat a shape along the top of the body, each one pointing outwards. (0,0) is the skin, -y is out.
+  const along = (degs, shape) => degs.map((d, i) => {
+    const t = d * Math.PI / 180, x = BODY.cx + BODY.rx * Math.cos(t), y = BODY.cy + BODY.ry * Math.sin(t);
+    const n = Math.atan2(Math.sin(t) / BODY.ry, Math.cos(t) / BODY.rx) * 180 / Math.PI + 90;
+    return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${n.toFixed(1)})">${shape(i)}</g>`;
+  }).join('');
+
+  const HEADS = [
+    { id: 'brachio', label: 'Brachiosaurus head', name: 'Brachio',
+      behind: `<path class="m" d="M426 372c44-60 76-136 90-206h58c-6 86-36 172-70 252z"/>
+        <path class="m" d="M505 160c-5-40 25-60 60-56 20-8 45-4 55 8 30 4 48 24 42 44-6 20-42 28-82 26-35 0-68-2-75-22z"/>
+        ${cheek(594, 160)}${eye(604, 132)}<path class="line" d="M622 160q12 8 24-4"/><circle class="ink" cx="650" cy="134" r="2.6"/>` },
+    { id: 'trex', label: 'T. rex head', say: 'Tee rex head', name: 'Tyranno',
+      behind: `<path class="m" d="M432 372c30-36 46-80 50-130l84 20c0 60-22 116-62 160z"/>
+        <path fill="#c9446a" d="M520 262l138 6-14 48c-40 10-90 0-124-20z"/>
+        <path class="m" d="M498 282c30 24 84 38 144 24 14-2 20 14 10 24-34 28-108 26-150-2z"/>
+        <path fill="#fff" stroke-width="6" d="M556 272l8 22 13-20zM588 273l9 22 13-21zM622 273l9 20 13-20z"/>
+        <path class="m" d="M474 262c-10-58 30-92 82-88 14-12 38-10 46 4 50 6 86 26 88 60 2 28-16 38-40 40-50 4-90-4-116 4-24 16-54 8-60-20z"/>
+        ${cheek(556, 252, 14)}${eye(566, 214, 11)}<path class="line" d="M548 188q16-10 32-2"/><circle class="ink" cx="664" cy="224" r="3.4"/>`,
+      front: `<path class="k" d="M470 398c22-8 48 0 60 18 12 0 16 12 6 18-4 10-16 10-20 2-20 6-40 2-52-10-8-10-4-24 6-28z"/>`, bodyOnly: true },
+    { id: 'tricera', label: 'Triceratops head', name: 'Tricera',
+      front: `<path class="a" d="M620 330A21 21 0 0 1 609 373A21 21 0 0 1 580 406A21 21 0 0 1 539 421A21 21 0 0 1 495 416A21 21 0 0 1 459 391A21 21 0 0 1 439 352A21 21 0 0 1 439 308A21 21 0 0 1 459 269A21 21 0 0 1 495 244A21 21 0 0 1 539 239A21 21 0 0 1 580 254A21 21 0 0 1 609 287A21 21 0 0 1 620 330z"/>
+        <circle class="b" cx="464" cy="320" r="11"/><circle class="b" cx="480" cy="284" r="11"/><circle class="b" cx="512" cy="264" r="11"/>
+        <path fill="#fff6dc" d="M506 318c4-30 18-56 42-78-2 30-6 56-14 82z"/><path fill="#fff6dc" d="M538 322c10-32 28-60 54-82-4 30-12 60-24 88z"/>
+        <path class="m" d="M480 330c20-30 80-30 110 0 25 20 50 45 65 70 10 20-5 40-30 38-35-2-85-8-115-28-25-18-40-55-30-80z"/>
+        <path fill="#fff6dc" d="M620 372c4-18 12-30 26-40 0 18-2 32-8 46z"/>
+        ${cheek(574, 398, 14)}${eye(572, 362, 11)}<path class="line" d="M600 412q14 9 28 0"/><circle class="ink" cx="644" cy="398" r="2.6"/>` },
+    { id: 'para', label: 'Parasaurolophus head', name: 'Para',
+      behind: `<path class="m" d="M432 372c44-32 72-72 84-102l50 10c-10 50-34 104-68 144z"/>
+        <path class="a" d="M520 238c-30-36-70-56-112-62-16-2-20 18-6 22 44 4 84 26 112 62z"/>
+        <path class="m" d="M506 270c-5-35 25-55 55-50 25 5 45 20 65 30 30 10 40 32 22 42-22 8-62 8-92 6-30-2-48-8-50-28z"/>
+        ${cheek(584, 276, 12)}${eye(576, 246, 9)}<path class="line" d="M612 284q16 6 30-4"/><circle class="ink" cx="648" cy="268" r="2.6"/>` },
+    { id: 'stego', label: 'Stegosaurus head', name: 'Stego',
+      behind: `<path class="m" d="M480 378c46-8 92-2 122 12l-16 52c-30-6-62-6-102 0z"/>
+        <path class="m" d="M574 402c30-22 86-16 110 12 18 20 2 50-24 52-38 6-72-2-86-18-14-14-14-32 0-46z"/>
+        ${cheek(636, 444, 13)}${eye(632, 416)}<path class="line" d="M656 446q10 7 20-3"/><circle class="ink" cx="678" cy="420" r="2.6"/>` },
+    { id: 'turtle', label: 'Baby turtle head', name: 'Turtle',
+      behind: `<path class="m" d="M452 432c14-24 32-46 48-60-10-50 24-98 76-96 52 2 78 52 68 92-8 34-40 56-74 58-22 2-40-4-56-14-14 10-30 20-44 30z"/>
+        ${cheek(574, 374, 17)}${eye(600, 338, 14)}<path class="line" d="M602 374q14 12 27-1"/><circle class="ink" cx="638" cy="344" r="2.6"/>` },
+  ];
+
+  const WING = 'M402 352C384 268 300 190 176 160c14 36 8 62-10 90 32-8 58 2 70 26 22-14 50-8 60 20 20-8 38 4 44 30l18 38z';
+  const FEATHERS = ['#ff7b7f', '#ffb04d', '#ffe04d', '#74db86', '#6fbcf0', '#b48cf2'];
+  const BACKS = [
+    { id: 'plates', label: 'Pointy plates', name: 'plato',
+      behind: along([-156, -133, -111, -90, -69, -47], i => { const s = [.62, .82, 1, 1.08, .95, .72][i]; return `<path class="${i % 2 ? 'a' : 'b'}" transform="scale(${s})" stroke-width="${(9 / s).toFixed(1)}" d="M-20 14-34-34 0-82 34-34 20 14z"/>`; }) },
+    { id: 'spikes', label: 'Sharp spikes', name: 'spiko',
+      behind: along([-160, -142, -125, -108, -91, -74, -57, -41], i => `<path class="${i % 2 ? 'b' : 'a'}" d="M-19 14Q-6-22-8-${[50, 62, 72, 78, 78, 72, 62, 50][i]}Q16-28 19 14z"/>`) },
+    { id: 'sail', label: 'Big sail', name: 'sailo',
+      behind: `<path class="a" d="M252 366C250 262 306 192 380 188c76-2 122 66 126 178z"/><path class="line" d="M298 336q-2-50 12-88M344 326q-4-62 4-112M392 324q2-60 4-108M438 330q2-50-6-92M474 344q0-32-10-58"/>` },
+    { id: 'wings', label: 'Flappy wings', name: 'wingo',
+      behind: `<g class="wing far"><path class="b" transform="translate(66 -14)" d="${WING}"/></g>`,
+      front: `<g class="wing"><path class="a" d="${WING}"/><path class="line" d="M376 330Q318 262 242 272M370 342Q340 304 300 296"/></g>` },
+    { id: 'shell', label: 'Turtle shell', name: 'shello',
+      front: `<g transform="translate(5 -46)"><path fill="#ffe28a" d="M222 446q153 52 306 0q14 22-6 32q-147 46-294 0q-20-10-6-32z"/><path fill="#ff9f43" d="M222 446c0-140 306-140 306 0q-153 40-306 0z"/><path fill="#ffd43b" d="M338 370h76l28 32-26 34h-80l-26-34zM294 368l24 32-22 34q-26-3-50-9c4-24 22-46 48-57zM458 368l-24 32 22 34q26-3 50-9c-4-24-22-46-48-57z"/></g>` },
+    { id: 'fluff', label: 'Fluffy feathers', name: 'fluffo',
+      behind: along([-164, -148, -132, -116, -100, -84, -68, -52, -38], i => `<path fill="${FEATHERS[i % 6]}" transform="rotate(-14)" d="M0 14C-30-10-26-${[44, 52, 60, 66, 70, 66, 60, 52, 44][i]} 0-${[56, 68, 80, 88, 92, 88, 78, 66, 54][i]}C26-${[44, 52, 60, 66, 70, 66, 60, 52, 44][i]} 30-10 0 14z"/>`) },
+  ];
+
+  const TAILS = [
+    { id: 'long', label: 'Long tail',
+      behind: `<path class="m" d="M282 366c-60 20-110 62-206 60-14 0-16 18-2 22 90 24 160 10 216 0z"/>` },
+    { id: 'spiky', label: 'Spiky tail',
+      behind: `<path class="b" d="M112 384 78 316l66 52zM162 398l-14-74 58 68z"/><path class="b" d="M110 396 44 388l54 36z"/><path class="m" d="M280 372c-66 10-114 4-168-10-18-4-24 20-8 28 56 32 116 52 184 56z"/>` },
+    { id: 'club', label: 'Bonky tail', say: 'Bonky club tail',
+      behind: `<path class="m" d="M282 370c-60 12-106 6-156-6l-10 34c54 24 108 42 172 44z"/><circle class="b" cx="74" cy="346" r="17"/><circle class="b" cx="62" cy="394" r="17"/><circle class="b" cx="112" cy="332" r="17"/><ellipse class="a" cx="104" cy="374" rx="42" ry="36"/><path class="line" d="M84 360q8-12 22-12"/>` },
+    { id: 'feather', label: 'Feathery tail',
+      behind: [-62, -34, -6, 22, 50].map((r, i) => `<path fill="${FEATHERS[[0, 1, 2, 4, 5][i]]}" transform="rotate(${r} 186 402)" d="M192 402C160 372 96 366 70 402c26 36 90 30 122 0z"/>`).join('') + `<path class="m" d="M286 366c-40 6-70 10-96 12-28 2-30 44-2 48 34 6 66 14 100 18z"/>` },
+    { id: 'curly', label: 'Curly tail',
+      behind: `<path fill="none" stroke-width="47" stroke-linecap="round" d="M290 412c-60 26-146 18-174-34-26-54 44-104 88-62 26 32-10 68-38 48"/><path class="ms" stroke-width="29" stroke-linecap="round" d="M290 412c-60 26-146 18-174-34-26-54 44-104 88-62 26 32-10 68-38 48"/>` },
+    { id: 'fish', label: 'Splashy fish tail',
+      behind: `<path class="a" d="M142 384c-44 16-86 6-110-32 28-6 52-2 68 10-8-28-2-56 24-80 32 32 40 70 18 102z"/><path class="line" d="M68 366q26 6 46 4M122 312q6 26 2 46"/><path class="m" d="M284 364c-60 10-104-2-144-22-16-6-28 16-16 28 44 46 100 70 166 74z"/>` },
+  ];
+
+  const COLORS = [
+    { id: 'green', label: 'Green', m: '#7ed957', k: '#58b86a', s: '#4fae4a', a: '#ff9f43', b: '#ffd84d' },
+    { id: 'blue', label: 'Blue', m: '#7fb7ff', k: '#5f9ae6', s: '#4f8ee8', a: '#ff7a9c', b: '#ffb3c4' },
+    { id: 'purple', label: 'Purple', m: '#b48cf2', k: '#9169d6', s: '#8d63d8', a: '#5fd3b0', b: '#ffe04d' },
+    { id: 'pink', label: 'Pink', m: '#ff9ec4', k: '#e8749f', s: '#ec6fa0', a: '#a07cf0', b: '#9fe3ff' },
+    { id: 'red', label: 'Red', m: '#ff7272', k: '#dc4c50', s: '#d9434a', a: '#ffd43b', b: '#ffa94d' },
+    { id: 'orange', label: 'Orange', m: '#ffab4c', k: '#e88f2e', s: '#e07b12', a: '#6c9cff', b: '#a5e36b' },
+    { id: 'yellow', label: 'Yellow', m: '#ffdc5e', k: '#e8b84d', s: '#f4a23c', a: '#ff7a9c', b: '#7fc4f5' },
+    { id: 'rainbow', label: 'Rainbow', m: 'url(#rainbow)', k: '#8f9be8', s: 'rgba(255,255,255,.6)', a: '#ff8fc0', b: '#ffe04d' },
+  ];
+
+  const CATS = [
+    { id: 'head', label: 'Head', list: HEADS },
+    { id: 'back', label: 'Back', list: BACKS },
+    { id: 'tail', label: 'Tail', list: TAILS },
+    { id: 'color', label: 'Color', list: COLORS },
+  ];
+  const catOf = id => CATS.find(c => c.id === id);
+
+  const $ = id => document.getElementById(id);
+  const dinoEl = $('dino'), tagEl = $('tag'), tabsEl = $('tabs'), partsEl = $('parts');
+  const danceBtn = $('danceBtn'), diceBtn = $('diceBtn'), soundBtn = $('soundBtn'), fsBtn = $('fsBtn');
+  const pick = a => a[Math.random() * a.length | 0];
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('build-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine') {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  const twinkle = () => [1046.5, 1318.5, 1568].forEach((f, k) => tone(f, k * .07, .25, .09));
+  // A friendly little "rawr": a low buzzy slide.
+  function rawr(base = 170) {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime, o = actx.createOscillator(), f = actx.createBiquadFilter(), g = actx.createGain();
+      const lfo = actx.createOscillator(), lg = actx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(base, t);
+      o.frequency.linearRampToValueAtTime(base * 1.5, t + .14);
+      o.frequency.exponentialRampToValueAtTime(base * .7, t + .5);
+      f.type = 'lowpass'; f.frequency.value = 900;
+      lfo.frequency.value = 26; lg.gain.value = base * .1;
+      lfo.connect(lg).connect(o.frequency);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(.16, t + .06);
+      g.gain.exponentialRampToValueAtTime(.001, t + .52);
+      o.connect(f).connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + .55); lfo.start(t); lfo.stop(t + .55);
+    } catch {}
+  }
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  function say(text, rate = .85) {
+    if (!soundOn || !canSpeak) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = rate;
+      u.pitch = 1.2;
+      speechSynthesis.speak(u);
+    } catch {}
+  }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on && canSpeak) { try { speechSynthesis.cancel(); } catch {} }
+    try { localStorage.setItem('build-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) twinkle(); });
+
+  // ---------- The dino ----------
+  const dino = { head: 0, back: 0, tail: 0, color: 0 };
+  function load() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem('build-dino')); } catch {}
+    CATS.forEach(c => {
+      const i = saved ? c.list.findIndex(p => p.id === saved[c.id]) : -1;
+      dino[c.id] = i >= 0 ? i : 0;
+    });
+  }
+  function save() {
+    try { localStorage.setItem('build-dino', JSON.stringify(Object.fromEntries(CATS.map(c => [c.id, c.list[dino[c.id]].id])))); } catch {}
+  }
+  const part = id => catOf(id).list[dino[id]];
+  const dinoName = () => part('head').name + '-' + part('back').name + '-saurus';
+  const spokenName = () => part('color').label + ' ' + part('head').name + ' ' + part('back').name + ' saurus';
+
+  const LEG = x => `<path class="m" d="M${x} 440h52v96q0 12-12 12h-28q-12 0-12-12z"/><path class="line" d="M${x + 14} 548v-10M${x + 26} 548v-10M${x + 38} 548v-10"/>`;
+  const FAR = x => `<path class="k" d="M${x} 430h44v94q0 12-12 12h-20q-12 0-12-12z"/>`;
+  // Each part sits in a "slot" (which pops when swapped) around a "joint" (which nods, wags and dances).
+  const slot = (cat, where) => `<g data-cat="${cat}" class="slot-${cat}"><g class="j-${cat}">${part(cat)[where] || ''}</g></g>`;
+  function draw() {
+    dinoEl.innerHTML = `<ellipse cx="385" cy="556" rx="190" ry="20" fill="#2d2440" opacity=".13"/>
+      <g class="all art">
+        ${slot('back', 'behind')}
+        <g data-cat="color"><g class="legB">${FAR(284)}</g><g class="legA">${FAR(462)}</g></g>
+        ${slot('tail', 'behind')}
+        ${slot('head', 'behind')}
+        <g data-cat="color">
+          <ellipse class="m" cx="${BODY.cx}" cy="${BODY.cy}" rx="${BODY.rx}" ry="${BODY.ry}"/>
+          <g class="s" stroke="none"><circle cx="330" cy="352" r="15"/><circle cx="386" cy="340" r="11"/><circle cx="286" cy="394" r="12"/><circle cx="420" cy="376" r="13"/><circle cx="350" cy="410" r="10"/></g>
+        </g>
+        ${slot('back', 'front')}
+        <g data-cat="color"><g class="legA">${LEG(306)}</g><g class="legB">${LEG(424)}</g></g>
+        ${slot('head', 'front')}
+      </g>`;
+    const c = part('color');
+    ['m', 'k', 's', 'a', 'b'].forEach(k => document.body.style.setProperty('--' + k, c[k]));
+    tagEl.textContent = dinoName();
+    dinoEl.setAttribute('aria-label', c.label + ' ' + dinoName());
+  }
+  function popPart(cat) {
+    const el = cat === 'color' ? dinoEl.querySelector('.all') : null;
+    if (el) { if (!dancing) { el.classList.add('pop'); setTimeout(() => el.classList.remove('pop'), 520); } }
+    else dinoEl.querySelectorAll('.slot-' + cat).forEach(g => {
+      g.style.transformOrigin = { head: '490px 390px', back: '380px 340px', tail: '262px 405px' }[cat];
+      g.classList.add('pop');
+    });
+    if (cat === 'head' || cat === 'back') { tagEl.classList.remove('new'); void tagEl.offsetWidth; tagEl.classList.add('new'); }
+  }
+
+  function choose(cat, i) {
+    wake();
+    const at = dancing ? danceTime() : 0;
+    dino[cat] = i;
+    draw();
+    if (dancing) dinoEl.querySelector('.all').style.animationDelay = -at + 's'; // keep dancing from the same step
+    popPart(cat);
+    save();
+    showShelf();
+    const p = part(cat);
+    if (cat === 'head') rawr(130 + i * 22);
+    else [0, .09].forEach((t, k) => tone([523.25, 587.33, 659.25, 698.46, 783.99, 880, 987.77, 1046.5][i] * (k ? 1.5 : 1), t, .3, .14));
+    const words = p.say || p.label;
+    setTimeout(() => { if (dino[cat] === i) say(words + '!'); }, cat === 'head' ? 380 : 180);
+    visited.add(cat);
+    hint();
+  }
+  const nextPart = cat => choose(cat, (dino[cat] + 1) % catOf(cat).list.length);
+
+  // ---------- The shelf ----------
+  let open = 'head';
+  const visited = new Set();
+  // Frame each part snugly: measure it once on a hidden sheet.
+  const boxes = {};
+  function measure() {
+    const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 800 600');
+    svg.style.cssText = 'position:absolute;left:0;top:0;width:800px;height:600px;visibility:hidden;pointer-events:none';
+    document.body.appendChild(svg);
+    [HEADS, BACKS, TAILS].forEach(list => list.forEach(p => {
+      svg.innerHTML = `<g>${(p.behind || '') + (p.bodyOnly ? '' : p.front || '')}</g>`;
+      const b = svg.firstChild.getBBox(), pad = p.id === 'curly' ? 28 : 10;
+      boxes[p.id] = [b.x - pad, b.y - pad, b.width + pad * 2, b.height + pad * 2].map(n => n.toFixed(1)).join(' ');
+    }));
+    svg.remove();
+  }
+  const SPLAT = 'M50 8c10 0 12 12 22 12s16-4 20 6-6 14-4 24 8 16 0 26-18 0-26 6-8 14-18 12-8-12-18-14-20 2-24-8 8-14 6-24-8-14-2-24 16 0 24-4 10-12 20-12z';
+  function art(cat, p) {
+    if (cat === 'color') {
+      const fill = p.id === 'rainbow' ? 'url(#rainbowSplat)' : p.m;
+      const grad = p.id === 'rainbow' ? '<defs><linearGradient id="rainbowSplat"><stop offset="0" stop-color="#ff7b7f"/><stop offset=".2" stop-color="#ffb04d"/><stop offset=".4" stop-color="#ffe04d"/><stop offset=".6" stop-color="#74db86"/><stop offset=".8" stop-color="#6fbcf0"/><stop offset="1" stop-color="#b48cf2"/></linearGradient></defs>' : '';
+      return `<svg viewBox="-2 0 104 104" aria-hidden="true">${grad}<path d="${SPLAT}" fill="${fill}" stroke="#2d2440" stroke-width="4" stroke-linejoin="round"/><path d="M34 34q6-9 16-9" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".75"/></svg>`;
+    }
+    return `<svg viewBox="${boxes[p.id]}" aria-hidden="true"><g class="art">${(p.behind || '') + (p.bodyOnly ? '' : p.front || '')}</g></svg>`;
+  }
+  // Tap with a finger acts at once; Enter and Space arrive as a click with no detail.
+  function onTap(el, fn) {
+    el.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); fn(e); });
+    el.addEventListener('click', e => { if (e.detail === 0) fn(e); });
+  }
+  function buildTabs() {
+    tabsEl.innerHTML = '';
+    CATS.forEach(c => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'tab'; b.dataset.cat = c.id;
+      b.setAttribute('role', 'tab');
+      onTap(b, () => { wake(); open = c.id; tone(700, 0, .15, .1); say(c.label + '!'); showShelf(); hint(); });
+      tabsEl.appendChild(b);
+    });
+  }
+  let shown = '';
+  function showShelf() {
+    [...tabsEl.children].forEach(b => {
+      const c = catOf(b.dataset.cat), p = part(c.id);
+      b.setAttribute('aria-selected', String(c.id === open));
+      if (b.dataset.part !== p.id) { b.dataset.part = p.id; b.innerHTML = art(c.id, p).replace(/rainbowSplat/g, 'rainbowTab') + `<span>${c.label}</span>`; }
+    });
+    const c = catOf(open);
+    if (shown !== open) {
+      shown = open;
+      partsEl.className = 'parts ' + open;
+      partsEl.setAttribute('aria-label', c.label);
+      partsEl.innerHTML = '';
+      c.list.forEach((p, i) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'part';
+        b.setAttribute('aria-label', p.label);
+        b.innerHTML = art(open, p);
+        onTap(b, () => choose(c.id, i));
+        partsEl.appendChild(b);
+      });
+    }
+    [...partsEl.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === dino[open])));
+  }
+  // Wiggle the next drawer she hasn't tried, then the Dance button once she has tried them all.
+  function hint() {
+    const next = visited.has(open) ? CATS.find(c => !visited.has(c.id)) : null;
+    [...tabsEl.children].forEach(b => b.classList.toggle('next', !!next && b.dataset.cat === next.id));
+    danceBtn.classList.toggle('ready', visited.size === CATS.length);
+  }
+
+  // Tapping the dino itself swaps that part for the next one.
+  onTap(dinoEl, e => {
+    const g = e.target.closest && e.target.closest('[data-cat]');
+    if (!g) return;
+    open = g.dataset.cat;
+    nextPart(open);
+  });
+
+  onTap(diceBtn, () => {
+    wake();
+    stopDance();
+    CATS.forEach(c => { let i; do i = Math.random() * c.list.length | 0; while (i === dino[c.id]); dino[c.id] = i; });
+    draw();
+    ['head', 'back', 'tail', 'color'].forEach(popPart);
+    save();
+    showShelf();
+    [0, 3, 5, 8, 12].forEach((s, k) => tone(440 * Math.pow(2, s / 12), k * .06, .2, .12, 'triangle'));
+    setTimeout(() => say(spokenName() + '!'), 380);
+  });
+
+  // ---------- Dance! ----------
+  // Eight seconds of music at 120 beats a minute, all scheduled up front through one volume knob.
+  const DANCE = 8;
+  let dancing = false, danceT = 0, danceStart = 0, noteT = 0, band = null;
+  const danceTime = () => (performance.now() - danceStart) / 1000;
+  function playBand() {
+    if (!actx) return;
+    try {
+      band = actx.createGain();
+      band.gain.value = soundOn ? 1 : 0;
+      band.connect(actx.destination);
+      const t0 = actx.currentTime + .05, hz = s => 261.63 * Math.pow(2, s / 12);
+      const hit = (at, f, dur, vol, type, slide) => {
+        const o = actx.createOscillator(), g = actx.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(f, t0 + at);
+        if (slide) o.frequency.exponentialRampToValueAtTime(slide, t0 + at + dur);
+        g.gain.setValueAtTime(0, t0 + at);
+        g.gain.linearRampToValueAtTime(vol, t0 + at + .01);
+        g.gain.exponentialRampToValueAtTime(.0008, t0 + at + dur);
+        o.connect(g).connect(band);
+        o.start(t0 + at); o.stop(t0 + at + dur + .03);
+      };
+      const roots = [0, 0, 5, 5, 7, 7, 0, 0];
+      // One number per half beat (semitones above middle C), null = rest.
+      const tune = [12, 12, 16, null, 19, 16, 12, null, 17, 17, 21, null, 24, 21, 17, null, 19, 19, 23, 19, 26, 23, 19, null, 24, 19, 16, 19, 24, null, 24, null];
+      for (let b = 0; b < 16; b++) {
+        hit(b * .5, 150, .16, .3, 'sine', 45);                                    // boom
+        hit(b * .5 + .25, 5200, .04, .025, 'square');                             // tss
+        hit(b * .5, hz(roots[b >> 1] - 12), .22, .12, 'triangle');                // bass
+        hit(b * .5 + .25, hz(roots[b >> 1] - 5), .16, .08, 'triangle');
+      }
+      tune.forEach((n, k) => { if (n !== null) hit(k * .25, hz(n), .24, .085, 'square'); });
+    } catch {}
+  }
+  function floatNote() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const r = dinoEl.getBoundingClientRect(), n = document.createElement('span');
+    n.className = 'note';
+    n.textContent = pick(['🎵', '🎶', '⭐', '💖']);
+    n.style.left = r.left + r.width * (.08 + Math.random() * .78) + 'px';
+    n.style.top = r.top + r.height * (.35 + Math.random() * .4) + 'px';
+    n.style.setProperty('--dx', (Math.random() * 80 - 40) + 'px');
+    n.style.setProperty('--r', (Math.random() * 50 - 25) + 'deg');
+    document.body.appendChild(n);
+    setTimeout(() => n.remove(), 1850);
+  }
+  function stopDance() {
+    if (!dancing) return;
+    dancing = false;
+    clearTimeout(danceT); clearInterval(noteT);
+    document.body.classList.remove('dancing');
+    dinoEl.querySelector('.all').style.animationDelay = '';
+    if (band) { try { band.disconnect(); } catch {} band = null; }
+  }
+  function dance() {
+    wake();
+    if (dancing) { floatNote(); floatNote(); rawr(200); return; }
+    dancing = true;
+    danceStart = performance.now();
+    document.body.classList.add('dancing');
+    playBand();
+    say('Dance, ' + spokenName() + '!', .95);
+    noteT = setInterval(floatNote, 350);
+    danceT = setTimeout(() => {
+      stopDance();
+      confetti();
+      twinkle();
+      say('Hooray! Great dancing!');
+    }, DANCE * 1000);
+  }
+  onTap(danceBtn, dance);
+  soundBtn.addEventListener('click', () => { if (band) band.gain.value = soundOn ? 1 : 0; });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopDance(); });
+
+  // ---------- Keyboard: Space or Enter dances, any other key swaps a part ----------
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('button, a')) return;
+    if (e.key === 'Tab' || e.key === 'Escape' || /^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    if (e.key === 'Enter' || e.key === ' ') { dance(); return; }
+    open = pick(CATS).id;
+    nextPart(open);
+  });
+
+  // ---------- Confetti ----------
+  const cv = document.getElementById('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 120; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+  load();
+  draw();
+  measure();
+  buildTabs();
+  showShelf();
+  window.__build = { CATS, dino, choose, dance, stopDance, dinoName };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
