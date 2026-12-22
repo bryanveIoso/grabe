@@ -1,0 +1,1519 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bubble Bath Garden · Splash, fling and pull the plug</title>
+<meta name="description" content="A free-play bath for little ones: tap for bubbles, fling the ducks and boats, squeeze the soap, splash the flowers and pull the plug to watch everything swirl.">
+<meta name="theme-color" content="#c9eef8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%23ff8fb8'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%23c95c86'%3EB%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/tub/apple-touch-icon.png">
+<link rel="manifest" href="/tub/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Bubble Bath">
+<meta name="application-name" content="Bubble Bath Garden">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/tub/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/tub/">
+<meta property="og:title" content="Bubble Bath Garden · Splash, fling and pull the plug">
+<meta property="og:description" content="Tap for bubbles, fling the ducks and boats, splash the flowers and pull the plug. Round and round it goes!">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* A big bubble bath with a little garden on the shelf above it. Tap anywhere for bubbles, pop
+   them, grab the ducks, boats and friends and throw them: a hard flick sends them flying, a
+   gentle push only nudges them. Squeeze the soap, turn on the tap, splash the flowers until they
+   bloom, and pull the plug to watch everything swirl round the drain. Nothing to win or lose. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #c9eef8;
+  --rim: #ff8fb8;
+  --rim-dark: #c95c86;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#c9eef8;
+  touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;
+  -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+body{position:fixed;inset:0;color:var(--ink);font-family:var(--font-ui)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+#sa{position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+
+/* Top bar (same as the other games), floating over the bathroom */
+.stage {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 3; pointer-events: none;
+  padding-top: max(12px, env(safe-area-inset-top, 0px));
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+}
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.top > * { pointer-events: auto; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: var(--ink); font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+}
+@media (max-height: 420px) { .hint .say { display: none; } }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="-1"></canvas>
+<div id="sa"></div>
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">★</i><span class="say" id="hintText">Tap to make bubbles</span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+</div>
+<script>
+(function(){
+'use strict';
+
+/* ---------- helpers ---------- */
+var TAU = Math.PI * 2;
+function clamp(v, a, b){ return v < a ? a : v > b ? b : v; }
+function lerp(a, b, k){ return a + (b - a) * k; }
+function smooth(k){ k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }
+function backOut(k){ k = clamp(k, 0, 1); var c = 1.7; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); }
+function rnd(a, b){ return a + Math.random() * (b - a); }
+function pick(arr){ return arr[Math.floor(Math.random() * arr.length) % arr.length]; }
+function hash(i, j){ var h = (Math.imul(i, 374761393) + Math.imul(j, 668265263) + 12345) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function wrapA(a){ while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; }
+
+/* ---------- settings ---------- */
+var STORE = 'tub-settings';
+var settings = {sound:true};
+try {
+  var saved = JSON.parse(localStorage.getItem(STORE) || 'null');
+  if (saved && typeof saved.sound === 'boolean') settings.sound = saved.sound;
+} catch (e) {}
+function save(){ try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch (e) {} }
+
+/* ---------- canvas and layout ---------- */
+var cv = document.getElementById('c'), ctx = cv.getContext('2d');
+var saEl = document.getElementById('sa');
+var W = 0, H = 0, DPR = 1, U = 40, G = 2000, L = null;
+var SAFE = {l:0, r:0, t:0, b:0}, RAW_TOP = 0;
+
+function computeLayout(){
+  var top = SAFE.t + 4;
+  var portrait = H > W * 1.05;
+  var side = Math.max(Math.max(SAFE.l, SAFE.r) + 8, W * 0.025);
+  var tubW = Math.min(W - side * 2, (H - top) * 1.9);
+  var cx = W / 2;
+  var feetH = clamp(H * 0.035, 12, 30);
+  var bottom = H - Math.max(SAFE.b + 8, H * 0.045);
+  var tubBottom = bottom - feetH;
+  var rimY = top + (H - top) * (portrait ? 0.40 : 0.32);
+  var wall = clamp(tubW * 0.035, 10, 24);
+  var o = {top:top, portrait:portrait, outerL:cx - tubW / 2, outerR:cx + tubW / 2, rimY:rimY, wall:wall,
+    lip:clamp(wall * 0.9, 9, 22), tubBottom:tubBottom, feetH:feetH, bottom:bottom};
+  o.innerL = o.outerL + wall; o.innerR = o.outerR - wall; o.floorY = tubBottom - wall;
+  o.fullY = rimY + (o.floorY - rimY) * 0.2;
+  o.U = clamp(Math.min((o.innerR - o.innerL) * 0.125, (o.floorY - rimY) * (portrait ? 0.21 : 0.25)), 24, 64);
+  var u = o.U;
+  o.corner = Math.min((tubBottom - rimY) * 0.32, tubW * 0.18);
+  o.innerCorner = Math.max(6, Math.min(o.corner - wall, u * 0.9));
+  // the shelf sits above the soap bottle; on a wide, short screen the flowers may reach up
+  // between the hint and the buttons of the top bar
+  o.bottleX = o.outerL + u * 0.75; o.bottleY = rimY - o.lip;
+  o.shelfY = Math.min(top + (rimY - top) * (portrait ? 0.56 : 0.6), o.bottleY - u * 1.65 - 4);
+  o.potH = u * 0.78;
+  var roof = portrait ? top : RAW_TOP + 2;
+  o.plantScale = clamp((o.shelfY - o.potH * 0.9 - roof - 4) / (u * 2.9), 0.5, 1);
+  // the tap lives on the wall at the right end of the tub
+  o.fx = o.outerR - u * 0.6; o.fy = rimY - o.lip - u * 1.0;
+  o.mouthX = o.fx - u * 1.05;
+  o.streamX = o.mouthX + u * 0.15; o.streamY = o.fy + u * 0.36;
+  o.shelfL = o.outerL + u * 0.2; o.shelfR = Math.min(o.fx - u * 1.3, o.outerR - u * 1.6);
+  o.drainX = o.innerL + (o.innerR - o.innerL) * 0.7;
+  o.hookX = o.innerR - u * 0.35; o.hookY = rimY + 2;
+  return o;
+}
+
+function resize(){
+  W = window.innerWidth || 800; H = window.innerHeight || 600;
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  try {
+    var cs = getComputedStyle(saEl);
+    SAFE.l = parseFloat(cs.paddingLeft) || 0; SAFE.r = parseFloat(cs.paddingRight) || 0;
+    SAFE.t = parseFloat(cs.paddingTop) || 0; SAFE.b = parseFloat(cs.paddingBottom) || 0;
+  } catch (e) {}
+  RAW_TOP = SAFE.t;
+  // keep the shelf and the flowers clear of the top bar
+  var bar = document.querySelector('.top');
+  if (bar){ var bb = bar.getBoundingClientRect().bottom; if (bb > 0) SAFE.t = Math.max(SAFE.t, bb - 2); }
+  var old = L;
+  L = computeLayout(); U = L.U;
+  G = clamp((L.floorY - L.top) * 3.2, 1400, 2600);
+  layoutPlants();
+  if (old && toys.length) remap(old); else if (!toys.length) initWorld();
+}
+
+/* ---------- audio ---------- */
+var AC = null, master = null, sfxG = null, musG = null, noiseBuf = null, nextNote = 0, mstep = 0;
+var MUSIC_VOL = 0.16;
+function initAudio(){
+  if (AC){ if (AC.state !== 'running' && AC.resume) AC.resume(); return; }
+  var C = window.AudioContext || window.webkitAudioContext;
+  if (!C) return;
+  try { AC = new C(); } catch (e) { AC = null; return; }
+  master = AC.createGain(); master.gain.value = settings.sound ? 0.9 : 0; master.connect(AC.destination);
+  sfxG = AC.createGain(); sfxG.gain.value = 0.7; sfxG.connect(master);
+  musG = AC.createGain(); musG.gain.value = MUSIC_VOL; musG.connect(master);
+  var len = Math.floor(AC.sampleRate * 1.0);
+  noiseBuf = AC.createBuffer(1, len, AC.sampleRate);
+  var d = noiseBuf.getChannelData(0);
+  for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  // tiny silent blip unlocks iOS audio
+  var src = AC.createBufferSource(); src.buffer = AC.createBuffer(1, 1, AC.sampleRate); src.connect(AC.destination); src.start(0);
+  nextNote = AC.currentTime + 0.3;
+  if (AC.resume) AC.resume();
+}
+function canPlay(){ return AC && settings.sound && AC.state === 'running'; }
+function tone(f, dur, o){
+  if (!canPlay()) return;
+  o = o || {};
+  var t0 = AC.currentTime + (o.delay || 0);
+  if (o.when) t0 = o.when;
+  var osc = AC.createOscillator(), g = AC.createGain();
+  osc.type = o.type || 'sine';
+  osc.frequency.setValueAtTime(f, t0);
+  if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t0 + (o.slide || dur));
+  var v = o.vol || 0.3, att = o.att || 0.008;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(v, t0 + att);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(g); g.connect(o.dest || sfxG);
+  osc.start(t0); osc.stop(t0 + dur + 0.05);
+}
+function noise(dur, o){
+  if (!canPlay() || !noiseBuf) return;
+  o = o || {};
+  var t0 = AC.currentTime + (o.delay || 0);
+  var src = AC.createBufferSource(); src.buffer = noiseBuf;
+  var flt = AC.createBiquadFilter(); flt.type = o.ft || 'lowpass';
+  flt.frequency.setValueAtTime(o.f || 1000, t0);
+  if (o.fTo) flt.frequency.exponentialRampToValueAtTime(o.fTo, t0 + dur);
+  flt.Q.value = o.q || 1;
+  var g = AC.createGain(), v = o.vol || 0.3;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(v, t0 + (o.att || 0.01));
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(flt); flt.connect(g); g.connect(sfxG);
+  src.start(t0, Math.random() * 0.4); src.stop(t0 + dur + 0.05);
+}
+var PENTA = [0, 2, 4, 7, 9];
+function pentaFreq(k, base){ base = base || 523.25; var oct = Math.floor(k / 5), n = ((k % 5) + 5) % 5; return base * Math.pow(2, (12 * oct + PENTA[n]) / 12); }
+function chime(f, delay){
+  tone(f, 1.1, {vol:0.22, delay:delay || 0});
+  tone(f * 2, 0.7, {vol:0.07, delay:delay || 0});
+  tone(f * 3, 0.4, {vol:0.03, type:'triangle', delay:delay || 0});
+}
+var MELODY = [0, 2, 4, 2, 5, 4, 2, 0, 4, 5, 7, 5, 4, 2, 4, 0];
+var melodyIx = 0;
+var SFX = {
+  pop: function(r){ var k = clamp(1.5 - r / (U * 0.8), 0.6, 1.7); noise(0.07, {f:2400 * k, ft:'bandpass', q:0.9, vol:0.45}); tone(700 * k, 0.09, {to:260 * k, vol:0.16, type:'triangle'}); },
+  bubble: function(d){ tone(380 + Math.random() * 300, 0.12, {to:900 + Math.random() * 500, vol:0.07, delay:d || 0}); },
+  blub: function(){ tone(220 + Math.random() * 120, 0.14, {to:520 + Math.random() * 200, vol:0.09}); },
+  splash: function(){ noise(0.55, {f:2200, fTo:250, vol:0.32}); tone(320, 0.25, {to:110, vol:0.1}); },
+  plop: function(){ noise(0.18, {f:1400, fTo:300, vol:0.18}); tone(260, 0.12, {to:520, vol:0.1}); },
+  plip: function(){ tone(1500 + Math.random() * 400, 0.07, {to:900, vol:0.06}); },
+  squeak: function(){ tone(950, 0.18, {to:1600, slide:0.07, vol:0.13, type:'triangle'}); tone(1600, 0.12, {to:1100, vol:0.08, type:'triangle', delay:0.09}); },
+  peep: function(){ tone(1500, 0.1, {to:2100, vol:0.1, type:'triangle'}); tone(1500, 0.1, {to:2200, vol:0.1, type:'triangle', delay:0.14}); },
+  toot: function(){
+    tone(233, 0.38, {vol:0.12, type:'square', att:0.03}); tone(311, 0.38, {vol:0.07, type:'square', att:0.03});
+    tone(233, 0.5, {vol:0.12, type:'square', att:0.03, delay:0.45}); tone(311, 0.5, {vol:0.07, type:'square', att:0.03, delay:0.45});
+  },
+  spout: function(){ noise(0.9, {f:400, fTo:3000, ft:'bandpass', q:1.0, vol:0.3}); tone(300, 0.5, {to:900, vol:0.06}); },
+  boing: function(){ tone(170, 0.45, {to:560, slide:0.14, vol:0.18}); },
+  whoosh: function(){ noise(0.8, {f:350, fTo:2600, ft:'bandpass', q:1.2, vol:0.28}); },
+  giggle: function(){ for (var k = 0; k < 4; k++) tone(760 + k * 70, 0.09, {to:1050 + k * 70, vol:0.09, delay:0.12 + k * 0.09, type:'triangle'}); },
+  sparkle: function(){ for (var k = 0; k < 3; k++) tone(pentaFreq(5 + k * 2), 0.5, {vol:0.06, delay:k * 0.07}); },
+  thud: function(v){ tone(150 + Math.random() * 40, 0.16, {to:80, vol:Math.min(0.18, v / 3000), type:'triangle'}); },
+  bonk: function(){ tone(520, 0.1, {to:330, vol:0.1, type:'triangle'}); },
+  grab: function(){ tone(520, 0.1, {to:760, vol:0.08, type:'triangle'}); },
+  squish: function(){ noise(0.25, {f:900, fTo:300, ft:'bandpass', q:2, vol:0.25}); tone(330, 0.2, {to:180, vol:0.12}); for (var k = 0; k < 4; k++) SFX.bubble(0.15 + k * 0.08); },
+  plug: function(){ tone(400, 0.12, {to:900, vol:0.14, type:'triangle'}); noise(0.12, {f:1800, ft:'bandpass', vol:0.2}); },
+  plugIn: function(){ tone(700, 0.1, {to:300, vol:0.14, type:'triangle'}); },
+  glug: function(){ var f = 120 + Math.random() * 60; tone(f, 0.22, {to:f * 0.55, vol:0.16}); tone(f * 2, 0.12, {to:f * 1.2, vol:0.06, delay:0.05}); },
+  pour: function(){ noise(0.38, {f:1700, ft:'lowpass', vol:0.08, att:0.08}); },
+  knob: function(){ tone(600, 0.08, {to:900, vol:0.08, type:'triangle'}); tone(900, 0.08, {to:700, vol:0.05, type:'triangle', delay:0.08}); },
+  flutter: function(){ for (var k = 0; k < 5; k++) tone(2200 + k * 90, 0.05, {to:2600, vol:0.04, delay:k * 0.04}); },
+  bloom: function(){ chime(pentaFreq(5)); chime(pentaFreq(7), 0.12); chime(pentaFreq(9), 0.24); chime(pentaFreq(10), 0.36); },
+  rustle: function(){ noise(0.2, {f:3000, ft:'bandpass', q:0.7, vol:0.1}); },
+  note: function(){ chime(pentaFreq(MELODY[melodyIx % MELODY.length])); melodyIx++; }
+};
+var ROOTS = [0, 5, -3, 7];
+function musicTick(){
+  if (!AC || AC.state !== 'running') return;
+  if (!settings.sound){ nextNote = AC.currentTime + 0.1; return; }
+  var spb = 60 / 80 / 2;
+  if (nextNote < AC.currentTime) nextNote = AC.currentTime + 0.05;
+  while (nextNote < AC.currentTime + 0.3){
+    var bar = Math.floor(mstep / 8) % 4, beat = mstep % 8, root = ROOTS[bar];
+    if (beat === 0) tone(130.81 * Math.pow(2, root / 12), 1.8, {vol:0.15, att:0.05, dest:musG, when:nextNote});
+    if (beat === 4) tone(130.81 * Math.pow(2, (root + 7) / 12), 1.2, {vol:0.08, att:0.05, dest:musG, when:nextNote});
+    var r = hash(mstep, 77);
+    if (beat % 2 === 0 ? r < 0.65 : r < 0.2){
+      var deg = Math.floor(r * 100) % 7 + (beat === 0 ? 0 : 1);
+      tone(pentaFreq(deg, 261.63 * Math.pow(2, root / 12)), 0.7, {vol:0.06, type:'triangle', att:0.02, dest:musG, when:nextNote});
+    }
+    nextNote += spb; mstep++;
+  }
+}
+function applyVolumes(){
+  if (!AC) return;
+  master.gain.setTargetAtTime(settings.sound ? 0.9 : 0, AC.currentTime, 0.05);
+}
+
+/* ---------- voice ---------- */
+var canSpeak = 'speechSynthesis' in window, voice = null, lastChat = -9, chatCd = {};
+function pickVoice(){
+  try {
+    var en = speechSynthesis.getVoices().filter(function(v){ return /^en([-_]|$)/i.test(v.lang); });
+    voice = en.find(function(v){ return /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name); })
+      || en.find(function(v){ return v.default; }) || en[0] || null;
+  } catch (e) {}
+}
+if (canSpeak){ pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+// say() always speaks (big moments); chat() is for little things and stays quiet if
+// something was just said, so the voice never talks over itself.
+function say(text, rate){
+  if (!settings.sound || !canSpeak) return;
+  try {
+    speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    if (voice){ u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+    u.rate = rate || 0.85;
+    u.pitch = 1.2;
+    speechSynthesis.speak(u);
+    lastChat = t;
+  } catch (e) {}
+}
+function chat(text, key, gap){
+  if (t - lastChat < 1.6) return;
+  if (key){ if (chatCd[key] > t) return; chatCd[key] = t + (gap || 6); }
+  say(text);
+}
+function hush(){ if (canSpeak){ try { speechSynthesis.cancel(); } catch (e) {} } }
+var hintEl = document.getElementById('hintText');
+function setHint(text){ if (hintEl && hintEl.textContent !== text) hintEl.textContent = text; }
+var HINTS = ['Tap to make bubbles', 'Fling the toys', 'Squeeze the soap', 'Turn on the tap', 'Splash the flowers', 'Pull the plug'];
+
+/* ---------- wake lock ---------- */
+var wakeLock = null;
+function wake(){
+  if (wakeLock || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+  try {
+    navigator.wakeLock.request('screen').then(function(l){ wakeLock = l; l.addEventListener('release', function(){ wakeLock = null; }); }).catch(function(){});
+  } catch (e) {}
+}
+
+/* ---------- world state ---------- */
+var TOY_DEFS = [
+  {kind:'duck', size:0.7, fl:0.3},
+  {kind:'sail', size:0.72, fl:0.08},
+  {kind:'frog', size:0.52, fl:0.3},
+  {kind:'whale', size:0.78, fl:0.05},
+  {kind:'baby', size:0.46, fl:0.3},
+  {kind:'tug', size:0.66, fl:0.12},
+  {kind:'turtle', size:0.58, fl:0.2}
+];
+var PLANT_DEFS = [
+  {kind:'tulip', name:'tulip', pot:'#e8875a', potDark:'#c9683d', col:'#ff6f91', g:0.3},
+  {kind:'sunflower', name:'sunflower', pot:'#7fb8f0', potDark:'#5a93cc', col:'#ffc93c', g:0.12},
+  {kind:'daisy', name:'daisy', pot:'#c9a0f2', potDark:'#a57dd0', col:'#ffffff', g:0.5}
+];
+var BUBBLE_COLS = [{n:'pink', h:330}, {n:'blue', h:205}, {n:'purple', h:275}, {n:'green', h:140}, {n:'yellow', h:52}, {n:'orange', h:28}];
+var FLY_COLS = [['#ff9fd0', '#ffd1ec'], ['#ffc75f', '#fff0b3'], ['#7fd1ff', '#d4f1ff'], ['#b48cf2', '#e4d6ff'], ['#7fe0a8', '#d6f7e3']];
+
+var toys = [], foam = [], bubbles = [], subs = [], parts = [], flies = [], plants = [];
+var NW = 44, wh = new Float32Array(NW), wv = new Float32Array(NW);
+var level = 1, tubState = 'full', stateT = 0, swirl = 0, pourT = 0, autoPour = false, soapy = 0, plugOut = 0;
+var bottleSq = 0, knobRot = 0, faucetWig = 0, pourSnd = 0, glugT = 0, pourBub = 0, pourFoam = 0;
+var t = 0, last = performance.now(), started = false, idleT = 0, hintIx = 0, hintT = 0, ambT = 1.5, plipCd = 0;
+var grabs = new Map(), stirs = new Map();
+
+plants = PLANT_DEFS.map(function(d){ return {kind:d.kind, name:d.name, pot:d.pot, potDark:d.potDark, col:d.col, g:d.g, gT:d.g, wig:0, happy:0, bloomed:false, bloom:0, flowers:0, extra:0, cd:0, x:0}; });
+function layoutPlants(){
+  var xs = [0.17, 0.5, 0.83];
+  plants.forEach(function(p, i){ p.x = L.shelfL + (L.shelfR - L.shelfL) * xs[i]; });
+}
+
+function makeToy(d, x){
+  var r = U * d.size;
+  return {kind:d.kind, size:d.size, fl:d.fl, x:x, y:waterY() - r * d.fl, vx:0, vy:0, r:r, rot:0, vr:0,
+    dir: Math.random() < 0.5 ? 1 : -1, sq:0, held:false, wet:1, cd:0, act:0, ph:Math.random() * 6,
+    inW:true, inside:true, outT:0, blink:rnd(1, 4), peek:false};
+}
+function initWorld(){
+  toys = TOY_DEFS.map(function(d, i){ return makeToy(d, L.innerL + (L.innerR - L.innerL) * (i + 0.5) / TOY_DEFS.length); });
+  for (var k = 0; k < 16; k++) addFoam(rnd(L.innerL, L.innerR), U * rnd(0.22, 0.38), true);
+}
+function remap(old){
+  var sx = (L.innerR - L.innerL) / (old.innerR - old.innerL), sy = (L.floorY - L.rimY) / (old.floorY - old.rimY), su = U / old.U;
+  function mx(x){ return L.innerL + (x - old.innerL) * sx; }
+  function my(y){ return L.rimY + (y - old.rimY) * sy; }
+  toys.forEach(function(o){ o.x = mx(o.x); o.y = my(o.y); o.r = U * o.size; o.vx *= su; o.vy *= su; });
+  foam.forEach(function(f){ f.x = mx(f.x); f.s *= su; });
+  bubbles.forEach(function(b){ b.x = mx(b.x); b.y = my(b.y); b.r *= su; });
+  subs.forEach(function(b){ b.x = mx(b.x); b.y = my(b.y); b.r *= su; });
+  flies.forEach(function(f){ f.x = mx(f.x); f.y = my(f.y); f.tx = mx(f.tx); f.ty = my(f.ty); });
+  parts.length = 0;
+}
+
+/* ---------- water ---------- */
+function waterY(){ return L.floorY - level * (L.floorY - L.fullY); }
+function hasWater(){ return level > 0.015; }
+function colAt(x){ return (x - L.innerL) / (L.innerR - L.innerL) * (NW - 1); }
+function surfAt(x){
+  var c = clamp(colAt(x), 0, NW - 1), i = Math.floor(c), f = c - i, j = Math.min(NW - 1, i + 1);
+  var y = waterY() + (wh[i] * (1 - f) + wh[j] * f) * clamp(level * 4, 0, 1);
+  if (swirl > 0.01){ var d = (x - L.drainX) / (U * 1.4); y += swirl * U * 0.8 * Math.min(1, level * 3) * Math.exp(-d * d); }
+  return Math.min(y, L.floorY);
+}
+function inTubX(x){ return x > L.innerL && x < L.innerR; }
+function underWater(x, y){ return hasWater() && inTubX(x) && y > surfAt(x) && y < L.floorY; }
+function ripple(x, s){
+  if (!hasWater()) return;
+  var c = Math.round(clamp(colAt(x), 0, NW - 1));
+  wv[c] += s; if (c > 0) wv[c - 1] += s * 0.6; if (c < NW - 1) wv[c + 1] += s * 0.6;
+}
+function waveStep(dt){
+  var steps = Math.max(1, Math.ceil(dt * 120)), h = dt / steps, lim = U * 1.1;
+  for (var s = 0; s < steps; s++){
+    for (var i = 0; i < NW; i++){
+      var l = i > 0 ? wh[i - 1] : wh[i], r = i < NW - 1 ? wh[i + 1] : wh[i];
+      wv[i] += (1500 * (l + r - 2 * wh[i]) - 45 * wh[i] - 2.4 * wv[i]) * h;
+    }
+    for (i = 0; i < NW; i++) wh[i] = clamp(wh[i] + wv[i] * h, -lim, lim);
+  }
+}
+
+/* ---------- foam, bubbles and drops ---------- */
+function addFoam(x, s, ready){
+  if (foam.length >= 60 || !hasWater()) return;
+  foam.push({x:clamp(x, L.innerL + s, L.innerR - s), s:s, vx:rnd(-20, 20), ph:rnd(0, 6), k:ready ? 1 : 0});
+}
+function addBubble(x, y, r, vx, vy){
+  if (bubbles.length >= 50) bubbles.shift();
+  var c = pick(BUBBLE_COLS);
+  bubbles.push({x:x, y:y, r:r, vx:vx, vy:vy, ph:rnd(0, 6), hue:c.h + rnd(-8, 8), name:c.n, life:rnd(8, 14), age:0});
+}
+function addSub(x, y, r){
+  if (subs.length >= 60) subs.shift();
+  subs.push({x:x, y:y, r:r, vy:-rnd(40, 90), ph:rnd(0, 6)});
+}
+function addP(p){ if (parts.length > 320) parts.shift(); parts.push(p); }
+function drop(x, y, vx, vy, delay){
+  addP({kind:'drop', x:x, y:y, vx:vx, vy:vy, life:3, max:3, size:U * rnd(0.06, 0.12), delay:delay || 0});
+}
+function sparks(x, y, n, cols, sp){
+  for (var i = 0; i < n; i++){ var a = rnd(0, TAU), s = rnd(0.3, 1) * (sp || 160); addP({kind:'spark', x:x, y:y, vx:Math.cos(a) * s, vy:Math.sin(a) * s, life:0.8, max:0.8, size:U * rnd(0.08, 0.16), col:pick(cols)}); }
+}
+function splash(x, y, hard){
+  var n = Math.min(22, 4 + Math.floor(hard / 90));
+  for (var i = 0; i < n; i++){
+    var a = -Math.PI / 2 + rnd(-0.8, 0.8), s = rnd(0.25, 0.7) * Math.min(hard, G * 0.75);
+    drop(x + rnd(-U * 0.4, U * 0.4), y - 2, Math.cos(a) * s, Math.sin(a) * s);
+  }
+  addP({kind:'ring', x:x, y:y, life:0.5, max:0.5, size:U * 0.3 + Math.min(U * 0.5, hard / 60)});
+  ripple(x, Math.min(hard * 0.32, 700));
+  for (var k = 0; k < 3; k++) addSub(x + rnd(-U * 0.3, U * 0.3), y + U * rnd(0.3, 0.7), U * rnd(0.06, 0.12));
+}
+function popBubble(b, quiet){
+  var i = bubbles.indexOf(b); if (i < 0) return;
+  bubbles.splice(i, 1);
+  addP({kind:'ring', x:b.x, y:b.y, life:0.3, max:0.3, size:b.r, col:'hsla(' + b.hue + ',90%,75%,1)'});
+  for (var k = 0; k < 6; k++){ var a = k * TAU / 6 + rnd(-0.3, 0.3); addP({kind:'spark', x:b.x + Math.cos(a) * b.r, y:b.y + Math.sin(a) * b.r, vx:Math.cos(a) * 90, vy:Math.sin(a) * 90, life:0.4, max:0.4, size:U * 0.07, col:'hsl(' + b.hue + ',90%,75%)'}); }
+  if (!quiet){ SFX.pop(b.r); chat(Math.random() < 0.6 ? 'Pop! A ' + b.name + ' bubble!' : pick(['Pop!', 'Pop pop!', 'Bubbles!']), 'pop', 4); }
+}
+
+/* ---------- plants and butterflies ---------- */
+function plantH(p){ return U * 2.4 * L.plantScale * (0.18 + 0.82 * smooth(Math.min(1, p.g))); }
+function plantTop(p){ return L.shelfY - L.potH * 0.9 - plantH(p); }
+function plantBox(p){ var s = L.plantScale; return {x0:p.x - U * 0.75 * s - U * 0.25, x1:p.x + U * 0.75 * s + U * 0.25, y0:plantTop(p) - U * 0.5 * s, y1:L.shelfY + U * 0.1}; }
+function inBox(b, x, y){ return x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1; }
+function waterPlant(p, amt){
+  p.happy = 1;
+  if (!p.bloomed){ p.gT = Math.min(1, p.gT + amt); return; }
+  p.extra += amt;
+  if (p.extra >= 0.6 && p.flowers < 3){
+    p.extra = 0; p.flowers++; p.wig = 1;
+    SFX.sparkle(); sparks(p.x, plantTop(p), 10, ['#fff7b0', '#ffd6f2', p.col], 140);
+    addFly(p.x, plantTop(p));
+    chat('Another flower!', 'more', 8);
+  }
+}
+function bloomPlant(p){
+  p.bloomed = true; p.g = 1; p.gT = 1; p.flowers = 1; p.wig = 1;
+  SFX.bloom();
+  sparks(p.x, plantTop(p), 16, ['#fff7b0', '#ffd6f2', '#ffffff', p.col], 200);
+  say('Look! The ' + p.name + ' bloomed!');
+  addFly(p.x, plantTop(p));
+}
+function addFly(x, y){
+  if (flies.length >= 5) return;
+  var c = FLY_COLS[flies.length % FLY_COLS.length];
+  flies.push({x:x, y:y, vx:rnd(-60, 60), vy:-120, tx:x, ty:y - U, ph:rnd(0, 6), col:c[0], col2:c[1], flut:0.6, retT:0});
+}
+function flutter(f){
+  f.flut = 1; f.vy -= 220; f.vx += rnd(-200, 200); f.retT = 0;
+  SFX.flutter();
+}
+
+/* ---------- the tub: tap, soap and plug ---------- */
+function startPour(secs){
+  if (pourT <= 0 && !autoPour) SFX.knob();
+  pourT = Math.max(pourT, secs); faucetWig = 1;
+}
+function pullPlug(){
+  if (tubState === 'draining' || tubState === 'empty'){ putPlug(); return; }
+  if (!hasWater()) return;
+  tubState = 'draining'; stateT = 0; autoPour = false; pourT = 0;
+  SFX.plug();
+  say('Pull the plug! Glug, glug, glug!');
+}
+function putPlug(){
+  tubState = 'filling'; stateT = 0; autoPour = true;
+  SFX.plugIn(); SFX.knob();
+  say('Plug in! Here comes the water!');
+}
+function squeezeSoap(){
+  bottleSq = 1; soapy = 9;
+  var nx = L.bottleX + U * 0.38, ny = L.bottleY - U * 1.33;
+  addP({kind:'blob', x:nx, y:ny, vx:U * rnd(2.6, 3.4), vy:-U * 2.2, life:4, max:4, size:U * 0.22});
+  for (var k = 0; k < 5; k++) addBubble(nx + rnd(-4, 4), ny - rnd(0, 8), U * rnd(0.18, 0.34), rnd(10, 90), -rnd(40, 110));
+  SFX.squish();
+  chat(pick(['More bubbles!', 'Squeeze! Bubbly soap!', 'So many bubbles!']), 'soap', 3);
+}
+function plugPos(){
+  var k = smooth(plugOut);
+  return {x:lerp(L.drainX, L.hookX - U * 0.12, k), y:lerp(L.floorY - U * 0.16, L.rimY + U * 0.9, k) - Math.sin(k * Math.PI) * U * 0.8};
+}
+function chainCtrl(pp){
+  var sway = Math.sin(t * 1.3) * U * 0.15 + swirl * Math.sin(t * 4) * U * 0.3;
+  return {x:(L.hookX + pp.x) / 2 + sway - U * 0.25 * (1 - plugOut), y:(L.hookY + pp.y) / 2 + U * 0.35};
+}
+function chainPoint(k, pp, cp){
+  var a = (1 - k) * (1 - k), b = 2 * k * (1 - k), c = k * k;
+  return {x:a * L.hookX + b * cp.x + c * pp.x, y:a * L.hookY + b * cp.y + c * pp.y};
+}
+function hitPlug(x, y){
+  var pp = plugPos(), cp = chainCtrl(pp), R = Math.max(U * 0.55, 26);
+  if (Math.hypot(x - pp.x, y - pp.y) < R * 1.1) return true;
+  for (var i = 0; i <= 12; i++){ var q = chainPoint(i / 12, pp, cp); if (Math.hypot(x - q.x, y - q.y) < R * 0.8) return true; }
+  return false;
+}
+function hitFaucet(x, y){ return x > L.mouthX - U * 0.3 && x < L.fx + U * 0.7 && y > L.fy - U * 1.0 && y < L.fy + U * 0.7; }
+function hitBottle(x, y){ return Math.abs(x - L.bottleX) < Math.max(U * 0.6, 28) && y > L.bottleY - U * 1.55 && y < L.bottleY + U * 0.3; }
+
+/* ---------- toys ---------- */
+function bump(o, v){ if (v > 380){ SFX.thud(v); o.sq = Math.min(1, v / 1500); } }
+function hop(o, x){
+  var y0 = o.y, apex = L.rimY - L.lip - o.r * 2.2, vy0 = -Math.sqrt(2 * G * Math.max(U, y0 - apex));
+  var tt = -vy0 / G + Math.sqrt(2 * Math.max(U, waterY() - apex) / G);
+  o.vy = vy0; o.vx = (x - o.x) / tt; o.vr = rnd(-6, 6); o.sq = 1;
+}
+function react(o){
+  o.sq = 1; o.cd = 0.3;
+  var wet = o.inW && hasWater();
+  switch (o.kind){
+    case 'duck': SFX.squeak(); if (wet) o.vy = -G * 0.22; chat(pick(['Quack quack!', 'Quack! Hello, duck!', 'Rubber duck!']), 'duck', 2); break;
+    case 'baby': SFX.peep(); if (wet) o.vy = -G * 0.18; chat(pick(['Peep peep!', 'Baby duck!', 'Peep! Hello, little one!']), 'baby', 2); break;
+    case 'sail': SFX.note(); SFX.note(); o.act = 1.2; o.vx += o.dir * U * 4; chat(pick(['Sailboat! Sail away!', 'Whoosh goes the sailboat!']), 'sail', 2); break;
+    case 'tug':
+      SFX.toot(); o.act = 1;
+      for (var k = 0; k < 4; k++) addP({kind:'puff', x:o.x + o.dir * o.r * 0.42, y:o.y - o.r * 0.9, vx:rnd(-20, 20), vy:-rnd(50, 90), life:1.4, max:1.4, size:U * rnd(0.14, 0.22), delay:k * 0.18});
+      chat(pick(['Toot toot! Tugboat!', 'Toot toot!']), 'tug', 2); break;
+    case 'whale': spout(o); o.act = 1; chat(pick(['Whoosh! The whale says hi!', 'Big splash, whale!', 'Whale spout!']), 'whale', 2); break;
+    case 'turtle': o.act = 1.4; o.peek = true; SFX.bonk(); chat('Turtle hides!', 'turtle', 2); break;
+    case 'frog': SFX.boing(); o.vy = -G * (wet ? 0.6 : 0.5); o.vx = ((L.innerL + L.innerR) / 2 - o.x) * 0.5 + rnd(-U * 2, U * 2); o.vr = rnd(-4, 4); chat(pick(['Ribbit! Jump, frog!', 'Ribbit ribbit!', 'Boing!']), 'frog', 2); break;
+  }
+}
+function spout(o){
+  var x0 = o.x + o.dir * o.r * 0.15, y0 = o.y - o.r * 0.6;
+  var target = plants[0], best = 1e9;
+  plants.forEach(function(p){ var need = p.bloomed ? 1.5 + p.flowers * 0.5 + Math.random() : p.g; var d = need * 1000 + Math.abs(p.x - x0) * 0.4; if (d < best){ best = d; target = p; } });
+  var topY = plantTop(target), apex = Math.max(L.top + U * 0.3, Math.min(topY - U * 0.5, y0 - U * 2));
+  var vy0 = -Math.sqrt(2 * G * Math.max(U, y0 - apex));
+  var tt = -vy0 / G + Math.sqrt(2 * Math.max(4, topY + U * 0.4 - apex) / G);
+  var vx0 = clamp((target.x - x0) / tt, -G, G);
+  for (var n = 0; n < 34; n++) drop(x0 + rnd(-3, 3), y0, vx0 * rnd(0.85, 1.15) + rnd(-25, 25), vy0 * rnd(0.82, 1.05), n * 0.012);
+  SFX.spout();
+}
+function hitR(o){ return Math.max(o.r * 1.25, 30); }
+function findToy(x, y){
+  var best = null, bd = 1e9;
+  for (var i = toys.length - 1; i >= 0; i--){
+    var o = toys[i]; if (o.held) continue;
+    var cy = o.kind === 'sail' ? o.y - o.r * 0.25 : o.y;
+    var d = Math.hypot(x - o.x, y - cy);
+    if (d < hitR(o) && d < bd){ best = o; bd = d; }
+  }
+  return best;
+}
+function startGrab(e, o, x, y){
+  o.held = true; o.vx = 0; o.vy = 0; o.vr = 0;
+  grabs.set(e.pointerId, {o:o, sx:x, sy:y, x:x, y:y, dx:o.x - x, dy:o.y - y, moved:false, t0:t, hist:[]});
+  try { cv.setPointerCapture(e.pointerId); } catch (er) {}
+  // what a finger holds draws on top
+  toys.splice(toys.indexOf(o), 1); toys.push(o);
+  SFX.grab();
+}
+function endGrab(id){
+  var g = grabs.get(id);
+  if (!g) return;
+  grabs.delete(id);
+  var o = g.o;
+  o.held = false;
+  if (!g.moved && t - g.t0 < 0.4){ o.vx = 0; o.vy = 0; react(o); return; }
+  // throw with the speed the finger had over the last moment, so a flick flies and a push drifts
+  var h = g.hist, now = h.length ? h[h.length - 1] : null, then = null;
+  for (var i = h.length - 1; i >= 0; i--){ then = h[i]; if (now.t - h[i].t >= 0.08) break; }
+  var vx = 0, vy = 0;
+  if (now && then && now.t - then.t > 0.004){ vx = (now.x - then.x) / (now.t - then.t); vy = (now.y - then.y) / (now.t - then.t); }
+  if (now && t - now.t > 0.12){ vx = 0; vy = 0; } // finger had stopped before letting go
+  var sp = Math.hypot(vx, vy), cap = G * 1.45;
+  if (sp > cap){ vx *= cap / sp; vy *= cap / sp; sp = cap; }
+  o.vx = vx; o.vy = vy; o.vr = clamp(vx * 0.006, -14, 14) + rnd(-1, 1);
+  o.inside = o.y > L.rimY - L.lip - o.r && inTubX(o.x);
+  if (sp > G * 0.5){ SFX.whoosh(); chat(pick(['Wheee!', 'Whoosh!', 'Up it goes!', 'Fly, fly!']), 'throw', 3); }
+  else if (sp > 250) tone(420, 0.18, {to:300, vol:0.07, type:'triangle'});
+}
+function dropGrabs(){ grabs.forEach(function(g, id){ endGrab(id); }); }
+
+function holdStep(dt){
+  grabs.forEach(function(g){
+    var o = g.o;
+    var tx = clamp(g.x + g.dx, o.r * 0.7, W - o.r * 0.7), ty = clamp(g.y + g.dy, o.r * 0.7, L.floorY - o.r * 0.75);
+    if (ty + o.r * 0.3 > L.rimY - L.lip) tx = clamp(tx, L.innerL + o.r * 0.85, L.innerR - o.r * 0.85);
+    var nvx = (tx - o.x) / dt, nvy = (ty - o.y) / dt;
+    o.vx = lerp(o.vx, nvx, 0.5); o.vy = lerp(o.vy, nvy, 0.5);
+    o.x = tx; o.y = ty;
+    var sy = surfAt(o.x), nowIn = hasWater() && inTubX(o.x) && o.y + o.r * 0.3 > sy;
+    if (nowIn !== o.inW && Math.abs(o.vy) > 300){ splash(o.x, sy, Math.abs(o.vy) * 0.6); SFX.plop(); }
+    o.inW = nowIn; if (nowIn) o.wet = 1;
+    o.inside = o.y > L.rimY - L.lip - o.r && inTubX(o.x);
+    g.hist.push({t:t, x:tx, y:ty}); if (g.hist.length > 12) g.hist.shift();
+    o.rot *= Math.exp(-6 * dt); o.vr = 0;
+  });
+}
+
+function stepToy(o, dt){
+  if (o.held) return;
+  var water = hasWater() && inTubX(o.x);
+  var sy = surfAt(o.x), eq = sy - o.r * o.fl;
+  var sub = water ? clamp((o.y - (eq - o.r * 0.6)) / (o.r * 0.6), 0, 8) : 0;
+  var ay = G, kx = 0.12, ky = 0.12;
+  if (sub > 0){
+    ay = G - G * Math.min(sub, 5);
+    var imm = Math.min(1, sub);
+    kx = lerp(0.12, 1.1, imm); ky = lerp(0.12, 3.2, imm);
+    o.wet = 1;
+    if (swirl > 0.02){
+      o.vx += (L.drainX - o.x) * 7 * swirl * dt;
+      o.vr += swirl * 2.4 * dt * (o.x < L.drainX ? 1 : -1);
+    }
+  } else o.wet = Math.max(0, o.wet - dt * 0.25);
+  o.vy += ay * dt;
+  o.vx *= Math.exp(-kx * dt); o.vy *= Math.exp(-ky * dt);
+  o.x += o.vx * dt; o.y += o.vy * dt;
+
+  // splashing in, and bursting out
+  sy = surfAt(o.x);
+  var nowIn = hasWater() && inTubX(o.x) && o.y + o.r * 0.3 > sy;
+  if (nowIn && !o.inW && o.vy > 220){
+    var hard = o.vy;
+    o.vy *= 0.55; o.vx *= 0.8;
+    splash(o.x, sy, hard);
+    if (hard > 650){ SFX.splash(); chat(pick(['Splash!', 'Splish splash!', 'Big splash!']), 'splash', 4); } else SFX.plop();
+  } else if (!nowIn && o.inW && o.vy < -400 && hasWater() && inTubX(o.x)){
+    for (var j = 0; j < 5; j++) drop(o.x + rnd(-o.r * 0.5, o.r * 0.5), sy, rnd(-90, 90), o.vy * rnd(0.3, 0.6));
+  }
+  o.inW = nowIn;
+
+  // tub walls inside the tub, screen edges outside it
+  var rimTop = L.rimY - L.lip;
+  if (o.inside && o.y < rimTop - o.r * 1.05) o.inside = false;
+  if (!o.inside && o.y > rimTop - o.r * 0.7){
+    if (o.x > L.innerL + o.r * 0.3 && o.x < L.innerR - o.r * 0.3) o.inside = true;
+    else if (o.x > L.outerL - o.r * 0.4 && o.x < L.outerR + o.r * 0.4){
+      // landed on the rim: slide back into the water
+      o.y = rimTop - o.r * 0.7; if (o.vy > 0){ bump(o, o.vy); o.vy = -o.vy * 0.3; }
+      o.vx += (o.x < (L.innerL + L.innerR) / 2 ? 1 : -1) * G * 0.7 * dt; o.vx *= Math.exp(-2 * dt);
+    }
+  }
+  if (o.inside){
+    var lo = L.innerL + o.r * 0.85, hi = L.innerR - o.r * 0.85;
+    if (o.x < lo){ o.x = lo; if (o.vx < 0){ bump(o, -o.vx); o.vx = -o.vx * 0.45; } }
+    if (o.x > hi){ o.x = hi; if (o.vx > 0){ bump(o, o.vx); o.vx = -o.vx * 0.45; } }
+    var fl = L.floorY - o.r * 0.75;
+    if (o.y > fl){ o.y = fl; if (o.vy > 0){ if (!water) bump(o, o.vy); o.vy = -o.vy * 0.3; } o.vx *= Math.exp(-3 * dt); }
+  } else {
+    if (o.x < o.r * 0.8){ o.x = o.r * 0.8; if (o.vx < 0){ bump(o, -o.vx); o.vx = -o.vx * 0.5; } }
+    if (o.x > W - o.r * 0.8){ o.x = W - o.r * 0.8; if (o.vx > 0){ bump(o, o.vx); o.vx = -o.vx * 0.5; } }
+    var gfl = L.bottom - o.r * 0.8;
+    if (o.y > gfl){
+      // fell beside the tub: rest a moment, then hop back in
+      o.y = gfl; if (o.vy > 0){ bump(o, o.vy); o.vy = -o.vy * 0.3; } o.vx *= Math.exp(-5 * dt);
+      o.outT += dt;
+      if (o.outT > 0.6){ o.outT = 0; var side = o.x < (L.innerL + L.innerR) / 2; hop(o, side ? lerp(L.innerL, L.innerR, rnd(0.15, 0.35)) : lerp(L.innerL, L.innerR, rnd(0.65, 0.85))); SFX.boing(); chat('Boing! Back in the bath!', 'back', 6); }
+    }
+  }
+  if (o.y < o.r * 0.7){ o.y = o.r * 0.7; if (o.vy < 0){ o.vy = -o.vy * 0.5; if (o.vy > 300) SFX.boing(); } }
+
+  // spin with a throw; float upright in the water; sit upright on the floor
+  if (sub > 0.2 || (o.inside && o.y >= L.floorY - o.r * 0.76)){
+    var slope = sub > 0.2 ? (surfAt(o.x + o.r) - surfAt(o.x - o.r)) / (2 * o.r) : 0;
+    var target = Math.atan(slope) * 0.8;
+    o.rot = wrapA(o.rot);
+    o.vr += (-(o.rot - target) * 26 - o.vr * 5) * dt;
+  } else o.vr *= Math.exp(-0.4 * dt);
+  o.rot += o.vr * dt;
+  if (Math.abs(o.vx) > 90 && swirl < 0.1) o.dir = o.vx > 0 ? 1 : -1;
+}
+function collide(){
+  for (var i = 0; i < toys.length; i++){
+    for (var j = i + 1; j < toys.length; j++){
+      var a = toys[i], b = toys[j];
+      if (a.held && b.held) continue;
+      var dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = (a.r + b.r) * 0.88;
+      if (d >= min || d < 0.001) continue;
+      var nx = dx / d, ny = dy / d, over = min - d;
+      var ma = a.held ? 0 : 1 / (a.r * a.r), mb = b.held ? 0 : 1 / (b.r * b.r), sum = ma + mb;
+      a.x -= nx * over * ma / sum; a.y -= ny * over * ma / sum;
+      b.x += nx * over * mb / sum; b.y += ny * over * mb / sum;
+      var rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+      if (rel < 0){
+        var jj = -(1 + 0.45) * rel / sum;
+        a.vx -= jj * ma * nx; a.vy -= jj * ma * ny;
+        b.vx += jj * mb * nx; b.vy += jj * mb * ny;
+        if (-rel > 380 && a.cd <= 0 && b.cd <= 0){ SFX.bonk(); a.sq = b.sq = 0.7; a.cd = b.cd = 0.25; }
+      }
+    }
+  }
+}
+
+/* ---------- input ---------- */
+function tapEmpty(x, y){
+  if (underWater(x, y)){
+    ripple(x, U * 6 * (y - surfAt(x) < U * 1.5 ? 1 : 0.4));
+    for (var k = 0; k < 6; k++) addSub(x + rnd(-U * 0.3, U * 0.3), y + rnd(-U * 0.2, U * 0.2), U * rnd(0.06, 0.16));
+    if (y - surfAt(x) < U) for (var j = 0; j < 6; j++) drop(x + rnd(-U * 0.3, U * 0.3), surfAt(x), rnd(-120, 120), -rnd(250, 520));
+    if (soapy > 0) addFoam(x, U * rnd(0.2, 0.32));
+    SFX.blub(); SFX.bubble(0.08);
+    chat(pick(['Splish!', 'Splash!', 'Blub blub!']), 'water', 6);
+  } else {
+    for (var i = 0; i < 3; i++) addBubble(x + rnd(-U * 0.3, U * 0.3), y + rnd(-U * 0.3, U * 0.3), U * rnd(0.22, 0.48), rnd(-70, 70), rnd(-90, -20));
+    SFX.bubble(); SFX.bubble(0.07); SFX.bubble(0.15);
+    chat(pick(['Bubbles!', 'Look at the bubbles!', 'Bubbles, bubbles!']), 'bub', 7);
+  }
+}
+function propTap(x, y){
+  var i, f, p;
+  for (i = flies.length - 1; i >= 0; i--){ f = flies[i]; if (Math.hypot(x - f.x, y - f.y) < Math.max(U * 0.6, 30)){ flutter(f); SFX.note(); chat(pick(['A butterfly!', 'Flutter flutter!', 'Hello, butterfly!']), 'fly', 3); return true; } }
+  if (hitFaucet(x, y)){ startPour(3.2); chat(pick(['Water on!', 'Turn on the tap!', 'Drip drop!']), 'tap', 4); return true; }
+  if (hitBottle(x, y)){ squeezeSoap(); return true; }
+  if (hitPlug(x, y)){ pullPlug(); return true; }
+  for (i = 0; i < plants.length; i++){
+    p = plants[i];
+    if (inBox(plantBox(p), x, y)){
+      p.wig = 1; SFX.rustle();
+      if (p.bloomed){ SFX.note(); sparks(p.x, plantTop(p), 8, ['#fff7b0', '#ffd6f2', p.col], 120); chat(pick(['A ' + p.name + '!', 'Pretty ' + p.name + '!', 'The ' + p.name + ' says hi!']), 'plant' + i, 3); waterPlant(p, 0.12); }
+      else { waterPlant(p, 0.12); sparks(p.x, plantTop(p), 5, ['#bff5c8', '#ffffff'], 90); chat(pick(['Grow, little ' + p.name + '!', 'Splash it with water!', 'It is growing!']), 'plant' + i, 3); }
+      return true;
+    }
+  }
+  return false;
+}
+function findBubble(x, y){
+  var best = null, bd = 1e9;
+  for (var i = 0; i < bubbles.length; i++){ var b = bubbles[i], d = Math.hypot(x - b.x, y - b.y); if (d < b.r + 14 && d < bd){ best = b; bd = d; } }
+  return best;
+}
+function findFoam(x, y){
+  if (!hasWater()) return null;
+  for (var i = 0; i < foam.length; i++){ var f = foam[i]; if (Math.abs(x - f.x) < f.s * 1.3 + 6 && Math.abs(y - (surfAt(f.x) - f.s * 0.2)) < f.s + 10) return f; }
+  return null;
+}
+
+cv.addEventListener('pointerdown', function(e){
+  if (e.cancelable) e.preventDefault();
+  initAudio(); wake();
+  var x = e.clientX, y = e.clientY;
+  idleT = 0;
+  if (!started){ started = true; say('Bubble bath time!'); }
+  var b = findBubble(x, y);
+  if (b){ popBubble(b); return; }
+  var o = findToy(x, y);
+  if (o){ startGrab(e, o, x, y); return; }
+  if (propTap(x, y)) return;
+  var f = findFoam(x, y);
+  if (f){
+    foam.splice(foam.indexOf(f), 1);
+    for (var k = 0; k < 4; k++) addBubble(f.x + rnd(-f.s, f.s), surfAt(f.x) - f.s, U * rnd(0.16, 0.3), rnd(-60, 60), -rnd(60, 140));
+    SFX.pop(f.s); SFX.bubble(0.06);
+    chat(pick(['Puff! Bubbles!', 'Fluffy bubbles!']), 'foam', 6);
+    return;
+  }
+  tapEmpty(x, y);
+  stirs.set(e.pointerId, {x:x, y:y, px:x, py:y, emit:0});
+  try { cv.setPointerCapture(e.pointerId); } catch (er) {}
+}, {passive:false});
+cv.addEventListener('pointermove', function(e){
+  var g = grabs.get(e.pointerId);
+  if (g){
+    g.x = e.clientX; g.y = e.clientY;
+    if (!g.moved && Math.hypot(g.x - g.sx, g.y - g.sy) > 10) g.moved = true;
+    return;
+  }
+  var s = stirs.get(e.pointerId);
+  if (s){ s.x = e.clientX; s.y = e.clientY; }
+}, {passive:true});
+function endPointer(e){
+  if (grabs.has(e.pointerId)){ endGrab(e.pointerId); return; }
+  stirs.delete(e.pointerId);
+}
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+cv.addEventListener('lostpointercapture', endPointer);
+cv.addEventListener('touchstart', function(e){ if (e.cancelable) e.preventDefault(); }, {passive:false});
+document.addEventListener('touchmove', function(e){ if (e.cancelable) e.preventDefault(); }, {passive:false});
+['gesturestart','gesturechange','gestureend','dblclick','contextmenu'].forEach(function(ev){
+  document.addEventListener(ev, function(e){ if (e.cancelable) e.preventDefault(); }, {passive:false});
+});
+document.addEventListener('visibilitychange', function(){
+  if (document.visibilityState === 'visible'){ if (AC && AC.resume) AC.resume(); wake(); last = performance.now(); }
+  else { if (AC && AC.suspend) AC.suspend(); }
+});
+window.addEventListener('blur', function(){ dropGrabs(); stirs.clear(); });
+
+// a finger dragged through the water stirs it; dragged through the air it blows a stream of bubbles
+function stirStep(dt){
+  stirs.forEach(function(s){
+    var fvx = (s.x - s.px) / dt, fvy = (s.y - s.py) / dt, moved = Math.hypot(s.x - s.px, s.y - s.py);
+    s.px = s.x; s.py = s.y;
+    if (moved < 0.5) return;
+    s.emit -= dt;
+    if (underWater(s.x, s.y)){
+      ripple(s.x, clamp(fvy * 0.03 + Math.abs(fvx) * 0.015, -60, 60));
+      toys.forEach(function(o){
+        if (o.held) return;
+        var d = Math.hypot(o.x - s.x, o.y - s.y);
+        if (d < U * 1.4){ var k = (1 - d / (U * 1.4)) * 0.25; o.vx += (fvx - o.vx) * k; o.vy += (fvy - o.vy) * k * 0.5; }
+      });
+      foam.forEach(function(f){ if (Math.abs(f.x - s.x) < U * 1.2 && s.y - surfAt(s.x) < U * 1.5) f.vx += fvx * 0.08; });
+      if (s.emit <= 0){ s.emit = 0.06; addSub(s.x + rnd(-6, 6), s.y + rnd(-6, 6), U * rnd(0.05, 0.12)); if (Math.random() < 0.25) SFX.blub(); }
+    } else {
+      if (s.emit <= 0){
+        s.emit = 0.07;
+        addBubble(s.x + rnd(-6, 6), s.y + rnd(-6, 6), U * rnd(0.18, 0.4), fvx * 0.15 + rnd(-30, 30), fvy * 0.15 - rnd(20, 60));
+        if (Math.random() < 0.35) SFX.bubble();
+      }
+      for (var i = bubbles.length - 1; i >= 0; i--){ var b = bubbles[i]; if (b.age > 0.6 && Math.hypot(b.x - s.x, b.y - s.y) < b.r + 10) popBubble(b, Math.random() < 0.6); }
+    }
+  });
+}
+
+/* ---------- top bar ---------- */
+var soundBtn = document.getElementById('soundBtn'), fsBtn = document.getElementById('fsBtn');
+function setSound(on){
+  settings.sound = on; save(); if (AC) applyVolumes();
+  soundBtn.setAttribute('aria-pressed', String(on));
+  soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+  if (!on) hush();
+}
+setSound(settings.sound);
+soundBtn.addEventListener('click', function(){ initAudio(); wake(); setSound(!settings.sound); if (settings.sound){ SFX.sparkle(); say('Sound on!'); } });
+// ---------- Full screen ----------
+var fsOk = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+if (!fsOk) fsBtn.hidden = true;
+fsBtn.addEventListener('click', function(){
+  initAudio(); wake();
+  var el = document.documentElement;
+  try {
+    if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else if (el.requestFullscreen) el.requestFullscreen().catch(function(){});
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+  } catch (e) {}
+});
+['fullscreenchange', 'webkitfullscreenchange'].forEach(function(ev){
+  document.addEventListener(ev, function(){
+    var on = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+    setTimeout(resize, 120);
+  });
+});
+
+/* ---------- update ---------- */
+function update(dt){
+  t += dt; idleT += dt; hintT += dt;
+  if (plipCd > 0) plipCd -= dt;
+  waveStep(dt);
+  if (hasWater()) wv[Math.floor(Math.random() * NW)] += rnd(-1, 1) * 600 * dt;
+
+  // the tub: draining, empty, filling
+  stateT += dt;
+  var pouring = pourT > 0 || autoPour;
+  if (pourT > 0) pourT -= dt;
+  if (tubState === 'draining'){
+    swirl = Math.min(1, swirl + dt * 0.8);
+    level -= 0.13 * dt;
+    glugT -= dt; if (glugT <= 0){ glugT = rnd(0.3, 0.6); SFX.glug(); }
+    if (stateT > 3.2) chat('Round and round it goes!', 'round', 12);
+    if (level <= 0){ level = 0; tubState = 'empty'; stateT = 0; say('All gone! Bye bye, water!'); }
+  } else swirl = Math.max(0, swirl - dt * 1.5);
+  if (tubState === 'empty' && (stateT > 2.4 || pourT > 0)) putPlug();
+  if (pouring && level < 1) level = Math.min(1, level + 0.15 * dt);
+  if (tubState === 'filling' && level >= 1){ tubState = 'full'; stateT = 0; autoPour = false; chat('Ready! Splish splash!', 'ready', 5); }
+  plugOut += ((tubState === 'draining' || tubState === 'empty' ? 1 : 0) - plugOut) * Math.min(1, dt * 6);
+  knobRot += ((pouring ? 1.3 : 0) - knobRot) * Math.min(1, dt * 8);
+  if (pouring){
+    var sx = L.streamX + Math.sin(t * 9) * U * 0.04, sy = surfAt(sx);
+    if (hasWater()){
+      wv[Math.round(clamp(colAt(sx), 0, NW - 1))] += 260 * dt;
+      pourBub -= dt; if (pourBub <= 0){ pourBub = 0.05; addSub(sx + rnd(-U * 0.2, U * 0.2), sy + U * rnd(0.2, 0.8), U * rnd(0.05, 0.12)); }
+      pourFoam -= dt; if (pourFoam <= 0 && (soapy > 0 || tubState === 'filling')){ pourFoam = 0.14; addFoam(sx + rnd(-U * 0.4, U * 0.4), U * rnd(0.2, 0.36)); foam[foam.length - 1].vx = rnd(-90, 90); }
+    }
+    if (Math.random() < dt * 14) drop(sx, sy, rnd(-120, 120), -rnd(100, 260));
+    pourSnd -= dt; if (pourSnd <= 0){ pourSnd = 0.24; SFX.pour(); }
+  }
+  bottleSq *= Math.exp(-6 * dt); faucetWig *= Math.exp(-4 * dt);
+  if (soapy > 0) soapy -= dt;
+
+  // toys
+  holdStep(dt);
+  var steps = 2, h = dt / steps;
+  for (var s = 0; s < steps; s++){
+    for (var i = 0; i < toys.length; i++){
+      var o = toys[i];
+      if (o.cd > 0) o.cd -= h;
+      stepToy(o, h);
+    }
+    collide();
+  }
+  for (i = 0; i < toys.length; i++){
+    o = toys[i];
+    o.sq *= Math.exp(-7 * dt);
+    o.blink -= dt; if (o.blink < -0.12) o.blink = rnd(2, 5);
+    if (o.act > 0){ o.act -= dt; if (o.act <= 0 && o.kind === 'turtle' && o.peek){ o.peek = false; SFX.giggle(); chat('Peekaboo!', 'peek', 2); } }
+    var sp = Math.hypot(o.vx, o.vy);
+    // a fast toy pops the bubbles it hits and shakes the flowers it brushes
+    if (sp > 220){
+      for (var bi = bubbles.length - 1; bi >= 0; bi--){ var bb = bubbles[bi]; if (Math.hypot(bb.x - o.x, bb.y - o.y) < bb.r + o.r * 0.8) popBubble(bb, Math.random() < 0.5); }
+      for (var pi = 0; pi < plants.length; pi++){
+        var p = plants[pi];
+        if (p.cd <= 0 && inBox(plantBox(p), o.x, o.y)){
+          p.cd = 0.6; p.wig = 1; SFX.rustle();
+          if (o.wet > 0.2){ waterPlant(p, 0.1); for (var dk = 0; dk < 6; dk++) drop(o.x + rnd(-o.r, o.r) * 0.5, o.y, rnd(-80, 80), rnd(-60, 30)); }
+        }
+      }
+      flies.forEach(function(f){ if (f.flut < 0.3 && Math.hypot(f.x - o.x, f.y - o.y) < o.r + U * 0.8) flutter(f); });
+    }
+  }
+
+  // foam rides the surface, gets pushed by the toys and sucked down the drain
+  for (i = foam.length - 1; i >= 0; i--){
+    var f = foam[i];
+    f.k = Math.min(1, f.k + dt * 3);
+    if (!hasWater()){ f.s *= Math.exp(-3 * dt); if (f.s < 2){ foam.splice(i, 1); } continue; }
+    f.vx *= Math.exp(-1.2 * dt);
+    f.vx += Math.sin(t * 0.7 + f.ph) * 6 * dt;
+    for (var ti = 0; ti < toys.length; ti++){
+      var to = toys[ti], ds = Math.abs(to.y - surfAt(to.x));
+      if (ds < to.r * 1.2){ var dx = f.x - to.x, reach = to.r + f.s * 0.8; if (Math.abs(dx) < reach){ f.vx += (dx > 0 ? 1 : -1) * (reach - Math.abs(dx)) * 8 * dt * 10 + to.vx * 0.05; } }
+    }
+    if (swirl > 0.02){
+      f.vx += (L.drainX - f.x) * 3 * swirl * dt;
+      if (Math.abs(f.x - L.drainX) < U * 0.7 && swirl > 0.3){ f.s *= Math.exp(-1.6 * dt); if (f.s < 3){ foam.splice(i, 1); continue; } }
+    }
+    f.x += clamp(f.vx, -400, 400) * dt;
+    if (f.x < L.innerL + f.s){ f.x = L.innerL + f.s; f.vx = Math.abs(f.vx) * 0.5; }
+    if (f.x > L.innerR - f.s){ f.x = L.innerR - f.s; f.vx = -Math.abs(f.vx) * 0.5; }
+  }
+
+  // bubbles under the water rise and join the suds
+  for (i = subs.length - 1; i >= 0; i--){
+    var sb = subs[i];
+    sb.vy += (-(110 + sb.r * 8) - sb.vy) * 2 * dt;
+    sb.y += sb.vy * dt; sb.x += Math.sin(t * 5 + sb.ph) * 20 * dt;
+    if (!hasWater() || sb.y < surfAt(sb.x) + sb.r * 0.5 || !inTubX(sb.x)){
+      subs.splice(i, 1);
+      if (hasWater() && Math.random() < 0.2) addFoam(sb.x, U * rnd(0.12, 0.22));
+      else if (Math.random() < 0.15 && plipCd <= 0){ plipCd = 0.12; SFX.blub(); }
+    }
+  }
+
+  // bubbles in the air float up and wobble
+  for (i = bubbles.length - 1; i >= 0; i--){
+    var b = bubbles[i];
+    b.age += dt;
+    b.vy += (-45 - b.vy) * 0.8 * dt;
+    b.vx += Math.sin(t * 1.6 + b.ph) * 30 * dt; b.vx *= Math.exp(-0.8 * dt);
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    if (b.x < b.r){ b.x = b.r; b.vx = Math.abs(b.vx); }
+    if (b.x > W - b.r){ b.x = W - b.r; b.vx = -Math.abs(b.vx); }
+    if (underWater(b.x, b.y + b.r)) b.vy = Math.min(b.vy, -120);
+    if (b.y < -b.r) bubbles.splice(i, 1);
+    else if (b.age > b.life) popBubble(b, b.y < L.top);
+  }
+
+  // drops, rings, sparkles, puffs and the soap blob
+  for (i = parts.length - 1; i >= 0; i--){
+    var q = parts[i];
+    if (q.delay > 0){ q.delay -= dt; continue; }
+    q.life -= dt;
+    if (q.life <= 0){ parts.splice(i, 1); continue; }
+    if (q.kind === 'drop' || q.kind === 'blob'){
+      q.vy += G * dt; q.x += q.vx * dt; q.y += q.vy * dt;
+      if (q.kind === 'drop' && q.vy > 0){
+        var hitP = false;
+        for (var pj = 0; pj < plants.length; pj++){
+          if (inBox(plantBox(plants[pj]), q.x, q.y)){
+            waterPlant(plants[pj], 0.02); hitP = true;
+            if (plipCd <= 0){ plipCd = 0.08; SFX.plip(); }
+            if (Math.random() < 0.3) addP({kind:'spark', x:q.x, y:q.y, vx:rnd(-40, 40), vy:-rnd(20, 60), life:0.5, max:0.5, size:U * 0.08, col:'#bff5ff'});
+            break;
+          }
+        }
+        if (hitP){ parts.splice(i, 1); continue; }
+      }
+      if (q.vy > 0 && hasWater() && inTubX(q.x) && q.y > surfAt(q.x)){
+        if (q.kind === 'blob'){
+          for (var fk = 0; fk < 10; fk++){ addFoam(q.x + rnd(-U, U), U * rnd(0.22, 0.4)); if (foam.length) foam[foam.length - 1].vx = rnd(-120, 120); }
+          ripple(q.x, 200); SFX.plop(); SFX.bubble(0.1); SFX.bubble(0.2);
+        } else ripple(q.x, 25);
+        parts.splice(i, 1); continue;
+      }
+      if (q.y > (inTubX(q.x) ? L.floorY : L.bottom)){ parts.splice(i, 1); continue; }
+    } else if (q.kind === 'spark'){ q.vy += 200 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= Math.exp(-2 * dt); }
+    else if (q.kind === 'puff'){ q.x += q.vx * dt; q.y += q.vy * dt; q.size += U * 0.25 * dt; }
+  }
+
+  // the garden
+  for (i = 0; i < plants.length; i++){
+    p = plants[i];
+    p.g += (p.gT - p.g) * Math.min(1, dt * 1.5);
+    if (!p.bloomed && p.gT >= 1 && p.g > 0.985) bloomPlant(p);
+    if (p.bloomed) p.bloom = Math.min(1, p.bloom + dt * 1.4);
+    p.wig *= Math.exp(-3 * dt); p.happy *= Math.exp(-1.2 * dt); if (p.cd > 0) p.cd -= dt;
+  }
+  for (i = 0; i < flies.length; i++){
+    var fl = flies[i];
+    fl.retT -= dt;
+    if (fl.retT <= 0 || Math.hypot(fl.tx - fl.x, fl.ty - fl.y) < U * 0.5){
+      fl.retT = rnd(2, 4);
+      fl.tx = rnd(Math.max(U, L.outerL), Math.min(W - U, L.outerR));
+      fl.ty = rnd(L.top + U * 0.6, Math.max(L.top + U, L.rimY - U * 0.8));
+    }
+    fl.vx += ((fl.tx - fl.x) * 1.2 - fl.vx * 0.9) * dt + Math.sin(t * 3 + fl.ph) * 40 * dt;
+    fl.vy += ((fl.ty - fl.y) * 1.2 - fl.vy * 0.9) * dt + Math.cos(t * 4 + fl.ph) * 60 * dt;
+    fl.x += fl.vx * dt; fl.y += fl.vy * dt;
+    fl.x = clamp(fl.x, 10, W - 10); fl.y = clamp(fl.y, L.top * 0.5, H - 20);
+    fl.flut *= Math.exp(-1.5 * dt);
+  }
+
+  stirStep(dt);
+
+  // little things so the bath never sits still
+  ambT -= dt;
+  if (ambT <= 0){
+    ambT = rnd(1.2, 2.4);
+    if (foam.length && hasWater()){ var af = pick(foam); addBubble(af.x, surfAt(af.x) - af.s, U * rnd(0.16, 0.28), rnd(-15, 15), -rnd(30, 50)); }
+  }
+  if (idleT > 16 && tubState === 'full'){
+    idleT = 8;
+    var it = pick(toys);
+    if (!it.held && it.inW){ it.vy = -G * 0.2; it.sq = 1; if (it.kind === 'duck' || it.kind === 'baby') SFX.squeak(); else SFX.bubble(); }
+    if (started) chat(HINTS[hintIx % HINTS.length] + '!', 'idle', 20);
+  }
+  if (tubState === 'draining') setHint('Round and round it goes');
+  else if (tubState === 'empty') setHint('Bye bye, water');
+  else if (tubState === 'filling') setHint('Here comes the water');
+  else {
+    if (hintT > 14){ hintT = 0; hintIx++; }
+    setHint(HINTS[hintIx % HINTS.length]);
+  }
+  musicTick();
+}
+
+/* ---------- drawing helpers ---------- */
+function circ(x, y, r){ ctx.beginPath(); ctx.arc(x, y, Math.max(0.01, r), 0, TAU); ctx.fill(); }
+function ell(x, y, rx, ry, rot){ ctx.beginPath(); ctx.ellipse(x, y, Math.max(0.01, rx), Math.max(0.01, ry), rot || 0, 0, TAU); ctx.fill(); }
+function rrect(x, y, w, h, r){ r = Math.max(0, Math.min(r, w / 2, h / 2)); ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function tubPath(x0, y0, x1, y1, r){ ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y1 - r); ctx.quadraticCurveTo(x1, y1, x1 - r, y1); ctx.lineTo(x0 + r, y1); ctx.quadraticCurveTo(x0, y1, x0, y1 - r); ctx.closePath(); }
+function eye(x, y, s, shut){
+  if (shut){ ctx.strokeStyle = '#2b1d16'; ctx.lineWidth = s * 0.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - s, y); ctx.quadraticCurveTo(x, y + s * 0.6, x + s, y); ctx.stroke(); return; }
+  ctx.fillStyle = '#2b1d16'; ell(x, y, s, s * 1.15); ctx.fillStyle = '#fff'; circ(x + s * 0.35, y - s * 0.4, s * 0.38);
+}
+function smile(x, y, w, lw){ ctx.strokeStyle = '#2b1d16'; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x, y + w * 0.9, x + w, y); ctx.stroke(); }
+function blush(x, y, s){ ctx.fillStyle = 'rgba(255,130,150,0.5)'; ell(x, y, s, s * 0.6); }
+
+/* ---------- the bathroom ---------- */
+var TILE_COLS = ['#ffd6e6', '#d4f5df', '#fff1b8', '#e3dbff'];
+function drawWall(){
+  var gr = ctx.createLinearGradient(0, 0, 0, L.bottom);
+  gr.addColorStop(0, '#c9eef8'); gr.addColorStop(1, '#eaf9fd');
+  ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+  var ts = clamp(U * 1.2, 30, 72), nx = Math.ceil(W / ts) + 1, ny = Math.ceil(L.bottom / ts) + 1, i, j;
+  for (i = 0; i < nx; i++) for (j = 0; j < ny; j++){
+    var hv = hash(i, j);
+    if (hv < 0.08){
+      ctx.fillStyle = TILE_COLS[Math.floor(hv * 50) % 4]; ctx.fillRect(i * ts + 1, j * ts + 1, ts - 2, ts - 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.7)'; circ(i * ts + ts * 0.5, j * ts + ts * 0.5, ts * 0.16);
+    }
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (i = 0; i < nx; i++){ ctx.moveTo(i * ts, 0); ctx.lineTo(i * ts, L.bottom); }
+  for (j = 0; j < ny; j++){ ctx.moveTo(0, j * ts); ctx.lineTo(W, j * ts); }
+  ctx.stroke();
+  // hanging leaves in the corners, for the garden
+  drawVine(W * 0.02, 1); drawVine(W * 0.98, -1);
+  // floor and bath mat
+  var fy = L.tubBottom + L.feetH * 0.5;
+  ctx.fillStyle = '#ffd9e6'; ctx.fillRect(0, fy, W, H - fy);
+  ctx.fillStyle = '#f7c3d6'; ctx.fillRect(0, fy, W, 4);
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  for (var x = -((t * 0) % 40); x < W; x += 40) ctx.fillRect(x, fy + 10, 20, H - fy);
+}
+function drawVine(x0, side){
+  var len = Math.min(L.rimY * 0.55, U * 4), n = 6;
+  ctx.strokeStyle = '#5fbf6a'; ctx.lineWidth = Math.max(2, U * 0.07); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x0, 0);
+  for (var k = 1; k <= 12; k++){ var f = k / 12; ctx.lineTo(x0 + side * Math.sin(f * 3 + t * 0.8) * U * 0.25 * f, f * len); }
+  ctx.stroke();
+  for (k = 1; k <= n; k++){
+    var ff = k / (n + 0.5), lx = x0 + side * Math.sin(ff * 3 + t * 0.8) * U * 0.25 * ff, ly = ff * len, s = k % 2 ? 1 : -1;
+    ctx.fillStyle = k % 2 ? '#7fd36a' : '#5fbf6a';
+    ell(lx + s * U * 0.2, ly, U * 0.22, U * 0.12, s * 0.6);
+  }
+}
+function drawShelf(){
+  var y = L.shelfY, u = U, w = L.shelfR - L.shelfL;
+  ctx.fillStyle = '#c98a4b';
+  [L.shelfL + u * 0.4, L.shelfR - u * 0.4].forEach(function(bx){ ctx.beginPath(); ctx.moveTo(bx - u * 0.12, y); ctx.lineTo(bx + u * 0.12, y); ctx.lineTo(bx, y + u * 0.45); ctx.closePath(); ctx.fill(); });
+  ctx.fillStyle = '#e0a868'; rrect(L.shelfL, y, w, u * 0.2, u * 0.08); ctx.fill();
+  ctx.fillStyle = '#f2c48f'; rrect(L.shelfL, y, w, u * 0.07, u * 0.035); ctx.fill();
+  plants.forEach(drawPlant);
+}
+function flower(kind, col, s, open){
+  var i, a;
+  if (kind === 'tulip'){
+    ctx.fillStyle = col;
+    ell(-s * 0.32, -s * 0.15, s * 0.32, s * 0.55, -0.35 - open * 0.25);
+    ell(s * 0.32, -s * 0.15, s * 0.32, s * 0.55, 0.35 + open * 0.25);
+    ctx.fillStyle = '#ff9fb8'; ell(0, -s * 0.2, s * 0.3, s * 0.6);
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-s * 0.55, -s * 0.1); ctx.quadraticCurveTo(0, s * 0.75, s * 0.55, -s * 0.1); ctx.quadraticCurveTo(0, s * 0.2, -s * 0.55, -s * 0.1); ctx.fill();
+  } else if (kind === 'sunflower'){
+    ctx.fillStyle = '#ffc93c';
+    for (i = 0; i < 12; i++){ a = i * TAU / 12; ell(Math.cos(a) * s * 0.62, Math.sin(a) * s * 0.62, s * 0.34, s * 0.14, a); }
+    ctx.fillStyle = '#8a5a3a'; circ(0, 0, s * 0.45);
+    ctx.fillStyle = '#6b4329'; for (i = 0; i < 7; i++){ a = i * 2.4; circ(Math.cos(a) * s * 0.22, Math.sin(a) * s * 0.22, s * 0.05); }
+    eye(-s * 0.15, -s * 0.06, s * 0.06); eye(s * 0.15, -s * 0.06, s * 0.06); smile(0, s * 0.1, s * 0.12, s * 0.05);
+  } else {
+    ctx.fillStyle = '#ffffff';
+    for (i = 0; i < 10; i++){ a = i * TAU / 10; ell(Math.cos(a) * s * 0.55, Math.sin(a) * s * 0.55, s * 0.36, s * 0.15, a); }
+    ctx.fillStyle = '#e8e4f6'; for (i = 0; i < 10; i += 2){ a = i * TAU / 10; ell(Math.cos(a) * s * 0.6, Math.sin(a) * s * 0.6, s * 0.2, s * 0.06, a); }
+    ctx.fillStyle = '#ffd43b'; circ(0, 0, s * 0.3);
+  }
+}
+function drawPlant(p){
+  var u = U, x = p.x, y = L.shelfY, ph = L.potH, s = L.plantScale;
+  var wig = Math.sin(t * 14) * p.wig * 0.25, hgt = plantH(p), grow = smooth(Math.min(1, p.g));
+  var sway = Math.sin(t * 1.3 + x * 0.01) * u * 0.08 * s + wig * u * 0.6;
+  ctx.save(); ctx.translate(x, y - ph * 0.85);
+  // stem and leaves
+  ctx.strokeStyle = '#4fbf5a'; ctx.lineWidth = Math.max(2, u * 0.1 * s); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(sway * 0.3, -hgt * 0.5, sway, -hgt); ctx.stroke();
+  var lv = [[0.3, -1], [0.5, 1], [0.7, -1]];
+  for (var k = 0; k < 3; k++){
+    var lf = lv[k], show = clamp((grow - k * 0.22) / 0.25, 0, 1);
+    if (show <= 0) continue;
+    var lx = sway * lf[0] * lf[0], ly = -hgt * lf[0];
+    ctx.fillStyle = k % 2 ? '#6fd36a' : '#5fc562';
+    ell(lx + lf[1] * u * 0.28 * s * show, ly, u * 0.3 * s * show, u * 0.13 * s * show, lf[1] * 0.5);
+  }
+  // side branches for extra flowers
+  for (k = 1; k < p.flowers; k++){
+    var sd = k === 1 ? 1 : -1, bx = sway * 0.6 + sd * u * 0.55 * s, by = -hgt * 0.62;
+    ctx.strokeStyle = '#4fbf5a'; ctx.beginPath(); ctx.moveTo(sway * 0.4, -hgt * 0.45); ctx.quadraticCurveTo(bx * 0.6, by, bx, by - u * 0.1 * s); ctx.stroke();
+    ctx.save(); ctx.translate(bx, by - u * 0.1 * s); ctx.rotate(sd * 0.3 + wig); flower(p.kind, p.col, u * 0.3 * Math.max(s, 0.7), 1); ctx.restore();
+  }
+  // bud, then the flower
+  ctx.save(); ctx.translate(sway, -hgt); ctx.rotate(wig * 0.8);
+  if (p.bloomed){ flower(p.kind, p.col, u * 0.44 * Math.max(s, 0.7) * (0.3 + 0.7 * backOut(p.bloom)), p.bloom); }
+  else if (grow > 0.55){
+    var bs = u * 0.2 * s * clamp((grow - 0.55) / 0.4, 0.2, 1);
+    ctx.fillStyle = '#5fc562'; ell(0, bs * 0.3, bs * 0.7, bs * 0.6);
+    ctx.fillStyle = p.kind === 'daisy' ? '#f2f0ff' : p.col; ell(0, -bs * 0.2, bs * 0.55, bs * 0.9);
+  } else { ctx.fillStyle = '#7fd36a'; ell(-u * 0.08 * s, 0, u * 0.12 * s, u * 0.07 * s, -0.5); ell(u * 0.08 * s, 0, u * 0.12 * s, u * 0.07 * s, 0.5); }
+  ctx.restore();
+  ctx.restore();
+  // the pot, with a little face
+  var pw = u * 0.95, bounce = 1 + Math.sin(t * 12) * 0.04 * p.wig;
+  ctx.save(); ctx.translate(x, y); ctx.scale(bounce, 2 - bounce);
+  ctx.fillStyle = p.pot; ctx.beginPath(); ctx.moveTo(-pw * 0.42, -ph * 0.82); ctx.lineTo(pw * 0.42, -ph * 0.82); ctx.lineTo(pw * 0.32, 0); ctx.lineTo(-pw * 0.32, 0); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = p.potDark; rrect(-pw * 0.5, -ph, pw, ph * 0.26, ph * 0.1); ctx.fill();
+  var shut = p.happy > 0.35;
+  eye(-pw * 0.14, -ph * 0.48, u * 0.05, shut); eye(pw * 0.14, -ph * 0.48, u * 0.05, shut);
+  smile(0, -ph * 0.3, u * 0.08 * (1 + p.happy * 0.5), u * 0.035);
+  blush(-pw * 0.25, -ph * 0.33, u * 0.06); blush(pw * 0.25, -ph * 0.33, u * 0.06);
+  ctx.restore();
+}
+function drawFaucet(){
+  var u = U, fx = L.fx, fy = L.fy, wig = Math.sin(t * 30) * faucetWig * u * 0.03;
+  ctx.fillStyle = '#e3e9f4'; ell(fx + u * 0.15, fy, u * 0.48, u * 0.48);
+  ctx.fillStyle = '#c3cfe0'; rrect(L.mouthX, fy - u * 0.18 + wig, fx - L.mouthX + u * 0.15, u * 0.36, u * 0.18); ctx.fill();
+  ctx.fillStyle = '#c3cfe0'; rrect(L.mouthX - u * 0.02, fy - u * 0.18 + wig, u * 0.34, u * 0.56, u * 0.15); ctx.fill();
+  ctx.fillStyle = '#9fb0c8'; ell(L.streamX, fy + u * 0.36 + wig, u * 0.13, u * 0.05);
+  ctx.fillStyle = 'rgba(255,255,255,0.8)'; rrect(L.mouthX + u * 0.2, fy - u * 0.12 + wig, fx - L.mouthX - u * 0.2, u * 0.07, u * 0.035); ctx.fill();
+  // the handle turns while the water runs
+  ctx.save(); ctx.translate(fx + u * 0.15, fy - u * 0.5); ctx.rotate(knobRot + wig * 0.02);
+  ctx.fillStyle = '#c3cfe0'; ctx.fillRect(-u * 0.06, 0, u * 0.12, u * 0.3);
+  ctx.fillStyle = '#ff8fb8';
+  for (var k = 0; k < 4; k++){ var a = k * TAU / 4; circ(Math.cos(a) * u * 0.24, Math.sin(a) * u * 0.24, u * 0.13); }
+  ctx.fillStyle = '#ffd6e6'; circ(0, 0, u * 0.17);
+  ctx.fillStyle = '#ff8fb8'; circ(0, 0, u * 0.07);
+  ctx.restore();
+}
+function drawStream(){
+  if (!(pourT > 0 || autoPour)) return;
+  var u = U, x = L.streamX, y0 = L.streamY, y1 = hasWater() ? surfAt(x) : L.floorY, w = u * 0.17;
+  ctx.fillStyle = 'rgba(190,238,255,0.85)';
+  ctx.beginPath(); ctx.moveTo(x - w * 0.6, y0);
+  for (var k = 0; k <= 8; k++){ var f = k / 8; ctx.lineTo(x - w * (0.6 - f * 0.15) + Math.sin(t * 20 + f * 6) * u * 0.02, lerp(y0, y1, f)); }
+  for (k = 8; k >= 0; k--){ f = k / 8; ctx.lineTo(x + w * (0.6 - f * 0.15) + Math.sin(t * 20 + f * 6) * u * 0.02, lerp(y0, y1, f)); }
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = Math.max(1.5, u * 0.04);
+  ctx.beginPath(); ctx.moveTo(x - w * 0.2, y0); ctx.lineTo(x - w * 0.15 + Math.sin(t * 17) * 2, y1); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.8)'; ell(x, y1, w * 1.6 + Math.sin(t * 25) * 2, w * 0.4);
+}
+function drawTub(){
+  var o = L, cxm = (o.outerL + o.outerR) / 2, tw = o.outerR - o.outerL;
+  ctx.fillStyle = 'rgba(60,40,90,0.12)'; ell(cxm, o.bottom - 2, tw * 0.46, o.feetH * 0.55);
+  [o.outerL + tw * 0.15, o.outerR - tw * 0.15].forEach(function(fx){
+    ctx.fillStyle = '#ffc94d';
+    ctx.beginPath(); ctx.moveTo(fx - U * 0.32, o.tubBottom - 4); ctx.lineTo(fx + U * 0.32, o.tubBottom - 4); ctx.quadraticCurveTo(fx + U * 0.25, o.bottom - o.feetH * 0.4, fx + U * 0.38, o.bottom - 2); ctx.lineTo(fx - U * 0.38, o.bottom - 2); ctx.quadraticCurveTo(fx - U * 0.25, o.bottom - o.feetH * 0.4, fx - U * 0.32, o.tubBottom - 4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#f0a92e'; ell(fx, o.bottom - 3, U * 0.4, U * 0.08);
+  });
+  var gr = ctx.createLinearGradient(0, o.rimY, 0, o.tubBottom);
+  gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#dcecf8');
+  ctx.fillStyle = gr; tubPath(o.outerL, o.rimY - o.lip * 0.4, o.outerR, o.tubBottom, o.corner); ctx.fill();
+  ctx.strokeStyle = 'rgba(45,36,64,0.12)'; ctx.lineWidth = 3; ctx.stroke();
+  var ig = ctx.createLinearGradient(0, o.rimY, 0, o.floorY);
+  ig.addColorStop(0, '#e6f6fc'); ig.addColorStop(1, '#cfe9f5');
+  ctx.fillStyle = ig; tubPath(o.innerL, o.rimY, o.innerR, o.floorY, o.innerCorner); ctx.fill();
+  ctx.fillStyle = '#fffdf8'; rrect(o.outerL - o.lip * 0.35, o.rimY - o.lip, tw + o.lip * 0.7, o.lip * 1.3, o.lip * 0.65); ctx.fill();
+  ctx.fillStyle = 'rgba(170,205,232,0.55)'; rrect(o.outerL - o.lip * 0.2, o.rimY + o.lip * 0.05, tw + o.lip * 0.4, o.lip * 0.25, o.lip * 0.12); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.95)'; rrect(o.outerL, o.rimY - o.lip * 0.85, tw, o.lip * 0.25, o.lip * 0.12); ctx.fill();
+}
+function drawPlug(){
+  var u = U, pp = plugPos(), cp = chainCtrl(pp);
+  // drain hole
+  ctx.fillStyle = '#9aa9bf'; ell(L.drainX, L.floorY - 2, u * 0.32, u * 0.09);
+  ctx.fillStyle = '#5c6a80'; ell(L.drainX, L.floorY - 2, u * 0.2, u * 0.05);
+  // hook on the rim and the bead chain
+  ctx.fillStyle = '#c3cfe0'; circ(L.hookX, L.hookY, u * 0.1);
+  ctx.fillStyle = '#b8c4d6';
+  for (var i = 0; i <= 16; i++){ var q = chainPoint(i / 16, pp, cp); circ(q.x, q.y, Math.max(1.5, u * 0.055)); }
+  // the plug
+  ctx.save(); ctx.translate(pp.x, pp.y); ctx.rotate(plugOut * Math.sin(t * 3) * 0.2);
+  ctx.fillStyle = '#ff6f91'; ctx.beginPath(); ctx.moveTo(-u * 0.3, -u * 0.12); ctx.lineTo(u * 0.3, -u * 0.12); ctx.lineTo(u * 0.22, u * 0.14); ctx.lineTo(-u * 0.22, u * 0.14); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ff9fb8'; rrect(-u * 0.3, -u * 0.18, u * 0.6, u * 0.1, u * 0.05); ctx.fill();
+  ctx.strokeStyle = '#c3cfe0'; ctx.lineWidth = Math.max(2, u * 0.05); ctx.beginPath(); ctx.arc(0, -u * 0.24, u * 0.08, 0, TAU); ctx.stroke();
+  ctx.restore();
+}
+function drawBottle(){
+  var u = U;
+  ctx.save(); ctx.translate(L.bottleX, L.bottleY); ctx.scale(1 + bottleSq * 0.12, 1 - bottleSq * 0.18);
+  ctx.fillStyle = 'rgba(60,40,90,0.12)'; ell(0, 0, u * 0.4, u * 0.07);
+  ctx.fillStyle = '#ff8fb8'; rrect(-u * 0.36, -u * 1.0, u * 0.72, u * 1.0, u * 0.22); ctx.fill();
+  ctx.fillStyle = '#fffdf8'; rrect(-u * 0.26, -u * 0.74, u * 0.52, u * 0.44, u * 0.1); ctx.fill();
+  ctx.fillStyle = '#9fdcff'; circ(-u * 0.08, -u * 0.48, u * 0.1); circ(u * 0.1, -u * 0.58, u * 0.07); circ(u * 0.08, -u * 0.4, u * 0.05);
+  ctx.fillStyle = '#ff6fa4'; rrect(-u * 0.12, -u * 1.18, u * 0.24, u * 0.2, u * 0.05); ctx.fill();
+  ctx.fillStyle = '#ffd6e6'; rrect(-u * 0.08, -u * 1.38, u * 0.16, u * 0.22, u * 0.04); ctx.fill(); rrect(0, -u * 1.38, u * 0.38, u * 0.1, u * 0.05); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.45)'; rrect(-u * 0.28, -u * 0.92, u * 0.1, u * 0.7, u * 0.05); ctx.fill();
+  ctx.restore();
+}
+function drawWater(){
+  if (!hasWater()) return;
+  var x0 = L.innerL, x1 = L.innerR, n = 48, i, x;
+  ctx.save(); tubPath(L.innerL, L.rimY - U * 2, L.innerR, L.floorY, L.innerCorner); ctx.clip();
+  ctx.beginPath(); ctx.moveTo(x0, L.floorY + 2);
+  for (i = 0; i <= n; i++){ x = x0 + (x1 - x0) * i / n; ctx.lineTo(x, surfAt(x)); }
+  ctx.lineTo(x1, L.floorY + 2); ctx.closePath();
+  var wy = waterY(), gr = ctx.createLinearGradient(0, wy - U * 0.5, 0, L.floorY);
+  gr.addColorStop(0, 'rgba(140,225,245,0.55)'); gr.addColorStop(1, 'rgba(70,160,220,0.72)');
+  ctx.fillStyle = gr; ctx.fill();
+  // soft light lines under the surface
+  ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = Math.max(1.5, U * 0.06); ctx.lineCap = 'round';
+  for (var k = 1; k <= 3; k++){
+    var yy = wy + (L.floorY - wy) * k / 4;
+    if (yy - wy < U * 0.6) continue;
+    ctx.beginPath();
+    for (i = 0; i <= 24; i++){ x = x0 + (x1 - x0) * i / 24; var y = yy + Math.sin(x * 0.03 + t * 1.5 + k) * U * 0.08; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+    ctx.stroke();
+  }
+  // the whirlpool over the drain
+  if (swirl > 0.02 && level > 0.03){
+    var top = surfAt(L.drainX), bot = L.floorY - U * 0.15;
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.6 * swirl) + ')'; ctx.lineWidth = Math.max(2, U * 0.07);
+    for (k = 0; k < 6; k++){
+      var f = k / 6, sy = lerp(top + U * 0.15, bot, f), sw = U * (1.3 - f * 0.95) * swirl;
+      if (sy > bot) break;
+      ctx.beginPath(); ctx.ellipse(L.drainX, sy, sw, sw * 0.28, 0, -t * 7 + k, -t * 7 + k + 3.8); ctx.stroke();
+    }
+  }
+  ctx.beginPath();
+  for (i = 0; i <= n; i++){ x = x0 + (x1 - x0) * i / n; if (i) ctx.lineTo(x, surfAt(x) + 1); else ctx.moveTo(x, surfAt(x) + 1); }
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = Math.max(2, U * 0.07); ctx.stroke();
+  // bubbles rising under the water
+  for (i = 0; i < subs.length; i++){
+    var b = subs[i];
+    ctx.fillStyle = 'rgba(255,255,255,0.3)'; circ(b.x, b.y, b.r);
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = Math.max(1, b.r * 0.25); ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawFoam(){
+  if (!hasWater()) return;
+  for (var i = 0; i < foam.length; i++){
+    var f = foam[i], y = surfAt(f.x), s = f.s * (0.3 + 0.7 * f.k), wob = Math.sin(t * 2 + f.ph) * s * 0.06;
+    ctx.fillStyle = 'rgba(200,196,242,0.9)';
+    circ(f.x - s * 0.55, y + s * 0.05, s * 0.62); circ(f.x + s * 0.6, y + s * 0.1, s * 0.55); circ(f.x, y - s * 0.17, s * 0.8);
+    ctx.fillStyle = '#ffffff';
+    circ(f.x - s * 0.55, y - s * 0.05, s * 0.58); circ(f.x + s * 0.6, y, s * 0.5); circ(f.x, y - s * 0.27 + wob, s * 0.76);
+    ctx.fillStyle = 'rgba(255,180,225,0.55)'; circ(f.x + s * 0.22, y - s * 0.5 + wob, s * 0.17);
+    ctx.fillStyle = 'rgba(160,220,255,0.55)'; circ(f.x - s * 0.62, y - s * 0.22, s * 0.12);
+  }
+}
+function drawBubble(b){
+  var r = b.r * Math.min(1, b.age * 6 + 0.3);
+  ctx.fillStyle = 'rgba(255,255,255,0.16)'; circ(b.x, b.y, r);
+  ctx.lineWidth = Math.max(1.5, r * 0.09);
+  var rot = t * 0.8 + b.ph;
+  ctx.strokeStyle = 'hsla(' + b.hue + ',90%,72%,0.85)'; ctx.beginPath(); ctx.arc(b.x, b.y, r, rot, rot + 3.6); ctx.stroke();
+  ctx.strokeStyle = 'hsla(' + (b.hue + 140) + ',90%,76%,0.75)'; ctx.beginPath(); ctx.arc(b.x, b.y, r, rot + 3.6, rot + TAU); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.85)'; ell(b.x - r * 0.35, b.y - r * 0.38, r * 0.22, r * 0.13, -0.7);
+}
+function drawParts(){
+  for (var i = 0; i < parts.length; i++){
+    var q = parts[i];
+    if (q.delay > 0) continue;
+    var a = clamp(q.life / q.max, 0, 1);
+    if (q.kind === 'drop'){ ctx.fillStyle = 'rgba(175,232,255,0.95)'; ell(q.x, q.y, q.size * 0.8, q.size, Math.atan2(q.vy, q.vx) + Math.PI / 2); ctx.fillStyle = 'rgba(255,255,255,0.9)'; circ(q.x - q.size * 0.25, q.y - q.size * 0.3, q.size * 0.3); }
+    else if (q.kind === 'blob'){ ctx.fillStyle = '#ffb3d1'; circ(q.x, q.y, q.size); ctx.fillStyle = 'rgba(255,255,255,0.7)'; circ(q.x - q.size * 0.3, q.y - q.size * 0.3, q.size * 0.35); }
+    else if (q.kind === 'ring'){ ctx.strokeStyle = q.col || 'rgba(255,255,255,1)'; ctx.globalAlpha = a; ctx.lineWidth = Math.max(1.5, U * 0.05); ctx.beginPath(); ctx.ellipse(q.x, q.y, q.size * (2 - a), q.size * (2 - a) * (q.col ? 1 : 0.35), 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }
+    else if (q.kind === 'spark'){ ctx.globalAlpha = a; ctx.fillStyle = q.col; circ(q.x, q.y, q.size * (0.5 + a * 0.5)); ctx.globalAlpha = 1; }
+    else if (q.kind === 'puff'){ ctx.globalAlpha = a * 0.85; ctx.fillStyle = '#f3f0fa'; circ(q.x, q.y, q.size); ctx.globalAlpha = 1; }
+  }
+}
+function drawFly(f){
+  var flap = Math.abs(Math.sin(t * (f.flut > 0.3 ? 26 : 13) + f.ph)) * 0.85 + 0.15, s = U * 0.32;
+  ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(clamp(f.vx * 0.002, -0.4, 0.4));
+  ctx.fillStyle = f.col; ell(-s * 0.55 * flap, -s * 0.3, s * 0.6 * flap, s * 0.55, -0.3); ell(s * 0.55 * flap, -s * 0.3, s * 0.6 * flap, s * 0.55, 0.3);
+  ctx.fillStyle = f.col2; ell(-s * 0.45 * flap, s * 0.3, s * 0.42 * flap, s * 0.36, 0.4); ell(s * 0.45 * flap, s * 0.3, s * 0.42 * flap, s * 0.36, -0.4);
+  ctx.fillStyle = '#3d3550'; ell(0, 0, s * 0.13, s * 0.5);
+  ctx.strokeStyle = '#3d3550'; ctx.lineWidth = Math.max(1, s * 0.07); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(0, -s * 0.45); ctx.lineTo(-s * 0.25, -s * 0.85); ctx.moveTo(0, -s * 0.45); ctx.lineTo(s * 0.25, -s * 0.85); ctx.stroke();
+  ctx.restore();
+}
+
+/* ---------- the toys ---------- */
+function drawDuck(o, baby){
+  var r = o.r, body = baby ? '#ffe46b' : '#ffd84d', wing = baby ? '#ffd23a' : '#ffc23a', shut = o.blink < 0;
+  ctx.fillStyle = body;
+  ctx.beginPath(); ctx.moveTo(-r * 0.7, r * 0.05); ctx.quadraticCurveTo(-r * 1.05, -r * 0.4, -r * 0.98, -r * 0.5); ctx.quadraticCurveTo(-r * 0.6, -r * 0.25, -r * 0.4, -r * 0.05); ctx.closePath(); ctx.fill();
+  ell(0, r * 0.18, r * 0.92, r * 0.56);
+  circ(r * 0.38, -r * 0.42, r * 0.42);
+  ctx.fillStyle = '#ff9f43'; ell(r * 0.82, -r * 0.33, r * 0.24, r * 0.12, 0.1);
+  ctx.fillStyle = '#f08a2c'; ell(r * 0.8, -r * 0.25, r * 0.17, r * 0.06, 0.1);
+  ctx.fillStyle = wing; ell(-r * 0.12, r * 0.12, r * 0.42, r * 0.26, 0.25);
+  eye(r * 0.5, -r * 0.52, r * 0.09, shut);
+  blush(r * 0.42, -r * 0.3, r * 0.1);
+  ctx.fillStyle = 'rgba(255,255,255,0.55)'; ell(r * 0.26, -r * 0.64, r * 0.12, r * 0.07, -0.5);
+  if (baby){ ctx.strokeStyle = wing; ctx.lineWidth = r * 0.1; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(r * 0.32, -r * 0.82); ctx.quadraticCurveTo(r * 0.3, -r * 1.05, r * 0.45, -r * 1.02); ctx.stroke(); }
+}
+function drawSail(o){
+  var r = o.r, flap = o.act > 0 ? 1 + Math.sin(t * 30) * 0.08 * o.act : 1;
+  ctx.fillStyle = '#c98a4b'; ctx.fillRect(-r * 0.05, -r * 1.3, r * 0.1, r * 1.3);
+  ctx.save(); ctx.scale(flap, 1);
+  ctx.fillStyle = '#fffdf8'; ctx.beginPath(); ctx.moveTo(r * 0.06, -r * 1.25); ctx.quadraticCurveTo(r * 0.7, -r * 0.6, r * 0.85, -r * 0.14); ctx.lineTo(r * 0.06, -r * 0.14); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#7fd1ff'; ctx.beginPath(); ctx.moveTo(-r * 0.06, -r * 1.0); ctx.quadraticCurveTo(-r * 0.5, -r * 0.5, -r * 0.7, -r * 0.16); ctx.lineTo(-r * 0.06, -r * 0.16); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffd43b'; circ(r * 0.38, -r * 0.5, r * 0.1);
+  ctx.restore();
+  ctx.fillStyle = '#ff6f91'; ctx.beginPath(); ctx.moveTo(0, -r * 1.3); ctx.lineTo(0, -r * 1.12); ctx.lineTo(r * 0.32 + Math.sin(t * 8) * r * 0.04, -r * 1.21); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ff6b70'; ctx.beginPath(); ctx.moveTo(-r * 1.0, -r * 0.08); ctx.lineTo(r * 1.0, -r * 0.08); ctx.quadraticCurveTo(r * 0.85, r * 0.48, r * 0.45, r * 0.5); ctx.lineTo(-r * 0.6, r * 0.5); ctx.quadraticCurveTo(-r * 0.95, r * 0.45, -r * 1.0, -r * 0.08); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#fffdf8'; rrect(-r * 0.88, r * 0.06, r * 1.76, r * 0.1, r * 0.05); ctx.fill();
+  ctx.fillStyle = '#bfe9ff'; [-0.4, 0, 0.4].forEach(function(px){ circ(px * r, r * 0.3, r * 0.08); });
+}
+function drawTug(o){
+  var r = o.r, shut = o.blink < 0;
+  ctx.fillStyle = '#ffd43b'; rrect(r * 0.28, -r * 0.88, r * 0.26, r * 0.8, r * 0.06); ctx.fill();
+  ctx.fillStyle = '#ff6b70'; ctx.fillRect(r * 0.26, -r * 0.92, r * 0.3, r * 0.14);
+  ctx.fillStyle = '#56a8f2'; rrect(-r * 0.6, -r * 0.72, r * 0.8, r * 0.7, r * 0.12); ctx.fill();
+  ctx.fillStyle = '#2f78cc'; rrect(-r * 0.68, -r * 0.82, r * 0.96, r * 0.15, r * 0.07); ctx.fill();
+  ctx.fillStyle = '#e8f8ff'; rrect(-r * 0.46, -r * 0.6, r * 0.52, r * 0.32, r * 0.08); ctx.fill();
+  eye(-r * 0.3, -r * 0.45, r * 0.06, shut); eye(-r * 0.08, -r * 0.45, r * 0.06, shut);
+  ctx.fillStyle = '#ff8a3d'; ctx.beginPath(); ctx.moveTo(-r * 0.95, -r * 0.08); ctx.lineTo(r * 1.0, -r * 0.16); ctx.quadraticCurveTo(r * 0.9, r * 0.5, r * 0.4, r * 0.52); ctx.lineTo(-r * 0.6, r * 0.52); ctx.quadraticCurveTo(-r * 0.95, r * 0.45, -r * 0.95, -r * 0.08); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#d9602a'; rrect(-r * 0.88, r * 0.1, r * 1.76, r * 0.09, r * 0.04); ctx.fill();
+  smile(r * 0.55, r * 0.22, r * 0.12, r * 0.05);
+  ctx.strokeStyle = '#3d3550'; ctx.lineWidth = r * 0.09; ctx.beginPath(); ctx.arc(-r * 0.4, r * 0.32, r * 0.12, 0, TAU); ctx.stroke();
+}
+function drawWhale(o){
+  var r = o.r, shut = o.blink < 0, wag = Math.sin(t * 3 + o.ph) * 0.15;
+  ctx.fillStyle = '#4a96ea';
+  ctx.save(); ctx.translate(-r * 0.85, -r * 0.2); ctx.rotate(wag);
+  ell(-r * 0.2, -r * 0.3, r * 0.32, r * 0.14, -0.7); ell(r * 0.05, -r * 0.38, r * 0.32, r * 0.14, 0.6);
+  ctx.restore();
+  ctx.fillStyle = '#5aa9ff'; ell(0, 0, r * 1.0, r * 0.66);
+  ctx.fillStyle = '#c4e6ff'; ell(r * 0.12, r * 0.33, r * 0.72, r * 0.28);
+  ctx.fillStyle = '#4a96ea'; ell(-r * 0.05, r * 0.25, r * 0.24, r * 0.11, 0.5);
+  eye(r * 0.45, -r * 0.12, r * 0.09, shut);
+  smile(r * 0.68, r * 0.08, r * 0.18, r * 0.06);
+  blush(r * 0.52, r * 0.06, r * 0.1);
+  ctx.fillStyle = 'rgba(255,255,255,0.4)'; ell(-r * 0.2, -r * 0.4, r * 0.3, r * 0.1, -0.2);
+  ctx.fillStyle = '#3d7fcc'; ell(r * 0.15, -r * 0.62, r * 0.08, r * 0.04);
+}
+function drawTurtle(o){
+  var r = o.r, hide = o.act > 0 ? clamp(Math.min(o.act, 1.4 - o.act) * 5, 0, 1) : 0, shut = o.blink < 0;
+  ctx.fillStyle = '#7fd36a';
+  ell(-r * 0.55, r * 0.36, r * 0.22, r * 0.12, 0.4); ell(r * 0.5, r * 0.36, r * 0.22, r * 0.12, -0.4);
+  ell(-r * 0.9, r * 0.2, r * 0.12, r * 0.07, 0.3);
+  var hx = r * (0.95 - 0.45 * hide);
+  circ(hx, -r * 0.02, r * 0.3);
+  if (hide < 0.6){ eye(hx + r * 0.1, -r * 0.1, r * 0.07, shut); smile(hx + r * 0.08, r * 0.08, r * 0.1, r * 0.04); }
+  ctx.fillStyle = '#3fae5a'; ctx.beginPath(); ctx.ellipse(0, r * 0.25, r * 0.88, r * 0.8, 0, Math.PI, TAU); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#8ad97a'; circ(0, -r * 0.2, r * 0.2); circ(-r * 0.46, r * 0.02, r * 0.14); circ(r * 0.46, r * 0.02, r * 0.14);
+  ctx.fillStyle = '#2e8f4a'; rrect(-r * 0.92, r * 0.17, r * 1.84, r * 0.16, r * 0.08); ctx.fill();
+}
+function drawFrog(o){
+  var r = o.r, shut = o.blink < 0;
+  ctx.fillStyle = '#56b84a'; ell(-r * 0.6, r * 0.38, r * 0.36, r * 0.17, -0.3); ell(r * 0.6, r * 0.38, r * 0.36, r * 0.17, 0.3);
+  ctx.fillStyle = '#6ccf5e'; ell(0, r * 0.1, r * 0.85, r * 0.6);
+  circ(-r * 0.38, -r * 0.42, r * 0.28); circ(r * 0.38, -r * 0.42, r * 0.28);
+  ctx.fillStyle = '#c9f2a8'; ell(0, r * 0.32, r * 0.5, r * 0.28);
+  if (shut){ eye(-r * 0.38, -r * 0.44, r * 0.12, true); eye(r * 0.38, -r * 0.44, r * 0.12, true); }
+  else {
+    ctx.fillStyle = '#fff'; circ(-r * 0.38, -r * 0.44, r * 0.19); circ(r * 0.38, -r * 0.44, r * 0.19);
+    ctx.fillStyle = '#2b1d16'; circ(-r * 0.36, -r * 0.42, r * 0.1); circ(r * 0.4, -r * 0.42, r * 0.1);
+  }
+  smile(0, -r * 0.05, r * 0.38, r * 0.06);
+  blush(-r * 0.55, -r * 0.05, r * 0.1); blush(r * 0.55, -r * 0.05, r * 0.1);
+}
+var DRAW = {duck:function(o){ drawDuck(o, false); }, baby:function(o){ drawDuck(o, true); }, sail:drawSail, tug:drawTug, whale:drawWhale, turtle:drawTurtle, frog:drawFrog};
+function drawToy(o){
+  ctx.save(); ctx.translate(o.x, o.y);
+  if (o.held){ ctx.fillStyle = 'rgba(255,255,255,0.35)'; circ(0, 0, o.r + U * 0.3); }
+  ctx.rotate(o.rot);
+  var sq = o.sq * 0.12, big = o.held ? 1.1 : 1;
+  ctx.scale(o.dir * (1 + sq) * big, (1 - sq) * big);
+  DRAW[o.kind](o);
+  ctx.restore();
+}
+
+/* ---------- render ---------- */
+function render(){
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawWall();
+  drawShelf();
+  drawFaucet();
+  drawTub();
+  drawBottle();
+  drawPlug();
+  var i;
+  for (i = 0; i < toys.length; i++) if (!toys[i].held) drawToy(toys[i]);
+  drawWater();
+  drawFoam();
+  drawStream();
+  drawParts();
+  for (i = 0; i < bubbles.length; i++) drawBubble(bubbles[i]);
+  for (i = 0; i < flies.length; i++) drawFly(flies[i]);
+  for (i = 0; i < toys.length; i++) if (toys[i].held) drawToy(toys[i]);
+}
+
+/* ---------- loop ---------- */
+window.addEventListener('resize', resize);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(resize);
+window.addEventListener('orientationchange', function(){ setTimeout(resize, 200); });
+resize();
+function frame(now){
+  var dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+  if (dt > 0) update(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// exposed for automated checks only
+window.__tub = {toys:toys, plants:plants, foam:foam, bubbles:bubbles, flies:flies, parts:parts, grabs:grabs, stirs:stirs,
+  get L(){ return L; }, get level(){ return level; }, get state(){ return tubState; }, get swirl(){ return swirl; }, get G(){ return G; },
+  update:update, render:render, react:react, pullPlug:pullPlug, squeezeSoap:squeezeSoap, startPour:startPour, findToy:findToy, surfAt:surfAt};
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
