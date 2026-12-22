@@ -1,0 +1,38 @@
+{
+  "name": "Counting Critters",
+  "short_name": "Critters",
+  "description": "Put the ladybugs, bees and butterflies on the leaf and count out loud, then find the leaf with the same number.",
+  "id": "/critters/",
+  "start_url": "/critters/",
+  "scope": "/critters/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#c4ecfb",
+  "theme_color": "#c4ecfb",
+  "icons": [
+    {
+      "src": "/critters/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/critters/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/critters/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/critters/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

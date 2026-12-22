@@ -1,0 +1,1035 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- no-zoom: stops pinch, double-tap and ctrl/wheel zoom, iOS Safari included. Keep this block in every game page. -->
+<style>html{touch-action:pan-x pan-y}</style>
+<script>
+(function(){
+  function stop(e){ if (e.cancelable) e.preventDefault(); }
+  ['gesturestart','gesturechange','gestureend','dblclick'].forEach(function(t){ document.addEventListener(t, stop, {passive:false}); });
+  document.addEventListener('touchmove', function(e){ if (e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) stop(e); }, {passive:false});
+  document.addEventListener('wheel', function(e){ if (e.ctrlKey) stop(e); }, {passive:false});
+  document.addEventListener('keydown', function(e){ if ((e.ctrlKey || e.metaKey) && /^[=+\-_0]$/.test(e.key)) stop(e); });
+})();
+</script>
+<title>Counting Critters · Count the bugs, find the leaf</title>
+<meta name="description" content="A counting game for little ones: tap or toss the ladybugs onto the leaf as the voice counts along, then find the leaf with the same number. Starts with 1, 2, 3 and grows to 10.">
+<meta name="theme-color" content="#c4ecfb">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%23f25c54'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%23b8322c'%3EC%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/critters/apple-touch-icon.png">
+<link rel="manifest" href="/critters/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Critters">
+<meta name="application-name" content="Counting Critters">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/critters/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/critters/">
+<meta property="og:title" content="Counting Critters · Count the bugs, find the leaf">
+<meta property="og:description" content="One, two, three ladybugs! Put the bugs on the leaf, count out loud, then find the leaf with the same number.">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* Two steps each round. First the voice asks for a number of bugs ("Three ladybugs, please!"):
+   tap them, drag them, or toss them onto the big leaf, and every one that lands is counted out loud.
+   Then a few leaves grow in, each with a different number of bugs: find the one with the same number.
+   A wrong leaf just counts its own bugs out loud and the voice asks again. Nothing to lose. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #c4ecfb;
+  --rim: #f25c54;
+  --rim-dark: #b8322c;
+  --grass: #9be48a;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--grass);
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* The scene behind everything: sky, sun, clouds, hills, flowers */
+.scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: linear-gradient(#7fd3fb, #d3f3ff 34%); }
+.scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cloud { animation: drift 40s linear infinite; }
+.cloud.b { animation-duration: 55s; animation-delay: -20s; }
+@keyframes drift { from { transform: translateX(-30%); } to { transform: translateX(130%); } }
+
+.stage {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 6px;
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 10px;
+}
+
+/* Top bar (same as the other games) */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+}
+[hidden] { display: none !important; }
+
+.num b { font: 700 17px/1 var(--font-display); color: var(--rim-dark); }
+
+/* Speech bubble: the number, and a faded bug for each one still to come */
+.ask {
+  position: relative; justify-self: center; max-width: 100%;
+  display: flex; align-items: center; gap: .35em; padding: .22em .55em .26em; border: 0; border-radius: .6em;
+  background: #fff; color: var(--rim); cursor: pointer; text-align: left;
+  box-shadow: 0 5px 0 rgba(45, 36, 64, .14);
+  font: 700 clamp(34px, 9vmin, 88px)/1 var(--font-display);
+}
+.ask::after { content: ""; position: absolute; left: calc(50% - .22em); bottom: -.16em; width: .45em; height: .45em; background: #fff; border-radius: .08em; transform: rotate(45deg); }
+.ask.in { animation: got .5s cubic-bezier(.3, 1.6, .5, 1) both; }
+.ask b.bump { display: inline-block; animation: got .35s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes got { from { transform: scale(.4); } }
+#slots { display: grid; grid-template-columns: repeat(var(--cols, 5), .46em); gap: .06em; position: relative; z-index: 1; }
+#slots i { display: block; width: .46em; height: .46em; filter: grayscale(1); opacity: .28; }
+#slots i svg { display: block; width: 100%; height: 100%; overflow: visible; }
+#slots i.on { filter: none; opacity: 1; animation: got .4s cubic-bezier(.3, 1.8, .5, 1); }
+#slots.all i { filter: none; opacity: 1; }
+
+/* The meadow where the leaves and bugs live */
+.field { position: relative; min-height: 0; touch-action: none; }
+
+.leaf {
+  position: absolute; left: 0; top: 0; padding: 0; border: 0; background: none; cursor: pointer;
+  transform-origin: 50% 50%; -webkit-tap-highlight-color: transparent;
+}
+.leaf > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; pointer-events: none; }
+.leaf .glow { opacity: 0; transition: opacity .2s; }
+.leaf.near .glow, .leaf.hint .glow { opacity: 1; }
+.leaf.in { animation: grow .6s cubic-bezier(.3, 1.5, .5, 1) both; animation-delay: var(--d, 0s); }
+.leaf.hint { animation: hintPulse 1.1s ease-in-out infinite; }
+.leaf.nope { animation: nope .6s ease; }
+.leaf.yes { animation: yes .7s cubic-bezier(.3, 1.6, .5, 1); }
+.leaf.dim { opacity: .35; transform: scale(.92); transition: opacity .4s, transform .4s; }
+.leaf.out { opacity: 0; transform: scale(.5) rotate(-12deg); transition: opacity .5s, transform .5s ease-in; }
+@keyframes grow { from { transform: scale(.2) rotate(-20deg); opacity: 0; } }
+@keyframes nope { 20%, 60% { transform: rotate(-4deg); } 40%, 80% { transform: rotate(4deg); } }
+@keyframes yes { 40% { transform: scale(1.08); } }
+@keyframes hintPulse { 50% { transform: scale(1.05); } }
+
+/* A bug. Its spot and turn are set from the script; the drawing inside breathes, wiggles and flaps. */
+.bug {
+  position: absolute; left: 0; top: 0; width: var(--s); height: var(--s);
+  touch-action: none; cursor: grab; will-change: transform;
+}
+.bug > svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; transform-origin: 50% 50%; }
+.bug.drag { cursor: grabbing; z-index: 8; }
+.bug.air, .bug.hop { z-index: 7; }
+.bug.rest > svg { animation: breathe 2.4s ease-in-out infinite; animation-delay: var(--dl, 0s); }
+.bug.wig > svg { animation: wig .7s ease 2; }
+.bug.land > svg { animation: land .45s cubic-bezier(.3, 1.8, .5, 1); }
+.bug.lit > svg { animation: lit .5s cubic-bezier(.3, 1.8, .5, 1) both; }
+.bug.party > svg { animation: party .5s ease-in-out infinite alternate; animation-delay: var(--dl, 0s); }
+.bug .halo { opacity: 0; transition: opacity .15s; }
+.bug.lit .halo { opacity: 1; }
+@keyframes breathe { 50% { transform: scale(1.04, .97); } }
+@keyframes wig { 25% { transform: rotate(-14deg) scale(1.1); } 60% { transform: rotate(12deg) scale(1.08); } }
+@keyframes land { 0% { transform: scale(1.2, .8); } 60% { transform: scale(.92, 1.1); } }
+@keyframes lit { 50% { transform: scale(1.3); } 100% { transform: scale(1.12); } }
+@keyframes party { from { transform: rotate(-10deg) translateY(4%); } to { transform: rotate(10deg) translateY(-8%); } }
+
+/* Wings: shut at rest, open and flapping in the air */
+.shellL, .shellR { transform-box: fill-box; transition: transform .2s ease; }
+.shellL { transform-origin: 100% 0%; }
+.shellR { transform-origin: 0% 0%; }
+.mem { opacity: 0; transition: opacity .15s; }
+.flying .shellL { transform: rotate(38deg); }
+.flying .shellR { transform: rotate(-38deg); }
+.flying .mem { opacity: 1; }
+.flying .mem.l { transform-box: fill-box; transform-origin: 100% 30%; animation: flapL .09s linear infinite alternate; }
+.flying .mem.r { transform-box: fill-box; transform-origin: 0% 30%; animation: flapR .09s linear infinite alternate; }
+.beeW.l { transform-box: fill-box; transform-origin: 100% 100%; animation: flapL .5s ease-in-out infinite alternate; }
+.beeW.r { transform-box: fill-box; transform-origin: 0% 100%; animation: flapR .5s ease-in-out infinite alternate; }
+.flying .beeW.l, .flying .beeW.r { animation-duration: .06s; animation-timing-function: linear; }
+.bfW.l { transform-box: fill-box; transform-origin: 100% 50%; animation: fold 1.6s ease-in-out infinite alternate; }
+.bfW.r { transform-box: fill-box; transform-origin: 0% 50%; animation: fold 1.6s ease-in-out infinite alternate; }
+.flying .bfW.l, .flying .bfW.r { animation-duration: .16s; }
+@keyframes flapL { to { transform: rotate(-22deg) scaleX(.8); } }
+@keyframes flapR { to { transform: rotate(22deg) scaleX(.8); } }
+@keyframes fold { to { transform: scaleX(.35); } }
+
+/* Bugs leaving at the end of a round */
+.bug.bye { transition: opacity .6s .5s; opacity: 0; pointer-events: none; }
+
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cloud, .bug.party > svg, .bug.rest > svg, .leaf.hint, .bug.wig > svg { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="scene" aria-hidden="true">
+  <svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice">
+    <g stroke="#2d2440" stroke-width="3" stroke-linecap="round" fill="none" opacity=".5">
+      <path d="M880 18v-14M880 150v-14M814 84h-14M960 84h-14M833 37l-10-10M927 131l10 10M927 37l10-10M833 131l-10 10"/>
+    </g>
+    <circle cx="880" cy="84" r="44" fill="#ffd93b" stroke="#2d2440" stroke-width="4"/>
+    <g class="cloud"><path d="M140 110c-22 0-24-32-2-35 3-22 34-28 45-11 11-21 47-17 50 7 22 0 26 32 3 36z" fill="#fff" stroke="#2d2440" stroke-width="4" stroke-linejoin="round"/></g>
+    <g class="cloud b"><path d="M420 70c-16 0-18-24-1-26 3-16 25-20 33-8 8-14 34-12 36 6 16 0 19 24 3 28z" fill="#fff" stroke="#2d2440" stroke-width="4" stroke-linejoin="round"/></g>
+    <path d="M-20 250C120 190 260 200 380 240c120-50 300-70 640-10V620H-20z" fill="#b9ecaa"/>
+    <path d="M-20 300c200-30 380 10 560-6s320-14 480 6V620H-20z" fill="#9be48a"/>
+    <g stroke="#5fae55" stroke-width="3" stroke-linecap="round" fill="none">
+      <path d="M60 420l6-12 6 12M240 540l6-12 6 12M540 470l6-12 6 12M800 560l6-12 6 12M920 400l6-12 6 12M380 360l6-12 6 12"/>
+    </g>
+    <g stroke="#2d2440" stroke-width="3">
+      <g transform="translate(120 360)"><path d="M0 0v40" stroke="#5fae55" stroke-width="4"/><g fill="#fff"><circle cx="0" cy="-11" r="8"/><circle cx="10" cy="-3" r="8"/><circle cx="7" cy="9" r="8"/><circle cx="-7" cy="9" r="8"/><circle cx="-10" cy="-3" r="8"/></g><circle r="7" fill="#ffd43b"/></g>
+      <g transform="translate(700 380) scale(.8)"><path d="M0 0v40" stroke="#5fae55" stroke-width="4"/><g fill="#ff9ec2"><circle cx="0" cy="-11" r="8"/><circle cx="10" cy="-3" r="8"/><circle cx="7" cy="9" r="8"/><circle cx="-7" cy="9" r="8"/><circle cx="-10" cy="-3" r="8"/></g><circle r="7" fill="#ffd43b"/></g>
+      <g transform="translate(460 520) scale(.9)"><path d="M0 0v40" stroke="#5fae55" stroke-width="4"/><g fill="#b9a2ff"><circle cx="0" cy="-11" r="8"/><circle cx="10" cy="-3" r="8"/><circle cx="7" cy="9" r="8"/><circle cx="-7" cy="9" r="8"/><circle cx="-10" cy="-3" r="8"/></g><circle r="7" fill="#ffd43b"/></g>
+      <g transform="translate(900 500)"><path d="M0 0v40" stroke="#5fae55" stroke-width="4"/><g fill="#fff"><circle cx="0" cy="-11" r="8"/><circle cx="10" cy="-3" r="8"/><circle cx="7" cy="9" r="8"/><circle cx="-7" cy="9" r="8"/><circle cx="-10" cy="-3" r="8"/></g><circle r="7" fill="#ffd43b"/></g>
+    </g>
+  </svg>
+</div>
+
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true" id="hintNum">3</i><span class="say" id="hintText">Put the ladybugs on the leaf</span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl num" id="maxBtn" type="button"><b id="maxNum">1–10</b><span>Count to 10</span></button>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+  <button class="ask" id="ask" type="button" aria-label="Say it again"><b id="num"></b><span id="slots"></span></button>
+  <main class="field" id="field" aria-live="polite"></main>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- The critters (seen from above, head at the top) ----------
+  const INK = '#2d2440';
+  const eyes = (y, gap = 8, r = 6) =>
+    `<g stroke="none"><circle cx="${-gap}" cy="${y}" r="${r}" fill="#fff"/><circle cx="${gap}" cy="${y}" r="${r}" fill="#fff"/>` +
+    `<circle cx="${-gap + 1}" cy="${y + 1}" r="${r * .55}" fill="${INK}"/><circle cx="${gap + 1}" cy="${y + 1}" r="${r * .55}" fill="${INK}"/>` +
+    `<circle cx="${-gap + 2.4}" cy="${y - 1}" r="${r * .22}" fill="#fff"/><circle cx="${gap + 2.4}" cy="${y - 1}" r="${r * .22}" fill="#fff"/></g>`;
+  const HALO = '<circle class="halo" r="50" fill="#fff6a8" opacity=".9" stroke="#ffd43b" stroke-width="5"/>';
+
+  // The bee's stripes follow the edge of its round body.
+  function beeStripes() {
+    const rx = 26, ry = 32, cy = 8, w = y => rx * Math.sqrt(Math.max(0, 1 - ((y - cy) / ry) ** 2));
+    return [[-6, 4], [12, 22]].map(([a, b]) => {
+      const p = [];
+      for (let k = 0; k <= 6; k++) { const y = a + (b - a) * k / 6; p.push([w(y) + 2, y]); }
+      for (let k = 6; k >= 0; k--) { const y = a + (b - a) * k / 6; p.push([-w(y) - 2, y]); }
+      return `<path fill="${INK}" stroke="none" d="M${p.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L')}z"/>`;
+    }).join('');
+  }
+
+  const CRITTERS = {
+    ladybug: {
+      one: 'ladybug', many: 'ladybugs', flies: true,
+      svg: `<g stroke="${INK}" stroke-width="5" stroke-linecap="round" fill="none"><path d="M-26-8l-16-8M-30 8h-18M-26 24l-14 12M26-8l16-8M30 8h18M26 24l14 12"/><path d="M-6-42q-6-12-14-12M6-42q6-12 14-12"/></g>` +
+        `<g class="mem l"><ellipse cx="-30" cy="10" rx="20" ry="34" fill="#e9f7ff" fill-opacity=".85" stroke="${INK}" stroke-width="4" transform="rotate(-24 -30 10)"/></g>` +
+        `<g class="mem r"><ellipse cx="30" cy="10" rx="20" ry="34" fill="#e9f7ff" fill-opacity=".85" stroke="${INK}" stroke-width="4" transform="rotate(24 30 10)"/></g>` +
+        `<circle cy="-28" r="18" fill="${INK}" stroke="${INK}" stroke-width="5"/>` +
+        `<g stroke="${INK}" stroke-width="6" stroke-linejoin="round">` +
+        `<g class="shellL"><path d="M0-24A32 32 0 0 0 0 40Z" fill="#ff5a4f"/><g fill="${INK}" stroke="none"><circle cx="-17" cy="-4" r="7"/><circle cx="-12" cy="22" r="6"/><circle cx="-26" cy="14" r="4"/></g></g>` +
+        `<g class="shellR"><path d="M0-24A32 32 0 0 1 0 40Z" fill="#ff5a4f"/><g fill="${INK}" stroke="none"><circle cx="17" cy="-4" r="7"/><circle cx="12" cy="22" r="6"/><circle cx="26" cy="14" r="4"/></g></g>` +
+        `</g><circle cx="-14" cy="-14" r="4.5" fill="#fff" opacity=".55"/>` + eyes(-34, 7, 5.5),
+    },
+    bee: {
+      one: 'bee', many: 'bees', flies: true,
+      svg: `<g stroke="${INK}" stroke-width="5" stroke-linecap="round" fill="none"><path d="M-5-38q-4-14-12-15M5-38q4-14 12-15"/></g>` +
+        `<g class="beeW l"><ellipse cx="-24" cy="-12" rx="18" ry="12" fill="#e9f7ff" fill-opacity=".9" stroke="${INK}" stroke-width="4" transform="rotate(-30 -24 -12)"/></g>` +
+        `<g class="beeW r"><ellipse cx="24" cy="-12" rx="18" ry="12" fill="#e9f7ff" fill-opacity=".9" stroke="${INK}" stroke-width="4" transform="rotate(30 24 -12)"/></g>` +
+        `<path d="M-6 38 0 50 6 38z" fill="${INK}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>` +
+        `<ellipse cy="8" rx="26" ry="32" fill="#ffd43b"/>` + beeStripes() +
+        `<ellipse cy="8" rx="26" ry="32" fill="none" stroke="${INK}" stroke-width="6"/>` +
+        `<circle cy="-26" r="17" fill="#ffd43b" stroke="${INK}" stroke-width="6"/>` + eyes(-29, 7, 5.5) +
+        `<ellipse cx="-12" cy="-18" rx="4" ry="2.6" fill="#ff8fab"/><ellipse cx="12" cy="-18" rx="4" ry="2.6" fill="#ff8fab"/>` +
+        `<path d="M-5-19q5 5 10 0" fill="none" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/>`,
+    },
+    butterfly: {
+      one: 'butterfly', many: 'butterflies', flies: true,
+      svg: `<g stroke="${INK}" stroke-width="4" stroke-linecap="round" fill="none"><path d="M-3-36q-6-14-14-12q-5 2-1 6M3-36q6-14 14-12q5 2 1 6"/></g>` +
+        `<g class="bfW l" stroke="${INK}" stroke-width="5" stroke-linejoin="round"><path d="M-5-10C-14-40-48-40-46-14-44 2-24 4-5 2Z" fill="#b48cf2"/><path d="M-5 2C-24 4-40 14-34 30-28 42-12 34-4 16Z" fill="#ff8fc8"/><circle cx="-28" cy="-18" r="6" fill="#ffd43b" stroke-width="3.5"/><circle cx="-20" cy="22" r="4" fill="#fff" stroke-width="3"/></g>` +
+        `<g class="bfW r" stroke="${INK}" stroke-width="5" stroke-linejoin="round"><path d="M5-10C14-40 48-40 46-14 44 2 24 4 5 2Z" fill="#b48cf2"/><path d="M5 2C24 4 40 14 34 30 28 42 12 34 4 16Z" fill="#ff8fc8"/><circle cx="28" cy="-18" r="6" fill="#ffd43b" stroke-width="3.5"/><circle cx="20" cy="22" r="4" fill="#fff" stroke-width="3"/></g>` +
+        `<ellipse cy="6" rx="7" ry="28" fill="#6a4fa8" stroke="${INK}" stroke-width="5"/>` +
+        `<circle cy="-26" r="12" fill="#6a4fa8" stroke="${INK}" stroke-width="5"/>` + eyes(-28, 5, 4.2),
+    },
+    caterpillar: {
+      one: 'caterpillar', many: 'caterpillars', flies: false,
+      svg: `<g stroke="${INK}" stroke-width="5" stroke-linejoin="round">` +
+        `<circle cx="14" cy="32" r="13" fill="#5fc244"/><circle cx="-10" cy="30" r="15" fill="#7ed957"/>` +
+        `<circle cx="-26" cy="8" r="16" fill="#5fc244"/><circle cx="-18" cy="-16" r="16" fill="#7ed957"/>` +
+        `<g fill="${INK}" stroke="none"><circle cx="20" cy="40" r="3"/><circle cx="-4" cy="42" r="3"/><circle cx="-38" cy="14" r="3"/><circle cx="-32" cy="-20" r="3"/></g>` +
+        `<path d="M-2-40q-4-14 4-16M14-36q6-12 16-10" fill="none" stroke-width="4.5" stroke-linecap="round"/>` +
+        `<circle cx="6" cy="-26" r="19" fill="#ffb938"/></g>` +
+        `<g transform="translate(6 -27)">${eyes(-2, 7, 5.5)}<ellipse cx="-11" cy="7" rx="4" ry="2.6" fill="#ff8fab"/><ellipse cx="11" cy="7" rx="4" ry="2.6" fill="#ff8fab"/>` +
+        `<path d="M-5 7q5 5 10 0" fill="none" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/></g>`,
+    },
+  };
+  const drawing = kind => `<svg viewBox="-50 -50 100 100" aria-hidden="true">${HALO}${CRITTERS[kind].svg}</svg>`;
+
+  // The leaf, 300 x 200. Its round middle is where the bugs sit.
+  const LEAF = `<svg viewBox="0 0 300 200" aria-hidden="true">` +
+    `<path class="glow" d="M10 104C40 4 196-6 270 100 196 206 40 204 10 104Z" fill="none" stroke="#fff6a8" stroke-width="30" stroke-linejoin="round"/>` +
+    `<path d="M262 100q20 2 34 20" fill="none" stroke="${INK}" stroke-width="16" stroke-linecap="round"/>` +
+    `<path d="M262 100q20 2 34 20" fill="none" stroke="#4fae4a" stroke-width="7" stroke-linecap="round"/>` +
+    `<path d="M12 104C42 10 196 0 266 100 196 200 42 198 12 104Z" fill="#7ed957" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/>` +
+    `<path d="M40 112C80 160 180 178 238 112" fill="none" stroke="#6cc649" stroke-width="22" stroke-linecap="round" opacity=".7"/>` +
+    `<g fill="none" stroke="#4fae4a" stroke-width="5" stroke-linecap="round"><path d="M26 104Q140 96 262 100"/><path d="M70 101Q90 70 112 50M120 99Q140 64 166 44M176 99Q196 72 220 62M70 106Q92 136 116 156M122 103Q144 140 170 160M178 101Q198 128 222 142"/></g>` +
+    `<path d="M56 62Q80 40 110 32" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".5"/></svg>`;
+  // Leaf middle in the leaf's own box (fractions of width and height), and how far the spots reach.
+  const LC = { x: 139 / 300, y: 103 / 200, rx: 104 / 300, ry: 62 / 200 };
+
+  // Where the bugs sit on a leaf: [across, down], each from -1 to 1. Small numbers make dice pictures.
+  const row = (k, v) => Array.from({ length: k }, (_, i) => [k === 1 ? 0 : (i / (k - 1) * 2 - 1) * (k >= 5 ? .82 : k === 4 ? .68 : .52), v]);
+  function spots(n) {
+    switch (n) {
+      case 1: return [[0, 0]];
+      case 2: return [[-.42, 0], [.42, 0]];
+      case 3: return [[-.5, .42], [0, -.42], [.5, .42]];
+      case 4: return [[-.36, -.44], [.36, -.44], [-.36, .44], [.36, .44]];
+      case 5: return [[-.5, -.5], [.5, -.5], [0, 0], [-.5, .5], [.5, .5]];
+      case 6: return [...row(3, -.46), ...row(3, .46)];
+      default: return [...row(Math.ceil(n / 2), -.46), ...row(Math.floor(n / 2), .46)];
+    }
+  }
+  // How big a bug is on a leaf of width lw, for n bugs
+  const leafBug = (lw, n) => lw * (n <= 4 ? .17 : n <= 6 ? .15 : .125);
+
+  const WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+  const bugs = (n, kind) => WORDS[n] + ' ' + CRITTERS[kind][n === 1 ? 'one' : 'many'];
+  const lower = s => s.toLowerCase();
+
+  const $ = id => document.getElementById(id);
+  const field = $('field'), ask = $('ask'), num = $('num'), slots = $('slots');
+  const soundBtn = $('soundBtn'), fsBtn = $('fsBtn'), maxBtn = $('maxBtn');
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = a => a[Math.random() * a.length | 0];
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('critters-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine', to = 0) {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  // Each bug that lands climbs one step of the scale, so counting up sounds like going up.
+  const step = n => {
+    tone(880, 0, .06, .08, 'triangle');
+    tone(523.25 * Math.pow(2, [0, 2, 4, 5, 7, 9, 11, 12, 14, 16][clamp(n, 1, 10) - 1] / 12), .04, .45, .16, 'triangle');
+  };
+  const pop = () => tone(660, 0, .1, .08);
+  const whoosh = () => tone(300, 0, .3, .07, 'sine', 900);
+  const thud = () => { tone(140, 0, .12, .14, 'square'); tone(90, .03, .14, .1); };
+  const buzz = () => { tone(180, 0, .25, .05, 'sawtooth', 210); };
+  const boing = () => { tone(300, 0, .16, .12); tone(220, .14, .24, .12); };
+  const fanfare = () => [0, 4, 7, 12, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .13, .5, .12));
+  const ding = () => [0, 4, 7].forEach((s, k) => tone(659.25 * Math.pow(2, s / 12), k * .09, .35, .1, 'triangle'));
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // Words wait their turn, so every number is heard even when bugs land fast.
+  // fresh = true drops whatever is still waiting (never the word being said).
+  let line = [], talking = false, watchdog = 0;
+  function say(text, fresh = false, rate = .85) {
+    if (!soundOn || !canSpeak) return;
+    if (fresh) line = [];
+    line.push([text, rate]);
+    if (!talking) next();
+  }
+  function next() {
+    const item = line.shift();
+    talking = !!item;
+    if (!item) return;
+    let over = false;
+    const done = () => { if (over) return; over = true; clearTimeout(watchdog); next(); };
+    try {
+      const u = new SpeechSynthesisUtterance(item[0]);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = item[1];
+      u.pitch = 1.2;
+      u.onstart = () => { heard = true; };
+      u.onend = u.onerror = done;
+      watchdog = setTimeout(done, 1200 + item[0].length * 120); // some phones forget to say "done"
+      speechSynthesis.speak(u);
+    } catch { done(); }
+  }
+  function hush() { line = []; talking = false; clearTimeout(watchdog); if (canSpeak) { try { speechSynthesis.cancel(); } catch {} } }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on) hush();
+    try { localStorage.setItem('critters-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) request(); });
+
+  // Browsers keep the voice quiet until the first tap, so the first request may go unheard: say it then.
+  let heard = false;
+  addEventListener('pointerup', () => { wake(); if (!heard && !round.count) { hush(); request(); } heard = true; }, { capture: true, once: true });
+
+  // ---------- How high to count (3, 5 or 10) ----------
+  let max = 10;
+  try { max = [3, 5, 10].find(n => n === +localStorage.getItem('critters-max')) || 10; } catch {}
+  function showMax() {
+    $('maxNum').textContent = '1–' + max;
+    maxBtn.querySelector('span').textContent = 'Count to ' + max;
+    maxBtn.setAttribute('aria-label', 'Count to ' + max + '. Tap to change');
+  }
+  showMax();
+  maxBtn.addEventListener('click', () => {
+    max = { 3: 5, 5: 10, 10: 3 }[max];
+    try { localStorage.setItem('critters-max', max); } catch {}
+    showMax();
+    hush();
+    newRound();
+  });
+
+  // ---------- The meadow's size ----------
+  let W = 0, H = 0, S = 64; // field size and the size of a bug in the grass
+  let L = null;             // phase 1 layout: the big leaf and the patch of grass
+  function measure() { W = field.clientWidth; H = field.clientHeight; }
+
+  // ---------- A round ----------
+  // phase 'put': put n bugs on the big leaf. phase 'find': find the leaf with n bugs. phase 'done': between rounds.
+  let round = { count: 0, phase: 'done' }, rounds = 0, kinds = [], nextT = 0;
+  let all = [];      // every bug on screen (phase 1)
+  let bigLeaf = null;
+  let leaves = [];   // phase 2 leaves
+
+  // How high this round may go: starts at 3 and grows as rounds are played.
+  const topNow = () => Math.min(max, rounds < 3 ? 3 : rounds < 6 ? 5 : rounds < 9 ? 7 : 10);
+
+  function newRound() {
+    clearTimeout(nextT);
+    clearTimeout(idleT);
+    for (const t of timers) clearTimeout(t);
+    timers = [];
+    drags.clear();
+    field.innerHTML = '';
+    all = []; leaves = []; bigLeaf = null;
+
+    if (!kinds.length) {
+      kinds = shuffle(Object.keys(CRITTERS));
+      if (!rounds) kinds.sort((a, b) => (b === 'ladybug') - (a === 'ladybug')); // ladybugs first
+      else if (kinds[0] === round.kind) kinds.push(kinds.shift());
+    }
+    const kind = kinds.shift();
+    const top = topNow();
+    let n = 0;
+    while (!n || (n === round.n && top > 1)) n = rounds ? 1 + (Math.random() * top | 0) : Math.min(3, max);
+    round = { n, kind, count: 0, coming: 0, phase: 'put', wrong: 0, busy: false };
+
+    num.textContent = n;
+    $('hintNum').textContent = n;
+    $('hintText').textContent = 'Put the ' + CRITTERS[kind].many + ' on the leaf';
+    slots.classList.remove('all');
+    slots.style.setProperty('--cols', n > 5 ? Math.ceil(n / 2) : n);
+    slots.innerHTML = `<i>${drawing(kind)}</i>`.repeat(n);
+    restart(ask, 'in');
+
+    measure();
+    layout.placed = false;
+    // The big leaf
+    bigLeaf = document.createElement('div');
+    bigLeaf.className = 'leaf in';
+    bigLeaf.addEventListener('animationend', e => { if (e.animationName === 'grow') bigLeaf?.classList.remove('in'); });
+    bigLeaf.innerHTML = LEAF;
+    bigLeaf.setAttribute('aria-hidden', 'true');
+    field.appendChild(bigLeaf);
+    // The bugs in the grass: enough, plus one or two spares
+    const extra = n >= 8 ? 1 : 2;
+    for (let i = 0; i < n + extra; i++) addBug(kind, i);
+    layout();
+    rounds++;
+    request();
+    idle(true);
+  }
+
+  function addBug(kind, i) {
+    const el = document.createElement('div');
+    el.className = 'bug rest';
+    el.innerHTML = drawing(kind);
+    el.style.setProperty('--dl', (-Math.random() * 2.4).toFixed(2) + 's');
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', CRITTERS[kind].one);
+    el.tabIndex = -1;
+    const b = { el, kind, i, x: 0, y: 0, vx: 0, vy: 0, rot: rnd(-30, 30), vrot: 0, sc: 1, state: 'rest', fx: 0, fy: 0, spot: -1, t: 0 };
+    el.addEventListener('pointerdown', e => grab(e, b));
+    field.appendChild(el);
+    all.push(b);
+    return b;
+  }
+
+  // Lay out phase 1: wide screens put the leaf on the left and the grass on the right, others leaf above grass.
+  function layout() {
+    measure();
+    if (!bigLeaf) return;
+    const wide = W > H * 1.45;
+    let area, grass;
+    if (wide) {
+      area = { x: 0, y: 0, w: W * .56, h: H };
+      grass = { x: W * .6, y: H * .08, w: W * .4, h: H * .9 };
+    } else {
+      const split = H * (W > H ? .6 : .55);
+      area = { x: 0, y: 0, w: W, h: split };
+      grass = { x: W * .04, y: split + H * .04, w: W * .92, h: H - split - H * .04 };
+    }
+    const lw = Math.min(area.w * .94, area.h * .94 * 1.5, 620), lh = lw / 1.5;
+    const lx = area.x + (area.w - lw) / 2, ly = area.y + (area.h - lh) / 2;
+    L = { lx, ly, lw, lh, cx: lx + lw * LC.x, cy: ly + lh * LC.y, rx: lw * LC.rx, ry: lh * LC.ry, grass };
+    Object.assign(bigLeaf.style, { width: lw + 'px', height: lh + 'px', left: lx + 'px', top: ly + 'px' });
+
+    // Bugs in the grass sit on a loose grid so they never pile up.
+    const rest = all.filter(b => b.state === 'rest' || b.state === 'slide');
+    const k = Math.max(1, all.filter(b => b.state !== 'leaf' && b.state !== 'hop').length);
+    const cols = Math.max(1, Math.round(Math.sqrt(k * grass.w / grass.h)));
+    const rowsN = Math.ceil(k / cols);
+    const cw = grass.w / cols, ch = grass.h / rowsN;
+    S = clamp(Math.min(cw, ch) * .78, 40, 118);
+    field.style.setProperty('--s', S + 'px');
+    if (!layout.placed) {
+      // First time this round: give every bug a cell
+      const cells = shuffle(Array.from({ length: cols * rowsN }, (_, i) => i)).slice(0, k);
+      all.forEach((b, i) => {
+        const c = cells[i];
+        b.fx = (grass.x + (c % cols + .5 + rnd(-.18, .18)) * cw) / W;
+        b.fy = (grass.y + ((c / cols | 0) + .5 + rnd(-.15, .15)) * ch) / H;
+      });
+      layout.placed = true;
+    }
+    for (const b of rest) { b.x = b.fx * W; b.y = b.fy * H; }
+    const target = leafBug(lw, round.n) / S;
+    for (const b of all) if (b.state === 'leaf') { const p = spotXY(b.spot); b.x = p.x; b.y = p.y; b.sc = target; }
+  }
+  const spotXY = i => { const s = spots(round.n)[i]; return { x: L.cx + s[0] * L.rx, y: L.cy + s[1] * L.ry }; };
+  const onLeaf = (x, y, grow = 1.15) => L && ((x - L.cx) / (L.rx * 1.22 * grow)) ** 2 + ((y - L.cy) / (L.ry * 1.5 * grow)) ** 2 <= 1;
+  addEventListener('resize', () => { if (round.phase === 'put') layout(); else if (round.phase === 'find') placeLeaves(); else measure(); });
+
+  function request() {
+    const { n, kind, phase } = round;
+    if (phase === 'put') say(bugs(n, kind) + ' on the leaf, please!', true);
+    else if (phase === 'find') say('Find the leaf with ' + lower(bugs(n, kind)) + '!', true);
+  }
+  ask.addEventListener('click', () => { wake(); restart(ask, 'in'); request(); idle(true); });
+
+  // ---------- Grabbing and throwing (every finger can carry its own bug) ----------
+  const drags = new Map();
+  function grab(e, b) {
+    if (e.button || round.phase !== 'put') return;
+    e.preventDefault();
+    wake();
+    idle(true);
+    if (b.state === 'leaf') { tapLeafBug(b); return; }
+    if (b.state === 'hop' || b.state === 'bye') return;
+    try { b.el.setPointerCapture(e.pointerId); } catch {}
+    const r = field.getBoundingClientRect();
+    b.state = 'drag';
+    b.el.className = 'bug drag';
+    setWings(b, true);
+    drags.set(e.pointerId, { b, ox: b.x - (e.clientX - r.left), oy: b.y - (e.clientY - r.top), far: 0, x0: e.clientX, y0: e.clientY, t0: performance.now(), hist: [[performance.now(), b.x, b.y]] });
+    b.sc = 1.15;
+    pop();
+    if (b.kind === 'bee') buzz();
+  }
+  addEventListener('pointermove', e => {
+    const d = drags.get(e.pointerId);
+    if (!d) return;
+    const r = field.getBoundingClientRect(), b = d.b;
+    if (b.state !== 'drag') return;
+    b.x = clamp(e.clientX - r.left + d.ox, 0, W);
+    b.y = clamp(e.clientY - r.top + d.oy, -S / 2, H);
+    d.far = Math.max(d.far, Math.hypot(e.clientX - d.x0, e.clientY - d.y0));
+    const now = performance.now();
+    d.hist.push([now, b.x, b.y]);
+    while (d.hist.length > 2 && now - d.hist[0][0] > 90) d.hist.shift();
+    bigLeaf?.classList.toggle('near', [...drags.values()].some(v => onLeaf(v.b.x, v.b.y)));
+  });
+  function drop(e) {
+    const d = drags.get(e.pointerId);
+    if (!d) return;
+    drags.delete(e.pointerId);
+    const b = d.b;
+    if (!drags.size) bigLeaf?.classList.remove('near');
+    if (b.state !== 'drag') return;
+    const now = performance.now(), h = d.hist[0];
+    const dt = Math.max(.016, (now - h[0]) / 1000);
+    let vx = (b.x - h[1]) / dt, vy = (b.y - h[2]) / dt;
+    const sp = Math.hypot(vx, vy), lim = 4200;
+    if (sp > lim) { vx *= lim / sp; vy *= lim / sp; }
+    if (now - d.hist[d.hist.length - 1][0] > 120) { vx = 0; vy = 0; } // held still before letting go
+    const tap = d.far < 12 && now - d.t0 < 450;
+    if (e.type === 'pointerup' && tap) return hopToLeaf(b);
+    if (e.type === 'pointerup' && onLeaf(b.x, b.y) && Math.hypot(vx, vy) < 900) return hopToLeaf(b, 260);
+    throwBug(b, vx, vy);
+  }
+  addEventListener('pointerup', drop);
+  addEventListener('pointercancel', drop);
+
+  function setWings(b, on) { b.el.firstElementChild.classList.toggle('flying', on && CRITTERS[b.kind].flies); }
+
+  function throwBug(b, vx, vy) {
+    b.state = 'air';
+    b.el.className = 'bug air';
+    b.vx = vx; b.vy = vy; b.t = 0;
+    b.vrot = CRITTERS[b.kind].flies ? 0 : vx * .35;
+    b.sc = 1;
+    setWings(b, false);
+    if (Math.hypot(vx, vy) > 1400) { whoosh(); if (Math.random() < .35 && !talking) say('Wheee!'); }
+  }
+
+  // Fly or hop along an arc into the next free spot on the leaf.
+  function hopToLeaf(b, ms = 620) {
+    const now = round;
+    if (now.phase !== 'put' || now.count + now.coming >= now.n) {
+      // The leaf is full: hop back down and wiggle
+      b.state = 'air'; b.el.className = 'bug air'; b.vx = rnd(-120, 120); b.vy = -300; b.t = 0; b.sc = 1;
+      return;
+    }
+    const used = new Set(all.filter(o => o.spot >= 0).map(o => o.spot));
+    let spot = 0;
+    while (used.has(spot)) spot++;
+    b.spot = spot;
+    now.coming++;
+    b.state = 'hop';
+    b.el.className = 'bug hop';
+    setWings(b, true);
+    const p = spotXY(spot);
+    b.hop = { x0: b.x, y0: b.y, s0: b.sc, r0: b.rot, r1: rnd(-20, 20), t0: performance.now(), ms, h: Math.max(40, Math.min(H * .25, Math.hypot(p.x - b.x, p.y - b.y) * .4)) };
+    if (b.kind === 'bee') buzz(); else whoosh();
+  }
+
+  function landed(b) {
+    const now = round;
+    now.coming--;
+    b.state = 'leaf';
+    b.el.className = 'bug';
+    setWings(b, false);
+    restart(b.el, 'land');
+    setTimeout(() => { b.el.classList.remove('land'); if (b.state === 'leaf' && round.phase === 'put') b.el.classList.add('rest'); }, 480);
+    const n = ++now.count;
+    slots.children[n - 1]?.classList.add('on');
+    step(n);
+    if (n < now.n) say(WORDS[n] + '!');
+    else full();
+  }
+
+  // Tap a bug already on the leaf: it says its number.
+  function tapLeafBug(b) {
+    const order = all.filter(o => o.state === 'leaf').sort((p, q) => p.spot - q.spot);
+    const k = order.indexOf(b) + 1;
+    if (!k) return;
+    restart(b.el, 'lit');
+    setTimeout(() => b.el.classList.remove('lit'), 700);
+    step(k);
+    say(WORDS[k] + '!', true);
+  }
+
+  function full() {
+    const { n, kind } = round;
+    round.phase = 'between';
+    clearTimeout(idleT);
+    say(bugs(n, kind) + '! Hooray!');
+    restart(num, 'bump');
+    timers.push(setTimeout(() => {
+      ding();
+      all.filter(b => b.state === 'leaf').forEach(b => { b.el.classList.remove('rest'); b.el.classList.add('party'); });
+    }, 400));
+    nextT = setTimeout(toFind, 2600);
+  }
+
+  // Everyone flies away, then the leaves to choose from grow in.
+  function toFind(tries = 0) {
+    if (talking && tries < 8) { nextT = setTimeout(toFind, 400, tries + 1); return; }
+    for (const b of all) flyAway(b);
+    bigLeaf?.classList.add('out');
+    nextT = setTimeout(startFind, 900);
+  }
+  function flyAway(b) {
+    if (b.state === 'bye') return;
+    b.state = 'bye';
+    b.el.className = 'bug air bye';
+    setWings(b, true);
+    b.vx = rnd(-260, 260); b.vy = rnd(-900, -600); b.t = 0;
+    if (!CRITTERS[b.kind].flies) { b.vy = rnd(-500, -350); b.vrot = rnd(-200, 200); }
+  }
+
+  // ---------- Phase 2: find the leaf with n bugs ----------
+  function startFind() {
+    const { n, kind } = round;
+    for (const b of all) b.el.remove();
+    all = [];
+    field.innerHTML = '';
+    bigLeaf = null;
+    round.phase = 'find';
+    round.wrong = 0;
+    round.busy = false;
+    $('hintText').textContent = 'Find the leaf with ' + n;
+    slots.classList.add('all');
+
+    // Other numbers: close to n but never the same, and easy to tell apart in the first rounds.
+    const count = rounds <= 3 ? 2 : 3;
+    const hi = Math.max(topNow(), Math.min(10, n + 2));
+    const near = d => Math.abs(d - n);
+    let pool = [];
+    for (let d = 1; d <= hi; d++) if (d !== n) pool.push(d);
+    const gap = rounds <= 3 ? 2 : 1;
+    let pref = pool.filter(d => near(d) >= gap && near(d) <= 3);
+    if (pref.length < count - 1) pref = pool.slice();
+    const others = shuffle(pref).slice(0, count - 1);
+    const counts = shuffle([n, ...others]);
+
+    leaves = counts.map((c, i) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'leaf in';
+      el.addEventListener('animationend', e => { if (e.animationName === 'grow') el.classList.remove('in'); });
+      el.style.setProperty('--d', (i * .12) + 's');
+      el.innerHTML = LEAF;
+      el.setAttribute('aria-label', 'A leaf with ' + lower(bugs(c, kind)));
+      const lf = { el, c, bugs: [] };
+      const sp = spots(c), size = leafBug(1, c);
+      sp.forEach(([u, v], k) => {
+        const b = document.createElement('div');
+        b.className = 'bug rest';
+        b.innerHTML = drawing(kind);
+        b.style.cssText = `width:${size * 100}%;height:${size * 150}%;left:${(LC.x + u * LC.rx - size / 2) * 100}%;top:${(LC.y + v * LC.ry - size * .75) * 100}%;` +
+          `transform:rotate(${rnd(-22, 22).toFixed(0)}deg);pointer-events:none;--dl:${(-Math.random() * 2.4).toFixed(2)}s;cursor:pointer`;
+        el.appendChild(b);
+        lf.bugs.push(b);
+      });
+      el.addEventListener('click', () => { wake(); choose(lf); });
+      field.appendChild(el);
+      return lf;
+    });
+    placeLeaves();
+    request();
+    idle(true);
+  }
+
+  // Leaves side by side on wide screens, one above the other on tall ones.
+  function placeLeaves() {
+    measure();
+    const k = leaves.length;
+    if (!k) return;
+    const across = W > H * .9 ? k : (W > H * .62 && k === 2 ? 2 : 1);
+    const down = Math.ceil(k / across);
+    const cw = W / across, ch = H / down;
+    const lw = Math.min(cw * .94, ch * .92 * 1.5, 520), lh = lw / 1.5;
+    leaves.forEach((lf, i) => {
+      const cx = (i % across + .5) * cw, cy = ((i / across | 0) + .5) * ch;
+      // A short last row is centered
+      const inRow = Math.min(across, k - (i / across | 0) * across);
+      const shift = (across - inRow) * cw / 2;
+      Object.assign(lf.el.style, { width: lw + 'px', height: lh + 'px', left: (cx + shift - lw / 2) + 'px', top: (cy - lh / 2) + 'px' });
+    });
+  }
+
+  function choose(lf) {
+    const now = round;
+    if (now.phase !== 'find' || now.busy) return;
+    idle(true);
+    now.busy = true;
+    const { n, kind } = now;
+    const right = lf.c === n;
+    leaves.forEach(o => o.el.classList.remove('hint'));
+    restart(lf.el, right ? 'yes' : 'nope');
+    if (!right) boing(); else pop();
+    // Count this leaf's bugs out loud, one glowing at a time.
+    hush();
+    const gapMs = 720;
+    lf.bugs.forEach((b, k) => {
+      timers.push(setTimeout(() => { if (now !== round) return; restart(b, 'lit'); step(k + 1); }, 250 + k * gapMs));
+    });
+    lf.bugs.forEach((b, k) => say(WORDS[k + 1] + (k === lf.bugs.length - 1 ? '.' : ','), false, .95));
+    const after = 250 + lf.bugs.length * gapMs;
+    if (right) {
+      say('Yes! ' + bugs(n, kind) + '! ' + pick(['You found it!', 'Great counting!', 'Well done!', 'You did it!']));
+      timers.push(setTimeout(() => {
+        if (now !== round) return;
+        now.phase = 'done';
+        leaves.forEach(o => { if (o !== lf) o.el.classList.add('dim'); });
+        lf.bugs.forEach(b => { b.classList.remove('lit', 'rest'); b.classList.add('party'); });
+        fanfare();
+        confetti();
+        nextT = setTimeout(leave, 3200);
+      }, after));
+    } else {
+      now.wrong++;
+      say('That leaf has ' + lower(bugs(lf.c, kind)) + '. Find ' + lower(WORDS[n]) + '!');
+      timers.push(setTimeout(() => {
+        if (now !== round) return;
+        lf.bugs.forEach(b => b.classList.remove('lit'));
+        now.busy = false;
+        if (now.wrong >= 2) hintLeaf();
+      }, after + 400));
+    }
+  }
+  function hintLeaf() { leaves.find(o => o.c === round.n)?.el.classList.add('hint'); }
+
+  // Let the voice finish before the next round.
+  function leave(tries = 0) {
+    if (talking && tries < 8) { nextT = setTimeout(leave, 500, tries + 1); return; }
+    leaves.forEach(o => o.el.classList.add('out'));
+    nextT = setTimeout(newRound, 600);
+  }
+
+  // ---------- Physics: thrown bugs arc, bounce, slide and settle; flyers open their wings and flutter down ----------
+  let last = performance.now();
+  function tick(t) {
+    const dt = Math.min(.033, (t - last) / 1000);
+    last = t;
+    const g = Math.max(1400, H * 3.2);
+    for (const b of all) {
+      const r = S * b.sc * .42, floor = H - r;
+      if (b.state === 'hop') {
+        const k = clamp((t - b.hop.t0) / b.hop.ms, 0, 1), e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+        const p = spotXY(b.spot), h = b.hop;
+        b.x = h.x0 + (p.x - h.x0) * e;
+        b.y = h.y0 + (p.y - h.y0) * e - Math.sin(Math.PI * k) * h.h;
+        b.sc = h.s0 + (leafBug(L.lw, round.n) / S - h.s0) * e;
+        b.rot = h.r0 + (h.r1 - h.r0) * e;
+        if (k >= 1) landed(b);
+      } else if (b.state === 'air' || b.state === 'bye') {
+        b.t += dt;
+        const flyer = CRITTERS[b.kind].flies;
+        const open = flyer && (b.state === 'bye' || b.t > .28);
+        if (open && b.state === 'air') setWings(b, true);
+        const ay = b.state === 'bye' ? (flyer ? -120 : g * .5) : open ? g * .16 : g;
+        const drag = open ? 2.4 : .12;
+        b.vx -= b.vx * drag * dt;
+        b.vy += ay * dt;
+        b.vy -= b.vy * (open ? drag * .7 : .05) * dt;
+        if (open) b.vx += Math.sin(t / 140 + b.i * 2) * 260 * dt; // flutter
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        if (open) b.rot += (wrapDeg(Math.atan2(b.vy, b.vx) * 180 / Math.PI + 90 - b.rot)) * Math.min(1, dt * 8);
+        else b.rot += b.vrot * dt;
+        if (b.state === 'bye') { if (b.y < -S * 2 || b.y > H + S * 2) b.state = 'gone'; }
+        else {
+          // walls and ceiling
+          if (b.x < r) { b.x = r; b.vx = Math.abs(b.vx) * .6; b.vrot *= -.6; }
+          if (b.x > W - r) { b.x = W - r; b.vx = -Math.abs(b.vx) * .6; b.vrot *= -.6; }
+          if (b.y < r) { b.y = r; b.vy = Math.abs(b.vy) * .5; }
+          // caught by the leaf on the way down
+          if (round.phase === 'put' && b.t > .1 && round.count + round.coming < round.n && onLeaf(b.x, b.y, .9) && (b.vy > -60 || Math.hypot(b.vx, b.vy) < 500)) { hopToLeaf(b, 240); continue; }
+          if (b.y >= floor) {
+            b.y = floor;
+            if (!open && b.vy > 260) { b.vy = -b.vy * .42; b.vx *= .8; b.vrot *= .7; if (b.vy < -200) thud(); }
+            else { b.vy = 0; b.state = 'slide'; setWings(b, false); }
+          }
+        }
+      } else if (b.state === 'slide') {
+        b.vx -= b.vx * 6 * dt;
+        b.vrot -= b.vrot * 6 * dt;
+        b.x = clamp(b.x + b.vx * dt, r, W - r);
+        b.rot += b.vrot * dt;
+        if (Math.abs(b.vx) < 12) {
+          b.state = 'rest';
+          b.el.className = 'bug rest';
+          b.fx = b.x / W; b.fy = b.y / H;
+        }
+      }
+      if (b.state !== 'gone') b.el.style.transform = `translate(${(b.x - S / 2).toFixed(1)}px, ${(b.y - S / 2).toFixed(1)}px) rotate(${b.rot.toFixed(1)}deg) scale(${b.sc.toFixed(3)})`;
+    }
+    requestAnimationFrame(tick);
+  }
+  const wrapDeg = a => { while (a > 180) a -= 360; while (a < -180) a += 360; return a; };
+  requestAnimationFrame(tick);
+
+  // ---------- A little help ----------
+  // Nobody touching anything? A bug in the grass wiggles and the voice asks again (twice at most);
+  // when choosing, the right leaf glows after a while.
+  let idleT = 0, nudges = 0, timers = [];
+  function idle(reset) {
+    clearTimeout(idleT);
+    if (reset) nudges = 0;
+    idleT = setTimeout(() => {
+      if (!drags.size && !document.hidden) {
+        if (round.phase === 'put') {
+          const b = all.find(o => o.state === 'rest');
+          if (b) restart(b.el, 'wig');
+          if (nudges++ < 2) request();
+        } else if (round.phase === 'find' && !round.busy) {
+          if (nudges++ < 2) request();
+          if (nudges >= 2) hintLeaf();
+        }
+      }
+      idle();
+    }, 8000);
+  }
+
+  // ---------- Keyboard: any key moves a bug onto the leaf, or helps find the leaf ----------
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('button, a')) return;
+    if (e.key === 'Tab' || e.key === 'Escape' || /^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    wake();
+    heard = true;
+    if (round.phase === 'put') {
+      const b = all.find(o => o.state === 'rest' || o.state === 'slide');
+      if (b) hopToLeaf(b);
+    } else if (round.phase === 'find' && !round.busy) {
+      const t = leaves.find(o => o.c === round.n);
+      if (t && t.el.classList.contains('hint')) choose(t);
+      else { hintLeaf(); request(); }
+    }
+  });
+
+  // ---------- Confetti ----------
+  const cv = document.getElementById('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 120; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+  newRound();
+  window.__critters = { round: () => round, start: newRound, all: () => all, leaves: () => leaves };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
