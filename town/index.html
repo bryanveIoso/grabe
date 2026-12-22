@@ -1,0 +1,1425 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tiny Town · Build a street that never ends</title>
+<meta name="description" content="A free-play town for little ones: drag houses, shops, trees, cars, people and pets onto a street that never ends, and watch them come alive. Flick them to throw them, tap them to play.">
+<meta name="theme-color" content="#86d3f7">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%23ef7d3c'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%23b8521a'%3ET%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/town/apple-touch-icon.png">
+<link rel="manifest" href="/town/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Tiny Town">
+<meta name="application-name" content="Tiny Town">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/town/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/town/">
+<meta property="og:title" content="Tiny Town · Build a street that never ends">
+<meta property="og:description" content="Drag houses, cars, trees, people and pets onto the street and watch your town come alive. Flick them, tap them, turn day into night!">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* A street that never ends. Drag houses, shops, trees, lamps, cars, buses, people and pets out of
+   the box at the bottom and drop them anywhere. Cars drive, people and pets wander, smoke curls
+   out of chimneys and the lights come on at night. Tap things to play with them, or grab them
+   and throw: a hard flick sends them flying, a gentle push only nudges them. Drop something back
+   in the box to put it away. Swipe the sky or the road to walk along the street. Nothing to win
+   or lose, and the town is kept for next time. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #86d3f7;
+  --rim: #ef7d3c;
+  --rim-dark: #b8521a;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+html, body {
+  margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #86d3f7;
+  touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
+}
+body { position: fixed; inset: 0; color: var(--ink); font-family: var(--font-ui); }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+#sa {
+  position: fixed; left: 0; top: 0; visibility: hidden; pointer-events: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+/* Top bar (same as the other games), floating over the sky */
+.stage {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 3; pointer-events: none;
+  padding-top: max(12px, env(safe-area-inset-top, 0px));
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+}
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.top > * { pointer-events: auto; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: var(--ink); font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+}
+@media (max-height: 420px) { .hint .say { display: none; } }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="-1" aria-label="A little street. Drag houses, cars, trees, people and pets from the box at the bottom onto the street."></canvas>
+<div id="sa"></div>
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">★</i><span class="say" id="hintText">Drag things onto the street</span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="dayBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <g class="off" fill="currentColor"><path d="M15.5 3.5a8.500 8.500 0 1 0 5 13.500A7 7 0 0 1 15.500 3.500z"/></g>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.200" fill="currentColor"/><path d="M12 2.500v2.300M12 19.200v2.300M2.500 12h2.300M19.200 12h2.300M5.300 5.300l1.600 1.600M17.100 17.100l1.600 1.600M5.300 18.700l1.600-1.600M17.100 6.900l1.600-1.600"/></g>
+        </svg>
+        <span>Night</span>
+      </button>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+</div>
+<p class="sr" id="live" aria-live="polite"></p>
+<script>
+(() => {
+  'use strict';
+
+  const $ = id => document.getElementById(id);
+  const cv = $('c'), ctx = cv.getContext('2d');
+  const hintText = $('hintText'), live = $('live');
+  const soundBtn = $('soundBtn'), fsBtn = $('fsBtn'), dayBtn = $('dayBtn');
+
+  const pick = a => a[Math.random() * a.length | 0];
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const TAU = Math.PI * 2;
+  const wrapAng = a => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('town-sound') !== 'off'; } catch {}
+  let actx = null, noiseBuf = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine', slide = 0) {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  // Filtered noise: thuds, whooshes, rustling leaves.
+  function hiss(at, dur, vol, type, f0, f1 = 0, q = 1) {
+    if (!soundOn || !actx) return;
+    try {
+      if (!noiseBuf) {
+        noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      const t = actx.currentTime + at, s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+      s.buffer = noiseBuf; s.loop = true;
+      f.type = type; f.Q.value = q;
+      f.frequency.setValueAtTime(f0, t);
+      if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .02);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      s.connect(f).connect(g).connect(actx.destination);
+      s.start(t); s.stop(t + dur + .05);
+    } catch {}
+  }
+  const SFX = {
+    pop: () => tone(260, 0, .2, .2, 'sine', 900),
+    pickup: () => tone(520, 0, .1, .08, 'triangle', 780),
+    boing: v => tone(320, 0, .3, .17 * v, 'sine', 150),
+    thud: v => { hiss(0, .28, .32 * v, 'lowpass', 600, 120); tone(120, 0, .26, .26 * v, 'sine', 50); },
+    whoosh: v => hiss(0, .4, .16 * v, 'bandpass', 450, 2400, .8),
+    beep: () => { tone(560, 0, .13, .1, 'square'); tone(560, .19, .16, .1, 'square'); },
+    honk: () => { [0, .34].forEach(a => { tone(330, a, .28, .09, 'sawtooth'); tone(415, a, .28, .07, 'sawtooth'); }); },
+    siren: () => { for (let i = 0; i < 6; i++) tone(i % 2 ? 620 : 880, i * .3, .29, .07, 'triangle'); },
+    jingle: () => [0, 4, 7, 4, 0, 4, 7, 12].forEach((s, k) => tone(784 * Math.pow(2, s / 12), k * .14, .2, .08, 'triangle')),
+    ding: () => { tone(784, 0, .7, .14); tone(622, .32, .9, .14); },
+    bark: () => { tone(430, 0, .12, .14, 'sawtooth', 220); tone(470, .18, .12, .14, 'sawtooth', 230); },
+    meow: () => { tone(520, 0, .2, .1, 'triangle', 840); tone(840, .2, .38, .1, 'triangle', 420); },
+    tweet: () => [0, .11, .22].forEach(a => tone(2300, a, .08, .06, 'sine', 3300)),
+    rustle: () => hiss(0, .55, .12, 'highpass', 2500, 4200),
+    click: () => { tone(1500, 0, .04, .1, 'square'); tone(900, .05, .05, .06, 'square'); },
+    twinkle: () => [1046.5, 1318.5, 1568].forEach((f, k) => tone(f, k * .07, .25, .09)),
+    night: () => [784, 659, 523, 392].forEach((f, k) => tone(f, k * .18, .6, .09)),
+    day: () => [392, 523, 659, 784].forEach((f, k) => tone(f, k * .14, .5, .09)),
+    hello: () => tone(660, 0, .16, .08, 'sine', 900),
+    yay: () => [0, 4, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .08, .3, .1)),
+    bye: () => tone(760, 0, .28, .14, 'sine', 200),
+  };
+
+  // ---------- Voice ----------
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null, T = 0, lastTalk = -9;
+  const talkCd = {};
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  function say(text, rate = .85) {
+    live.textContent = text;
+    lastTalk = T;
+    if (!soundOn || !canSpeak) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = rate;
+      u.pitch = 1.2;
+      speechSynthesis.speak(u);
+    } catch {}
+  }
+  // For little things: stays quiet if something was just said, so the voice never talks over itself.
+  function chat(text, key, gap = 5) {
+    if (T - lastTalk < 1.4) return;
+    if (key) { if (talkCd[key] > T) return; talkCd[key] = T + gap; }
+    say(text);
+  }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on && canSpeak) { try { speechSynthesis.cancel(); } catch {} }
+    try { localStorage.setItem('town-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) SFX.twinkle(); });
+
+  let hintNow = '';
+  function hint(text) { if (text !== hintNow) { hintNow = text; hintText.textContent = text; } }
+
+  // ---------- The street ----------
+  // World units, y down. Houses stand on the grass at LOT, people and pets walk on the sidewalk at
+  // WALK, cars drive right in the far lane and left in the near lane. The box sits under BOTTOM.
+  const LOT = 236, WALK = 270, CURB = 284, LANE_A = 314, LANE_B = 343, BOTTOM = 352;
+  const G = 1500;              // gravity, units per second squared
+  const MAX_THROW = 2800;      // fastest a flick can send something
+
+  const INK = '#2d2440';
+  const COL = ['#ff6b70', '#ffd43b', '#56a8f2', '#5fd3b0', '#ff8fab', '#b48cf2', '#ff9f43'];
+  const COL_NAME = ['red', 'yellow', 'blue', 'green', 'pink', 'purple', 'orange'];
+  const WALL = ['#ffb8ad', '#ffe48f', '#acd9ff', '#bdf0d8', '#ffc9df', '#dccbff', '#ffd2a3'];
+  const ROOF = ['#e8505b', '#ff8f3f', '#3f7fd8', '#2fa57f', '#e0629a', '#7e5cd6', '#d9772b'];
+  const SKIN = ['#f3d2a8', '#e0b084', '#b97a50', '#8a5636', '#ffdcc2'];
+  const HAIR = ['#3b2a20', '#7a4a2a', '#e8b54a', '#2d2440', '#b5452e'];
+  const PANTS = ['#5a6fd6', '#3b3363', '#2fa57f', '#7e5cd6', '#d9772b'];
+  const DOG = ['#c98a4b', '#f2e6d0', '#7a5440', '#f0b860'];
+  const CAT = ['#ff9f43', '#9a95b2', '#3b3350', '#f2e6d0'];
+
+  // w and h per variant (h from the feet up). group says which line it stands on.
+  const KINDS = {
+    house:   { group: 'lot',  vars: 3, w: [104, 86, 110], h: [112, 148, 100], rest: .18, fric: 1100, spin: .35 },
+    shop:    { group: 'lot',  vars: 3, w: [120, 120, 120], h: [104, 104, 104], rest: .18, fric: 1100, spin: .35 },
+    tree:    { group: 'lot',  vars: 3, w: [80, 66, 84], h: [120, 128, 118], rest: .25, fric: 900, spin: .5 },
+    flowers: { group: 'lot',  vars: 3, w: [48, 48, 48], h: [40, 40, 40], rest: .35, fric: 700, spin: .9 },
+    lamp:    { group: 'lot',  vars: 1, w: [34], h: [114], rest: .25, fric: 900, spin: .6 },
+    car:     { group: 'road', vars: 2, w: [90, 82], h: [58, 58], rest: .3, fric: 520, spin: .5 },
+    bus:     { group: 'road', vars: 3, w: [140, 130, 120], h: [72, 74, 100], rest: .22, fric: 620, spin: .35 },
+    person:  { group: 'walk', vars: 10, w: [30], h: [66], rest: .4, fric: 600, spin: 1 },
+    dog:     { group: 'walk', vars: 1, w: [50], h: [40], rest: .45, fric: 500, spin: 1 },
+    cat:     { group: 'walk', vars: 1, w: [44], h: [42], rest: .45, fric: 500, spin: 1 },
+  };
+  const TRAY = ['house', 'shop', 'tree', 'flowers', 'lamp', 'car', 'bus', 'person', 'dog', 'cat'];
+  const size = th => { const K = KINDS[th.kind], i = Math.min(th.v, K.w.length - 1); return { w: K.w[i], h: K.h[i] }; };
+
+  function nameOf(th) {
+    switch (th.kind) {
+      case 'house': return ['A house!', 'A tall house!', 'A round house!'][th.v];
+      case 'shop': return ['A bakery!', 'An ice cream shop!', 'A toy shop!'][th.v];
+      case 'tree': return ['A tree!', 'A pine tree!', 'An apple tree!'][th.v];
+      case 'flowers': return 'Flowers!';
+      case 'lamp': return 'A street lamp!';
+      case 'car': return 'A ' + COL_NAME[th.c % 7] + ' car!';
+      case 'bus': return ['A school bus!', 'A fire truck!', 'An ice cream truck!'][th.v];
+      case 'person': return pick(['A friend!', 'Hello, friend!', 'A new friend!']);
+      case 'dog': return 'A doggy!';
+      case 'cat': return 'A kitty!';
+    }
+    return '';
+  }
+
+  let things = [], nextId = 1, dirty = false;
+  function make(kind, v, c, x, y) {
+    const th = {
+      id: nextId++, kind, v, c, x, y, vx: 0, vy: 0, rot: 0, vr: 0, sq: 0, held: null, gx: 0, gy: 0,
+      lane: LANE_A, dir: Math.random() < .5 ? -1 : 1, drive: 0, spd: 0, wheel: 0,
+      t: Math.random() * 10, act: 0, door: 0, wave: 0, shake: 0, bloom: 0, hop: 0,
+      light: true, walk: 0, pause: rnd(0, 2), home: x, apples: 3, smoke: rnd(0, 3), born: T,
+    };
+    if (kind === 'person') th.spd = rnd(24, 38);
+    if (kind === 'dog') th.spd = rnd(40, 52);
+    if (kind === 'cat') th.spd = rnd(26, 34);
+    if (kind === 'car') th.spd = rnd(95, 125);
+    if (kind === 'bus') th.spd = rnd(70, 85);
+    if (KINDS[kind].group === 'road') setLane(th, y);
+    things.push(th);
+    trim();
+    dirty = true;
+    return th;
+  }
+  function setLane(th, y) { th.lane = y < (LANE_A + LANE_B) / 2 - 6 ? LANE_A : LANE_B; th.dir = th.lane === LANE_A ? 1 : -1; }
+  function groundOf(th) { const g = KINDS[th.kind].group; return g === 'lot' ? LOT : g === 'walk' ? WALK : th.lane; }
+  function remove(th) { const i = things.indexOf(th); if (i >= 0) things.splice(i, 1); dirty = true; }
+  // Too many things: the oldest one out of sight quietly goes back in the box.
+  function trim() {
+    if (things.length <= 90) return;
+    const far = things.filter(o => o.held === null && Math.abs(o.x - camX) > halfW() + 200).sort((a, b) => a.id - b.id);
+    const out = far[0] || (things.length > 140 ? things.filter(o => o.held === null).sort((a, b) => a.id - b.id)[0] : null);
+    if (out) remove(out);
+  }
+
+  // What the box gives next: each kind takes turns through its looks and colours.
+  const nextOf = {};
+  TRAY.forEach((k, i) => { nextOf[k] = { v: 0, c: [0, 1, 3, 4, 0, 0, 0, 2, 0, 0][i] }; });
+  nextOf.person.v = 1;
+  function takeNext(kind) {
+    const n = nextOf[kind], out = { v: n.v, c: n.c };
+    n.v = (n.v + 1) % KINDS[kind].vars;
+    if (kind === 'person') n.v = (n.v + 3) % 10;
+    n.c = (n.c + (kind === 'car' ? 1 : 3)) % 7;
+    return out;
+  }
+
+  // ---------- Day and night ----------
+  let night = false, dusk = 0;
+  function setNight(on, speak = true) {
+    night = on;
+    dayBtn.setAttribute('aria-pressed', String(on));
+    dayBtn.querySelector('span').textContent = on ? 'Day' : 'Night';
+    if (speak) {
+      if (on) { SFX.night(); say('Good night, town!'); hint('Tap the moon for morning'); }
+      else { SFX.day(); say('Good morning, town!'); hint('Tap the sun for night'); }
+      things.forEach(o => { if (o.kind === 'house' || o.kind === 'shop' || o.kind === 'lamp') o.light = true; });
+    }
+    dirty = true;
+  }
+  dayBtn.addEventListener('click', () => { wake(); setNight(!night); });
+
+  // ---------- Screen ----------
+  let W = 0, H = 0, dpr = 1, k = 1, baseY = 0, trayTop = 0;
+  const SAFE = { t: 0, r: 0, b: 0, l: 0 };
+  let cells = [];
+  let camX = 0, camV = 0;
+  const halfW = () => W / 2 / k;
+  const sx = x => W / 2 + (x - camX) * k;
+  const sy = y => baseY + (y - BOTTOM) * k;
+  const wx = px => camX + (px - W / 2) / k;
+  const wy = py => BOTTOM + (py - baseY) / k;
+
+  function resize() {
+    W = innerWidth; H = innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    try {
+      const cs = getComputedStyle($('sa'));
+      SAFE.t = parseFloat(cs.paddingTop) || 0; SAFE.r = parseFloat(cs.paddingRight) || 0;
+      SAFE.b = parseFloat(cs.paddingBottom) || 0; SAFE.l = parseFloat(cs.paddingLeft) || 0;
+    } catch {}
+    // The box: one row when it fits, two on narrow screens.
+    const n = TRAY.length, gap = 8, avail = W - SAFE.l - SAFE.r - 28;
+    let s = clamp(Math.min(W, H) * .15, 54, 84), cols = n, rows = 1;
+    if (n * s + (n - 1) * gap > avail) {
+      if (H > W) { rows = 2; cols = Math.ceil(n / 2); }
+      s = Math.min(s, (avail - (cols - 1) * gap) / cols);
+    }
+    s = Math.max(s, 34);
+    const trayH = rows * s + (rows - 1) * gap + 18 + Math.max(6, SAFE.b);
+    trayTop = H - trayH;
+    baseY = trayTop;
+    const rowW = cols * s + (cols - 1) * gap, x0 = (W - rowW) / 2;
+    cells = TRAY.map((kind, i) => {
+      const r = Math.floor(i / cols), c = i % cols;
+      const inRow = Math.min(cols, n - r * cols), off = (cols - inRow) * (s + gap) / 2;
+      return { kind, x: x0 + off + c * (s + gap), y: trayTop + 10 + r * (s + gap), s, bounce: 0 };
+    });
+    k = clamp(Math.min(baseY / 300, W / 410), .5, 3);
+  }
+  addEventListener('resize', resize);
+  resize();
+
+  // ---------- Pointers ----------
+  // Each finger either holds a thing, pulls a new one out of the box, or walks the street.
+  const pointers = new Map();
+  let panId = null, played = false, idleHintDone = false;
+  function cellAt(px, py) { return cells.find(c => px >= c.x - 4 && px <= c.x + c.s + 4 && py >= c.y - 4 && py <= c.y + c.s + 4); }
+  function drawOrder() {
+    const rank = th => th.held !== null ? 9 : KINDS[th.kind].group === 'lot' ? 0 : KINDS[th.kind].group === 'walk' ? 1 : th.lane === LANE_A ? 2 : 3;
+    return things.slice().sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? a.y - b.y : 0) || a.id - b.id);
+  }
+  function thingAt(x, y) {
+    const pad = Math.max(6, 20 / k), list = drawOrder();
+    for (let i = list.length - 1; i >= 0; i--) {
+      const th = list[i], { w, h } = size(th);
+      if (th.held !== null) continue;
+      if (x >= th.x - w / 2 - pad && x <= th.x + w / 2 + pad && y >= th.y - h - pad && y <= th.y + pad) return th;
+    }
+    return null;
+  }
+  function sunPos() { return { x: W - SAFE.r - 64, y: SAFE.t + 12 + 44 + 46, r: clamp(26 * Math.max(1, k * .8), 26, 46) }; }
+
+  function down(e) {
+    e.preventDefault();
+    wake();
+    try { cv.setPointerCapture(e.pointerId); } catch {}
+    const px = e.clientX, py = e.clientY;
+    const p = { mode: 'pan', px, py, x0: px, y0: py, t0: T, wx: wx(px), wy: wy(py), samples: [{ t: performance.now(), x: px, y: py }], moved: 0, th: null, cell: null };
+    const cell = py >= trayTop ? cellAt(px, py) : null;
+    if (cell) { p.mode = 'tray'; p.cell = cell; cell.bounce = 1; SFX.pickup(); }
+    else if (py < trayTop) {
+      const th = thingAt(p.wx, p.wy);
+      if (th) {
+        p.mode = 'thing'; p.th = th;
+        th.held = e.pointerId; th.gx = th.x - p.wx; th.gy = th.y - p.wy;
+        th.vx = th.vy = th.vr = 0; th.drive = 0;
+        SFX.pickup();
+      } else {
+        const s = sunPos();
+        if (Math.hypot(px - s.x, py - s.y) < s.r + 16) p.mode = 'sun';
+        else if (panId === null) { panId = e.pointerId; camV = 0; }
+        else p.mode = 'none';
+      }
+    } else p.mode = 'none';
+    pointers.set(e.pointerId, p);
+  }
+  function move(e) {
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    e.preventDefault();
+    const px = e.clientX, py = e.clientY, now = performance.now();
+    p.moved = Math.max(p.moved, Math.hypot(px - p.x0, py - p.y0));
+    if (p.mode === 'pan' && panId === e.pointerId) camX -= (px - p.px) / k;
+    p.px = px; p.py = py; p.wx = wx(px); p.wy = wy(py);
+    p.samples.push({ t: now, x: px, y: py });
+    while (p.samples.length > 2 && now - p.samples[0].t > 90) p.samples.shift();
+    // Pull a new thing out of the box once the finger leaves its button.
+    if (p.mode === 'tray' && (p.moved > 12 || py < trayTop - 4)) {
+      const kind = p.cell.kind, n = takeNext(kind), K = KINDS[kind];
+      const th = make(kind, n.v, n.c, p.wx, p.wy + K.h[Math.min(n.v, K.h.length - 1)] / 2);
+      th.held = e.pointerId; th.gx = 0; th.gy = th.y - p.wy;
+      p.mode = 'thing'; p.th = th;
+      SFX.pop(); say(nameOf(th));
+    }
+  }
+  // Finger speed over the last moment before letting go, in screen pixels per second.
+  function flick(p) {
+    const s = p.samples, now = performance.now();
+    if (s.length < 2 || now - s[s.length - 1].t > 80) return { x: 0, y: 0 };
+    const a = s[0], b = s[s.length - 1], dt = Math.max(.012, (b.t - a.t) / 1000);
+    return { x: (b.x - a.x) / dt, y: (b.y - a.y) / dt };
+  }
+  function up(e) {
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    pointers.delete(e.pointerId);
+    const tap = p.moved < 12 && T - p.t0 < .45;
+    if (p.mode === 'pan' && panId === e.pointerId) {
+      panId = null;
+      if (tap) return;
+      camV = -clamp(flick(p).x, -3000, 3000) / k;
+    } else if (p.mode === 'sun') {
+      if (tap) setNight(!night);
+    } else if (p.mode === 'tray') {
+      if (tap) dropFromSky(p.cell.kind);
+    } else if (p.mode === 'thing') {
+      const th = p.th;
+      th.held = null;
+      if (tap) { act(th); return; }
+      if (e.type !== 'pointercancel' && p.py >= trayTop + 6) { putAway(th); return; }
+      const v = flick(p);
+      let vx = v.x / k, vy = v.y / k;
+      const sp = Math.hypot(vx, vy);
+      if (sp > MAX_THROW) { vx *= MAX_THROW / sp; vy *= MAX_THROW / sp; }
+      th.vx = vx; th.vy = vy;
+      th.vr = clamp(vx * .0035 * KINDS[th.kind].spin + rnd(-.4, .4) * (sp > 900 ? 1 : 0), -14, 14);
+      if (KINDS[th.kind].group === 'road') setLane(th, th.y);
+      if (sp > 650) {
+        SFX.whoosh(clamp(sp / 2200, .3, 1));
+        if (KINDS[th.kind].group === 'walk') chat(pick(['Wheee!', 'Whoa!', 'Up we go!']), 'whee', 4);
+      }
+      if (!played) { played = true; hint('Tap things to play, flick to throw'); }
+      dirty = true;
+    }
+  }
+  cv.addEventListener('pointerdown', down);
+  cv.addEventListener('pointermove', move);
+  cv.addEventListener('pointerup', up);
+  cv.addEventListener('pointercancel', up);
+  cv.addEventListener('lostpointercapture', e => { if (pointers.has(e.pointerId)) up(e); });
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+
+  // A tap on a button in the box: it falls out of the sky into the middle of the street.
+  function dropFromSky(kind) {
+    const n = takeNext(kind);
+    const top = wy(SAFE.t + 70);
+    const th = make(kind, n.v, n.c, camX + rnd(-.3, .3) * halfW(), top);
+    if (KINDS[kind].group === 'road') { th.lane = Math.random() < .5 ? LANE_A : LANE_B; th.dir = th.lane === LANE_A ? 1 : -1; }
+    th.vr = rnd(-1.5, 1.5);
+    SFX.pop(); say(nameOf(th));
+    if (!played) { played = true; hint('Tap things to play, flick to throw'); }
+  }
+  function putAway(th) {
+    remove(th);
+    part({ kind: 'away', x: th.x, y: th.y, life: .35, snap: Object.assign({}, th, { held: null, sq: 0 }) });
+    SFX.bye(); chat('Bye bye!', 'bye', 4);
+  }
+
+  // ---------- Playing with things ----------
+  const timers = [];
+  const later = (sec, f) => timers.push({ at: T + sec, f });
+  function act(th) {
+    th.t = th.t || 0;
+    switch (th.kind) {
+      case 'house': {
+        th.door = 2.6; SFX.ding();
+        if (dusk > .5) th.light = !th.light;
+        const friends = things.filter(o => o.kind === 'person' && Math.abs(o.x - th.x) < 320).length;
+        if (friends < 5 && Math.random() < .75) {
+          say('Ding dong! Hello!');
+          later(.5, () => {
+            if (!things.includes(th)) return;
+            const n = takeNext('person'), p = make('person', n.v, n.c, th.x, th.y - 4);
+            p.vy = -280; p.vx = pick([-1, 1]) * 70; p.home = th.x; p.dir = Math.sign(p.vx); p.pause = 0;
+            hearts(p.x, p.y - 60, 2);
+          });
+        } else { th.wave = 2.4; say(pick(['Ding dong!', 'Ding dong! Who is home?'])); }
+        break;
+      }
+      case 'shop': {
+        th.door = 1.6; th.shake = .4;
+        const what = ['bread', 'cone', 'balloon'][th.v];
+        for (let i = 0; i < (th.v === 2 ? 1 : 3); i++) {
+          if (th.v === 2) part({ kind: 'balloon', x: th.x + 28, y: th.y - 30, vx: rnd(-14, 14), vy: -60, life: 7, c: pick(COL) });
+          else part({ kind: what, x: th.x + 28, y: th.y - 30, vx: rnd(-90, 90), vy: rnd(-420, -300), g: 900, life: 1.6, vr: rnd(-6, 6) });
+        }
+        SFX.yay();
+        say(['Yummy bread!', 'Ice cream!', 'A balloon!'][th.v]);
+        break;
+      }
+      case 'tree': {
+        th.shake = 1; SFX.rustle();
+        for (let i = 0; i < 6; i++) part({ kind: 'leaf', x: th.x + rnd(-30, 30), y: th.y - rnd(60, 110), vx: rnd(-30, 30), vy: rnd(-40, 10), g: 60, life: 2.4, vr: rnd(-4, 4), c: th.v === 1 ? '#3f9e6a' : '#62c46a' });
+        if (th.v === 2 && th.apples > 0) {
+          th.apples--;
+          part({ kind: 'apple', x: th.x + rnd(-22, 22), y: th.y - 80, vx: rnd(-40, 40), vy: -60, g: G, life: 4, floor: LOT + 6 });
+          say('An apple!');
+        } else {
+          part({ kind: 'bird', x: th.x, y: th.y - 90, vx: pick([-1, 1]) * 110, vy: -70, life: 5, c: pick(COL) });
+          SFX.tweet(); say('Tweet tweet!');
+        }
+        break;
+      }
+      case 'flowers':
+        th.bloom = 1.4; SFX.twinkle();
+        part({ kind: 'butterfly', x: th.x, y: th.y - 30, vx: rnd(-40, 40), vy: -50, life: 6, c: pick(COL) });
+        say('Pretty flowers!');
+        break;
+      case 'lamp':
+        th.light = !th.light; SFX.click();
+        say(th.light ? 'Light on!' : 'Light off!');
+        break;
+      case 'car':
+        th.hop = .3; th.vy = -260; SFX.beep(); say('Beep beep!');
+        break;
+      case 'bus':
+        th.act = th.v === 1 ? 3.6 : 2; th.vy = -200;
+        if (th.v === 0) { SFX.honk(); say('Honk honk! All aboard!'); }
+        if (th.v === 1) { SFX.siren(); say('Nee naw, nee naw!'); }
+        if (th.v === 2) { SFX.jingle(); say('Ice cream! Ice cream!'); for (let i = 0; i < 4; i++) part({ kind: 'note', x: th.x, y: th.y - 90, vx: rnd(-50, 50), vy: rnd(-70, -40), life: 1.6 + i * .2, c: pick(COL) }); }
+        break;
+      case 'person':
+        th.wave = 1.8; th.vy = -340; th.pause = 1.2; SFX.hello();
+        say(pick(['Hello!', 'Hi there!', 'Yay!', 'Wheee!', 'I love my town!']));
+        hearts(th.x, th.y - 70, 1);
+        break;
+      case 'dog':
+        th.act = 1.2; th.vy = -300; th.pause = 1; SFX.bark(); say('Woof woof!');
+        hearts(th.x, th.y - 44, 1);
+        break;
+      case 'cat':
+        th.act = 1.2; th.vy = -260; th.pause = 1.2; SFX.meow(); say('Meow!');
+        hearts(th.x, th.y - 44, 1);
+        break;
+    }
+    if (!played) { played = true; hint('Tap things to play, flick to throw'); }
+  }
+  // Something heavy landed hard: walkers nearby jump.
+  function bump(th) {
+    things.forEach(o => {
+      if (o === th || o.held !== null || KINDS[o.kind].group !== 'walk') return;
+      if (Math.abs(o.x - th.x) < 110 && o.y >= WALK - 1) { o.vy = -rnd(260, 380); o.pause = .8; }
+    });
+  }
+
+  // ---------- Particles ----------
+  let parts = [];
+  function part(o) { parts.push(Object.assign({ t: 0, life: 1, vx: 0, vy: 0, g: 0, rot: 0, vr: 0 }, o)); if (parts.length > 240) parts.shift(); }
+  function hearts(x, y, n) { for (let i = 0; i < n; i++) part({ kind: 'heart', x: x + rnd(-10, 10), y, vx: rnd(-20, 20), vy: -60, life: 1.3 }); }
+  function dust(th, v) {
+    const { w } = size(th);
+    for (let i = 0; i < 4 + v * 6; i++) part({ kind: 'dust', x: th.x + rnd(-w / 2, w / 2), y: th.y - 2, vx: rnd(-60, 60) * (1 + v), vy: rnd(-40, -10), life: rnd(.4, .8), r: rnd(5, 10) });
+  }
+
+  // ---------- Moving ----------
+  function step(th, dt) {
+    const K = KINDS[th.kind];
+    th.t += dt;
+    th.sq *= Math.exp(-dt * 9);
+    for (const key of ['act', 'door', 'wave', 'shake', 'bloom', 'hop']) if (th[key] > 0) th[key] -= dt;
+    if (th.held !== null) {
+      const p = pointers.get(th.held);
+      if (!p) { th.held = null; return; }
+      const tx = p.wx + th.gx, ty = Math.min(p.wy + th.gy, BOTTOM + 40), f = Math.min(1, dt * 28);
+      const nx = th.x + (tx - th.x) * f;
+      th.rot += (clamp((nx - th.x) / Math.max(dt, .001) * .0006, -.45, .45) - th.rot) * Math.min(1, dt * 10);
+      th.x = nx; th.y += (ty - th.y) * f;
+      th.walk += dt * 3;
+      return;
+    }
+    const gy = groundOf(th);
+    if (th.y < gy - .5 || th.vy < 0) { // in the air
+      th.vy += G * dt;
+      const drag = Math.exp(-dt * .22);
+      th.vx *= drag;
+      th.x += th.vx * dt; th.y += th.vy * dt; th.rot += th.vr * dt;
+      if (th.y >= gy) land(th, gy);
+      return;
+    }
+    if (th.y > gy + .5) { // let go below its line: it hops up into place
+      th.y = gy + (th.y - gy) * Math.exp(-dt * 14);
+      if (th.y - gy < .6) { th.y = gy; th.sq = .14; SFX.boing(.4); }
+    } else th.y = gy;
+    // On the ground: slide to a stop and settle upright with a wobble.
+    if (th.vx) {
+      const f = K.fric * dt;
+      th.vx = Math.abs(th.vx) <= f ? 0 : th.vx - Math.sign(th.vx) * f;
+      th.x += th.vx * dt;
+      if (!th.vx) { th.home = th.x; dirty = true; }
+    }
+    th.vr += (-th.rot * 70 - th.vr * 8) * dt;
+    th.rot += th.vr * dt;
+    alive(th, dt);
+  }
+  function land(th, gy) {
+    const K = KINDS[th.kind], v = th.vy;
+    th.y = gy;
+    th.rot = wrapAng(th.rot);
+    if (v > 240) {
+      th.vy = -v * K.rest;
+      if (-th.vy < 130) th.vy = 0;
+      th.vx *= .72;
+      th.vr = th.vr * .35 - th.rot * 2;
+      th.sq = clamp(v / 2600, .06, .32);
+      const vol = clamp(v / 1900, .15, 1);
+      if (K.group === 'walk' || th.kind === 'flowers') SFX.boing(vol); else SFX.thud(vol);
+      dust(th, vol);
+      if (v > 900 && K.group !== 'walk') bump(th);
+      if (v > 1000 && K.group === 'walk') chat(pick(['Boing!', 'Again!', 'That was fun!']), 'land', 5);
+    } else { th.vy = 0; th.sq = Math.max(th.sq, .05); }
+    th.home = th.x;
+    dirty = true;
+  }
+  function alive(th, dt) {
+    const g = KINDS[th.kind].group;
+    if (g === 'walk') {
+      if (th.pause > 0) { th.pause -= dt; return; }
+      th.x += th.dir * th.spd * dt;
+      th.walk += dt * th.spd * .2;
+      if (Math.random() < dt * .12) th.pause = rnd(1, 3);
+      else if (Math.random() < dt * .08) th.dir *= -1;
+      if (Math.abs(th.x - th.home) > 230) th.dir = Math.sign(th.home - th.x);
+      if (th.kind === 'person' && Math.random() < dt * .03) th.wave = 1.2;
+    } else if (g === 'road') {
+      // Drive, and wait behind whoever is in front.
+      let target = th.spd;
+      const len = size(th).w / 2;
+      for (const o of things) {
+        if (o === th || o.held !== null || KINDS[o.kind].group !== 'road' || o.lane !== th.lane || o.y < o.lane - 2) continue;
+        const ahead = (o.x - th.x) * th.dir;
+        if (ahead > 0 && ahead < len + size(o).w / 2 + 34) { target = 0; break; }
+        if (ahead > 0 && ahead < len + size(o).w / 2 + 110) target = Math.min(target, o.drive);
+      }
+      th.drive += (target - th.drive) * Math.min(1, dt * 1.6);
+      th.x += th.dir * th.drive * dt;
+      th.wheel += th.drive * dt / 10;
+      // The street never ends, so cars keep coming round: one that drives far away comes back in
+      // from the other side.
+      const hw = halfW();
+      if ((th.x - camX) * th.dir > hw + 700) th.x = camX - th.dir * (hw + 160 + rnd(0, 200));
+    } else if (th.kind === 'house' && th.v === 0 && near(th)) {
+      th.smoke -= dt;
+      if (th.smoke < 0) { th.smoke = rnd(.5, .9); part({ kind: 'smoke', x: th.x + 23, y: th.y - 108, vx: rnd(4, 14), vy: rnd(-26, -18), life: 3.2, r: rnd(6, 9) }); }
+    } else if (th.kind === 'tree' && th.v === 2 && th.apples < 3 && Math.random() < dt * .05) th.apples++;
+  }
+  const near = th => Math.abs(th.x - camX) < halfW() + 200;
+
+  function stepParts(dt) {
+    for (const p of parts) {
+      p.t += dt;
+      p.vy += p.g * dt;
+      if (p.kind === 'leaf') p.vx += Math.sin(p.t * 5 + p.x) * 60 * dt;
+      if (p.kind === 'butterfly') { p.vx += Math.sin(p.t * 3) * 80 * dt; p.vy = -30 + Math.sin(p.t * 6) * 40; }
+      if (p.kind === 'bird') p.vy -= 20 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+      if (p.floor && p.y > p.floor) { p.y = p.floor; p.vy = Math.abs(p.vy) > 120 ? -p.vy * .45 : 0; p.vx *= .9; p.vr = p.vx / 6; }
+    }
+    parts = parts.filter(p => p.t < p.life);
+  }
+
+  // ---------- Saving the town ----------
+  const STORE = 'town-street';
+  function save() {
+    dirty = false;
+    try {
+      localStorage.setItem(STORE, JSON.stringify({
+        cam: Math.round(camX), night,
+        things: things.map(o => [o.kind, o.v, o.c, Math.round(o.x), o.lane === LANE_B ? 1 : 0, o.light ? 1 : 0, Math.round(o.home)]),
+      }));
+    } catch {}
+  }
+  function load() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(STORE)); } catch {}
+    if (!s || !Array.isArray(s.things) || !s.things.length) return false;
+    camX = +s.cam || 0;
+    s.things.forEach(([kind, v, c, x, lane, light, home]) => {
+      if (!KINDS[kind]) return;
+      const th = make(kind, v | 0, c | 0, +x || 0, LOT);
+      if (KINDS[kind].group === 'road') { th.lane = lane ? LANE_B : LANE_A; th.dir = lane ? -1 : 1; }
+      th.y = groundOf(th); th.light = !!light; th.home = +home || th.x;
+    });
+    setNight(!!s.night, false);
+    dusk = night ? 1 : 0;
+    return true;
+  }
+  function starter() {
+    const at = (kind, v, c, x) => { const th = make(kind, v, c, x, LOT); th.y = groundOf(th); return th; };
+    at('house', 0, 0, -190); at('flowers', 0, 4, -122); at('tree', 0, 3, -78);
+    at('shop', 0, 1, 30); at('lamp', 0, 0, 112); at('house', 1, 2, 182); at('tree', 1, 3, 262);
+    at('person', 1, 2, -40); at('dog', 0, 0, 0);
+    const car = make('car', 0, 0, -230, LANE_A); car.y = LANE_A; car.drive = car.spd;
+  }
+  if (!load()) starter();
+  dirty = false;
+  setInterval(() => { if (dirty) save(); }, 4000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+  addEventListener('pagehide', save);
+
+  // ---------- Drawing helpers (in world units, feet at 0, up is negative) ----------
+  function rr(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function fs(c) { ctx.fillStyle = c; ctx.fill(); ctx.stroke(); }
+  function circ(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); }
+  function ell(x, y, rx, ry, a = 0) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, a, 0, TAU); }
+  function poly(...p) { ctx.beginPath(); ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); ctx.closePath(); }
+  function line(...p) { ctx.beginPath(); ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); ctx.stroke(); }
+  function face(x, y, s = 1) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+    ctx.fillStyle = INK; ell(-6, -2, 2.4, 3); ctx.fill(); ell(6, -2, 2.4, 3); ctx.fill();
+    ctx.fillStyle = '#ff8fab'; ell(-11, 3, 3, 2); ctx.fill(); ell(11, 3, 3, 2); ctx.fill();
+    ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(-3, 3); ctx.quadraticCurveTo(0, 6.5, 3, 3); ctx.stroke();
+    ctx.restore();
+  }
+  // Outline pass then fill pass, so a crown of circles reads as one shape.
+  function blob(circles, fill) {
+    ctx.save(); ctx.lineWidth = 8;
+    circles.forEach(([x, y, r]) => { circ(x, y, r); ctx.stroke(); });
+    ctx.fillStyle = fill;
+    circles.forEach(([x, y, r]) => { circ(x, y, r); ctx.fill(); });
+    ctx.restore();
+  }
+  function glow(x, y, r, a) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(255,226,110,${a})`); g.addColorStop(1, 'rgba(255,226,110,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  // A window. In the light pass (L) only lit windows are drawn again, bright over the dark.
+  function win(x, y, w, h, lit, L, peek, th) {
+    if (L && !lit) return;
+    if (L) glow(x + w / 2, y + h / 2, w * 1.4, .45 * dusk);
+    rr(x, y, w, h, 4); fs(lit ? '#ffe36b' : '#c4e8ff');
+    if (peek) {
+      ctx.save(); rr(x, y, w, h, 4); ctx.clip();
+      circ(x + w / 2, y + h * .78, w * .32); fs(SKIN[th.id % 5]);
+      face(x + w / 2, y + h * .74, .38);
+      const wv = Math.sin(T * 14) * 3;
+      circ(x + w * .86 + wv * .3, y + h * .38 + wv, 3.4); fs(SKIN[th.id % 5]);
+      ctx.restore();
+    } else {
+      ctx.save(); ctx.lineWidth = 2.5;
+      line(x + w / 2, y, x + w / 2, y + h); line(x, y + h / 2, x + w, y + h / 2);
+      if (!lit) { ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2.5; line(x + 4, y + h / 2 - 4, x + w / 2 - 4, y + 4); }
+      ctx.restore();
+    }
+  }
+  function door(x, y, w, h, open, lit, L) {
+    if (L) { if (open && lit) { rr(x, y, w, h, w / 2.4); fs('#ffe36b'); } return; }
+    rr(x, y, w, h, w / 2.4); fs(open ? (lit ? '#ffe36b' : '#4a3a5c') : '#a56f4a');
+    if (!open) { ctx.fillStyle = INK; circ(x + w - 6, y + h * .58, 2.2); ctx.fill(); }
+    else { ctx.save(); ctx.translate(x + w, y); poly(0, 0, 8, 5, 8, h - 2, 0, h); fs('#a56f4a'); ctx.restore(); }
+  }
+
+  // ---------- The things ----------
+  function drawHouse(th, L) {
+    const wall = WALL[th.c % 7], roof = ROOF[th.c % 7], lit = th.light && dusk > .4, open = th.door > 0, peek = th.wave > 0;
+    if (th.v === 0) {
+      if (!L) { rr(16, -106, 15, 32, 3); fs('#cf7a62'); rr(-46, -72, 92, 72, 6); fs(wall); poly(-58, -66, 0, -112, 58, -66); fs(roof); }
+      win(-36, -56, 22, 20, lit, L, peek, th); win(14, -56, 22, 20, lit, L, false, th);
+      door(-12, -40, 24, 40, open, lit, L);
+      if (!L) { circ(0, -84, 8); fs('#c4e8ff'); }
+    } else if (th.v === 1) {
+      if (!L) { rr(-40, -116, 80, 116, 6); fs(wall); poly(-50, -110, 0, -148, 50, -110); fs(roof); circ(0, -122, 7); fs('#c4e8ff'); }
+      win(-30, -100, 20, 20, lit, L, peek, th); win(10, -100, 20, 20, lit, L, false, th);
+      win(-30, -66, 20, 20, lit, L, false, th); win(10, -66, 20, 20, lit, L, false, th);
+      door(-11, -38, 22, 38, open, lit, L);
+    } else {
+      if (!L) {
+        rr(-52, -62, 104, 62, 6); fs(wall);
+        ctx.beginPath(); ctx.ellipse(0, -58, 58, 42, 0, Math.PI, 0); ctx.closePath(); fs(roof);
+        ctx.save(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.55)';
+        ctx.beginPath(); ctx.ellipse(0, -58, 40, 28, 0, Math.PI * 1.15, Math.PI * 1.45); ctx.stroke(); ctx.restore();
+      }
+      const lw = (x, p) => { if (L && !lit) return; if (L) glow(x, -34, 22, .45 * dusk); circ(x, -34, 11); fs(lit ? '#ffe36b' : '#c4e8ff'); if (p) face(x, -32, .4); };
+      lw(-32, peek); lw(32, false);
+      door(-13, -42, 26, 42, open, lit, L);
+    }
+  }
+  function goods(v, x, y, s) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineWidth = 3;
+    if (v === 0) { ell(0, 0, 13, 7); fs('#e0a35a'); ctx.lineWidth = 2; line(-5, -4, -2, 4); line(2, -5, 5, 3); }
+    else if (v === 1) { poly(-7, -2, 7, -2, 0, 14); fs('#f2c28a'); circ(0, -6, 7.5); fs('#ff8fab'); }
+    else { line(0, 4, 0, 12); circ(0, -4, 8); fs('#ff6b70'); }
+    ctx.restore();
+  }
+  function drawShop(th, L) {
+    const wall = WALL[(th.c + 2) % 7], lit = th.light && dusk > .4, open = th.door > 0;
+    const stripe = [['#ff6b70', '#fff'], ['#ff8fab', '#fff'], ['#56a8f2', '#ffd43b']][th.v];
+    if (!L) {
+      rr(-56, -84, 112, 84, 6); fs(wall);
+      rr(-42, -104, 84, 24, 9); fs('#fffdf8');
+      goods(th.v, -22, -92, .8); goods(th.v, 0, -92, .8); goods(th.v, 22, -92, .8);
+    }
+    // the big window
+    if (!L || lit) {
+      if (L) glow(-20, -28, 50, .45 * dusk);
+      rr(-48, -46, 54, 34, 5); fs(lit ? '#ffe36b' : '#c4e8ff');
+      if (!L) { goods(th.v, -34, -24, .7); goods(th.v, -12, -24, .7); }
+    }
+    door(14, -46, 28, 46, open, lit, L);
+    if (!L) {
+      // striped awning with a scalloped edge
+      ctx.save();
+      rr(-62, -70, 124, 14, 3); ctx.clip();
+      for (let i = 0; i < 8; i++) { ctx.fillStyle = stripe[i % 2]; ctx.fillRect(-62 + i * 15.5, -70, 15.5, 14); }
+      ctx.restore();
+      rr(-62, -70, 124, 14, 3); ctx.stroke();
+      for (let i = 0; i < 8; i++) { ctx.beginPath(); ctx.arc(-54.25 + i * 15.5, -56, 7.75, 0, Math.PI); ctx.closePath(); fs(stripe[i % 2]); }
+    }
+  }
+  function drawTree(th, L) {
+    if (L) return;
+    const sway = Math.sin(th.t * 1.3 + th.id) * .03 + (th.shake > 0 ? Math.sin(th.t * 40) * .09 * th.shake : 0);
+    rr(-7, -52, 14, 52, 4); fs('#a8724a');
+    ctx.save(); ctx.translate(0, -50); ctx.rotate(sway); ctx.translate(0, 50);
+    if (th.v === 1) {
+      ctx.save(); ctx.lineWidth = 4;
+      [[-34, -40, 0, -82, 34, -40], [-28, -70, 0, -108, 28, -70], [-20, -96, 0, -128, 20, -96]].forEach(p => { poly(...p); fs('#3f9e6a'); });
+      ctx.restore();
+    } else {
+      blob([[0, -86, 34], [-26, -66, 24], [26, -66, 24], [0, -60, 26]], th.v === 2 ? '#5cc06a' : '#6ccb6a');
+      ctx.fillStyle = 'rgba(255,255,255,.35)'; ell(-12, -100, 10, 6, -.5); ctx.fill();
+      if (th.v === 2) {
+        [[-18, -80], [14, -94], [20, -66], [-6, -64]].slice(0, th.apples + 1).forEach(([x, y]) => { circ(x, y, 6); fs('#ff5a5f'); });
+      }
+    }
+    ctx.restore();
+  }
+  function drawFlowers(th, L) {
+    if (L) return;
+    const b = 1 + Math.max(0, th.bloom) * .25 * Math.sin(Math.min(th.bloom, 1.4) * 6);
+    const heads = [[-14, -26, 0], [0, -34, 1], [14, -24, 2]];
+    ctx.save(); ctx.lineWidth = 4;
+    heads.forEach(([x, y]) => line(x * .5, 0, x, y));
+    ctx.strokeStyle = '#5fbf6a'; ctx.lineWidth = 2.4;
+    heads.forEach(([x, y]) => line(x * .5, 0, x, y));
+    ctx.restore();
+    ell(-8, -8, 7, 4, -.6); fs('#6ccb6a'); ell(9, -10, 7, 4, .6); fs('#6ccb6a');
+    heads.forEach(([x, y, i]) => {
+      ctx.save(); ctx.translate(x, y); ctx.scale(b, b); ctx.rotate(Math.sin(th.t * 2 + i) * .15);
+      const pc = COL[(th.c + i * 2) % 7];
+      ctx.lineWidth = 3;
+      for (let a = 0; a < 5; a++) { ell(Math.cos(a * TAU / 5) * 6, Math.sin(a * TAU / 5) * 6, 5, 4, a * TAU / 5); fs(pc); }
+      circ(0, 0, 4); fs('#ffd43b');
+      ctx.restore();
+    });
+  }
+  function drawLamp(th, L) {
+    const on = th.light && dusk > .3;
+    if (L) {
+      if (!on) return;
+      ctx.save();
+      const g = ctx.createLinearGradient(0, -100, 0, 0);
+      g.addColorStop(0, `rgba(255,226,110,${.38 * dusk})`); g.addColorStop(1, 'rgba(255,226,110,0)');
+      ctx.fillStyle = g; poly(-6, -100, 6, -100, 34, 6, -34, 6); ctx.fill();
+      glow(0, -102, 46, .7 * dusk);
+      circ(0, -101, 6); fs('#fff3a6');
+      ctx.restore();
+      return;
+    }
+    rr(-3.5, -104, 7, 104, 3); fs('#6d6a86');
+    rr(-10, -9, 20, 9, 3); fs('#6d6a86');
+    poly(-12, -104, 12, -104, 7, -118, -7, -118); fs('#4c4a66');
+    circ(0, -101, 6); fs(th.light ? '#fff3a6' : '#d8d3e6');
+    rr(-12, -106, 24, 5, 2); fs('#4c4a66');
+  }
+  function wheel(x, r, ang) {
+    circ(x, -r, r); fs('#3b3350');
+    circ(x, -r, r * .42); fs('#d8d3e6');
+    ctx.save(); ctx.lineWidth = 2; ctx.translate(x, -r); ctx.rotate(ang);
+    line(-r * .42, 0, r * .42, 0); line(0, -r * .42, 0, r * .42);
+    ctx.restore();
+  }
+  function beam(x, y, len) {
+    const g = ctx.createLinearGradient(x, 0, x + len, 0);
+    g.addColorStop(0, `rgba(255,240,170,${.45 * dusk})`); g.addColorStop(1, 'rgba(255,240,170,0)');
+    ctx.fillStyle = g; poly(x, y - 4, x + len, y - 18, x + len, y + 16, x, y + 4); ctx.fill();
+    glow(x, y, 14, .8 * dusk);
+  }
+  function drawCar(th, L) {
+    const col = COL[th.c % 7], night = dusk > .3;
+    if (L) { if (night) beam(40, -24, 110); return; }
+    if (th.v === 0) {
+      poly(-26, -32, -18, -56, 16, -56, 28, -32); fs(col);
+      poly(-20, -34, -14, -51, -2, -51, -2, -34); fs('#c4e8ff');
+      poly(3, -34, 3, -51, 13, -51, 22, -34); fs('#c4e8ff');
+      rr(-44, -38, 88, 26, 11); fs(col);
+    } else {
+      ctx.beginPath(); ctx.moveTo(-40, -16); ctx.bezierCurveTo(-42, -62, 34, -64, 40, -16); ctx.closePath(); fs(col);
+      ctx.beginPath(); ctx.moveTo(-24, -34); ctx.bezierCurveTo(-22, -52, 2, -54, 4, -48); ctx.lineTo(4, -34); ctx.closePath(); fs('#c4e8ff');
+      ctx.beginPath(); ctx.moveTo(9, -34); ctx.lineTo(9, -47); ctx.bezierCurveTo(18, -46, 24, -40, 26, -34); ctx.closePath(); fs('#c4e8ff');
+      rr(-42, -26, 84, 14, 7); fs(col);
+    }
+    circ(38, -27, 4.5); fs(night ? '#fff3a6' : '#fff8d6');
+    rr(-45, -32, 5, 8, 2); fs('#ff5a5f');
+    ctx.save(); ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(22, -21); ctx.quadraticCurveTo(28, -16, 34, -21); ctx.stroke(); ctx.restore();
+    wheel(-24, 10, th.wheel); wheel(24, 10, th.wheel);
+  }
+  function drawBus(th, L) {
+    const night = dusk > .3, flash = th.act > 0 && th.v === 1;
+    if (L) {
+      if (night) beam(th.v === 0 ? 68 : 60, -28, 120);
+      if (flash) glow(28, -78, 30, .8);
+      return;
+    }
+    if (th.v === 0) {
+      rr(-68, -70, 136, 58, 12); fs('#ffd43b');
+      for (let i = 0; i < 4; i++) { rr(-58 + i * 26, -62, 20, 18, 4); fs('#c4e8ff'); }
+      rr(46, -62, 16, 38, 4); fs('#c4e8ff');
+      ctx.save(); ctx.strokeStyle = '#2d2440'; ctx.lineWidth = 3; line(-64, -36, 40, -36); ctx.restore();
+      for (let i = 0; i < 3; i++) { circ(-50 + i * 26, -55, 4.5); fs(SKIN[(th.id + i) % 5]); }
+      circ(67, -26, 4.5); fs(night ? '#fff3a6' : '#fff8d6');
+      wheel(-40, 12, th.wheel); wheel(42, 12, th.wheel);
+    } else if (th.v === 1) {
+      rr(-62, -50, 124, 38, 8); fs('#ff5a5f');
+      rr(18, -72, 42, 28, 8); fs('#ff5a5f');
+      rr(30, -66, 22, 15, 4); fs('#c4e8ff');
+      // ladder
+      ctx.save(); ctx.lineWidth = 3.5; line(-56, -56, 14, -64); line(-56, -50, 14, -58);
+      for (let i = 0; i < 6; i++) line(-50 + i * 12, -56.5 - i * 1.1, -50 + i * 12, -50.5 - i * 1.1);
+      ctx.restore();
+      rr(20, -82, 18, 8, 3); fs(flash && Math.sin(T * 18) > 0 ? '#56a8f2' : '#3f7fd8');
+      rr(38, -82, 18, 8, 3); fs(flash && Math.sin(T * 18) <= 0 ? '#ff2d3a' : '#c23038');
+      rr(-50, -40, 44, 18, 4); fs('#ffd43b');
+      circ(-38, -31, 5); fs('#e8e2f2'); circ(-20, -31, 5); fs('#e8e2f2');
+      circ(59, -24, 4.5); fs(night ? '#fff3a6' : '#fff8d6');
+      wheel(-38, 12, th.wheel); wheel(36, 12, th.wheel);
+    } else {
+      rr(-58, -72, 116, 60, 12); fs('#fff0f6');
+      rr(-58, -32, 116, 10, 0); ctx.fillStyle = '#ff8fab'; ctx.fill();
+      rr(-58, -72, 116, 60, 12); ctx.stroke();
+      rr(-42, -62, 40, 24, 5); fs('#c4e8ff');
+      rr(10, -62, 34, 22, 5); fs('#c4e8ff');
+      // the big cone on the roof
+      ctx.save(); ctx.translate(-10, -72); ctx.rotate(Math.sin(T * 3) * .06);
+      poly(-11, -14, 11, -14, 0, 0); fs('#f2c28a');
+      circ(0, -21, 11); fs('#ff8fab'); circ(0, -32, 5); fs('#ff5a5f');
+      ctx.restore();
+      circ(57, -26, 4.5); fs(night ? '#fff3a6' : '#fff8d6');
+      wheel(-34, 12, th.wheel); wheel(34, 12, th.wheel);
+    }
+  }
+  function onFoot(th) { return th.held === null && th.y >= WALK - 1 && th.pause <= 0 && !th.vx; }
+  function drawPerson(th, L) {
+    if (L) return;
+    const kid = th.v >= 5, skin = SKIN[th.v % 5], hair = HAIR[(th.v * 3 + 1) % 5], shirt = COL[th.c % 7], pants = PANTS[th.v % 5];
+    const ph = onFoot(th) ? Math.sin(th.walk * 6) : th.held !== null ? Math.sin(T * 12) * .7 : 0;
+    ctx.save();
+    if (kid) ctx.scale(.8, .8);
+    const limb = (a, b, c, d, col) => {
+      ctx.save(); ctx.lineWidth = 8; line(a, b, c, d); ctx.strokeStyle = col; ctx.lineWidth = 4.5; line(a, b, c, d); ctx.restore();
+    };
+    limb(-4, -24, -4 + ph * 7, -2, pants); limb(4, -24, 4 - ph * 7, -2, pants);
+    const waving = th.wave > 0;
+    limb(-8, -38, -13, -24 - ph * 3, skin);
+    rr(-11, -44, 22, 24, 9); fs(shirt);
+    if (waving) limb(8, -38, 16, -58 + Math.sin(T * 18) * 3, skin);
+    else limb(8, -38, 13, -24 + ph * 3, skin);
+    const style = th.v % 3;
+    if (style === 1) { circ(0, -72, 6.5); fs(hair); }
+    circ(0, -56, 13); fs(skin);
+    ctx.beginPath(); ctx.arc(0, -57, 13.5, Math.PI * 1.02, Math.PI * 1.98); ctx.closePath(); fs(hair);
+    if (style === 2) { circ(-11, -58, 5); fs(hair); circ(11, -58, 5); fs(hair); }
+    face(2, -53, .62);
+    ctx.restore();
+  }
+  function drawPet(th, L) {
+    if (L) return;
+    const dog = th.kind === 'dog', col = (dog ? DOG : CAT)[th.c % 4];
+    const ph = onFoot(th) ? Math.sin(th.walk * 7) : th.held !== null ? Math.sin(T * 12) * .6 : 0;
+    const wag = Math.sin(T * (th.act > 0 ? 26 : 10)) * (dog ? 6 : 3);
+    ctx.save(); ctx.lineWidth = 4;
+    const leg = (x, s) => { ctx.save(); ctx.lineWidth = 8; line(x, -12, x + s * 4, -2); ctx.strokeStyle = col; ctx.lineWidth = 4.5; line(x, -12, x + s * 4, -2); ctx.restore(); };
+    leg(-11, ph); leg(-5, -ph); leg(7, -ph); leg(13, ph);
+    ctx.save(); ctx.lineWidth = 8;
+    if (dog) line(-16, -20, -26, -30 + wag);
+    else { ctx.beginPath(); ctx.moveTo(-15, -18); ctx.quadraticCurveTo(-30, -24, -24 + wag, -40); ctx.stroke(); }
+    ctx.strokeStyle = col; ctx.lineWidth = 4.5;
+    if (dog) line(-16, -20, -26, -30 + wag);
+    else { ctx.beginPath(); ctx.moveTo(-15, -18); ctx.quadraticCurveTo(-30, -24, -24 + wag, -40); ctx.stroke(); }
+    ctx.restore();
+    ell(0, -18, 18, 10); fs(col);
+    if (dog) {
+      circ(15, -28, 10.5); fs(col);
+      ell(23, -25, 7, 5.5); fs(col);
+      ctx.fillStyle = INK; circ(29, -26, 2.8); ctx.fill();
+      ell(10, -28, 4, 8.5, .35); fs(th.c % 4 === 1 ? '#c98a4b' : '#5c3e2e');
+    } else {
+      poly(7, -33, 9, -44, 15, -36); fs(col); poly(17, -36, 23, -44, 24, -33); fs(col);
+      circ(16, -28, 10); fs(col);
+      ctx.save(); ctx.lineWidth = 1.6; line(20, -25, 31, -27); line(20, -23, 31, -22); ctx.restore();
+    }
+    ctx.fillStyle = th.kind === 'cat' && th.c % 4 === 2 ? '#ffd43b' : INK;
+    circ(dog ? 18 : 19, dog ? -31 : -30, 2.2); ctx.fill();
+    ctx.fillStyle = '#ff8fab'; ell(dog ? 14 : 15, -24, 3, 2); ctx.fill();
+    ctx.restore();
+  }
+  const DRAW = { house: drawHouse, shop: drawShop, tree: drawTree, flowers: drawFlowers, lamp: drawLamp, car: drawCar, bus: drawBus, person: drawPerson, dog: drawPet, cat: drawPet };
+  const FACES = { car: 1, bus: 1, person: 1, dog: 1, cat: 1 };
+
+  function placeThing(th) {
+    const { h } = size(th);
+    ctx.translate(th.x, th.y);
+    ctx.scale(1 + th.sq, 1 - th.sq);
+    ctx.translate(0, -h / 2); ctx.rotate(th.rot); ctx.translate(0, h / 2);
+    if (FACES[th.kind] && th.dir < 0) ctx.scale(-1, 1);
+  }
+  function drawThing(th, L) {
+    ctx.save();
+    placeThing(th);
+    ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = INK;
+    DRAW[th.kind](th, L);
+    ctx.restore();
+  }
+
+  // ---------- Background ----------
+  function hash(n) {
+    n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4);
+    n = Math.imul(n, 0x27d4eb2d); n = n ^ (n >>> 15);
+    return n >>> 0;
+  }
+  function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; }
+  function mix(a, b, t) {
+    const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+    const ch = sh => Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t);
+    return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
+  }
+  // A layer that moves slower than the street, drawn in chunks that are the same every time.
+  function layer(p, chunk, fn) {
+    const cx = camX * p, hw = halfW();
+    const a = Math.floor((cx - hw) / chunk) - 1, b = Math.floor((cx + hw) / chunk) + 1;
+    ctx.save();
+    ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * (W / 2 - cx * k), dpr * (baseY - BOTTOM * k));
+    for (let i = a; i <= b; i++) fn(i, i * chunk, rng(hash(i * 7919 + chunk)));
+    ctx.restore();
+  }
+  function farChunk(i, x0, r) {
+    const kind = hash(i * 31 + 7) % 4, d = dusk * .55;
+    ctx.fillStyle = mix('#b5e29f', '#4b5a86', d);
+    ctx.beginPath(); ctx.ellipse(x0 + 320, 206, 380, 46 + r() * 30, 0, Math.PI, 0); ctx.fill();
+    if (kind === 1) { // a city far away
+      let x = x0 + 40;
+      while (x < x0 + 600) {
+        const w = 34 + r() * 40, h = 40 + r() * 90;
+        ctx.fillStyle = mix(r() < .5 ? '#d3cdf2' : '#c3bce8', '#3c3f73', d);
+        ctx.fillRect(x, 204 - h, w, h);
+        for (let yy = 204 - h + 8; yy < 196; yy += 14) for (let xx = x + 6; xx < x + w - 6; xx += 12) {
+          const on = r() < .55;
+          ctx.fillStyle = on && dusk > .4 ? `rgba(255,226,110,${dusk})` : mix('#eeeaff', '#5a5d92', d);
+          ctx.fillRect(xx, yy, 5, 7);
+        }
+        x += w + 6 + r() * 10;
+      }
+    } else if (kind === 2) { // mountains
+      for (let m = 0; m < 2; m++) {
+        const mx = x0 + 160 + m * 300 + r() * 60, mh = 100 + r() * 50, mw = 150 + r() * 40;
+        ctx.fillStyle = mix('#bcc0ec', '#3b4078', d); poly(mx - mw, 206, mx, 206 - mh, mx + mw, 206); ctx.fill();
+        ctx.fillStyle = mix('#ffffff', '#9aa0d0', d); poly(mx - mw * .28, 206 - mh * .72, mx, 206 - mh, mx + mw * .28, 206 - mh * .72, mx + mw * .1, 206 - mh * .64, mx - mw * .08, 206 - mh * .7); ctx.fill();
+      }
+    } else if (kind === 3) { // a farm with a windmill
+      const bx = x0 + 120 + r() * 120;
+      ctx.fillStyle = mix('#e2706e', '#5a3d64', d); ctx.fillRect(bx, 166, 50, 38);
+      poly(bx - 6, 168, bx + 25, 146, bx + 56, 168); ctx.fillStyle = mix('#b8444c', '#4a2f55', d); ctx.fill();
+      ctx.fillStyle = mix('#fff4e0', '#6d6a96', d); ctx.fillRect(bx + 18, 184, 14, 20);
+      const wx0 = bx + 240;
+      ctx.fillStyle = mix('#f2eee4', '#6d6a96', d); poly(wx0 - 9, 204, wx0 - 5, 130, wx0 + 5, 130, wx0 + 9, 204); ctx.fill();
+      ctx.save(); ctx.translate(wx0, 132); ctx.rotate(T * .6 + i);
+      ctx.fillStyle = mix('#ffffff', '#8a88b0', d);
+      for (let a = 0; a < 4; a++) { ctx.rotate(TAU / 4); ctx.fillRect(-3, -40, 6, 40); ctx.fillRect(2, -38, 9, 30); }
+      ctx.restore();
+    } else { // round trees on the hill
+      for (let t = 0; t < 5; t++) {
+        const tx = x0 + 40 + r() * 560, ty = 186 + r() * 14;
+        ctx.fillStyle = mix('#8a6a54', '#3a3354', d); ctx.fillRect(tx - 2, ty, 4, 14);
+        ctx.fillStyle = mix('#8fd27f', '#33506e', d); circ(tx, ty - 6, 10 + r() * 6); ctx.fill();
+      }
+    }
+  }
+  function midChunk(i, x0, r) {
+    const d = dusk * .5;
+    for (let b = 0; b < 4; b++) {
+      const bx = x0 + r() * 420, br = 12 + r() * 14;
+      ctx.fillStyle = mix('#7fcb6e', '#2f4d64', d);
+      circ(bx, 204, br); ctx.fill(); circ(bx + br * .9, 206, br * .7); ctx.fill(); circ(bx - br * .8, 207, br * .6); ctx.fill();
+    }
+    if (r() < .5) { // a little fence
+      const fx = x0 + r() * 300;
+      ctx.fillStyle = mix('#fffaf0', '#6d6a96', d);
+      for (let p = 0; p < 6; p++) ctx.fillRect(fx + p * 14, 188, 6, 20);
+      ctx.fillRect(fx - 2, 194, 84, 4);
+    }
+  }
+  function cloudChunk(i, x0, r) {
+    const top = wy(SAFE.t + 56), span = Math.max(40, 150 - top), n = 1 + Math.ceil(span / 160 * r());
+    for (let c = 0; c < n; c++) {
+      const cx = x0 + r() * 500 + T * 4, cy = top + 20 + (c + r()) / n * span, s = .7 + r() * .7;
+      ctx.fillStyle = dusk > .5 ? `rgba(200,205,255,${.25 + .2 * (1 - dusk)})` : `rgba(255,255,255,${.9 - .5 * dusk})`;
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
+      circ(0, 0, 18); ctx.fill(); circ(20, -8, 22); ctx.fill(); circ(44, 0, 17); ctx.fill(); rr(-12, -2, 68, 18, 9); ctx.fill();
+      ctx.restore();
+    }
+    // a hot air balloon now and then, when there is sky to spare
+    if (span > 200 && r() < .45) {
+      const bx = x0 + r() * 480, by = top + 30 + r() * (span - 120) + Math.sin(T * .8 + i) * 6, c = COL[hash(i) % 7];
+      ctx.save(); ctx.translate(bx, by); ctx.globalAlpha = 1 - dusk * .5;
+      ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.lineJoin = 'round';
+      line(-9, 24, -6, 36); line(9, 24, 6, 36);
+      ctx.beginPath(); ctx.moveTo(-10, 25); ctx.bezierCurveTo(-34, 0, -24, -34, 0, -34); ctx.bezierCurveTo(24, -34, 34, 0, 10, 25); ctx.closePath(); fs(c);
+      ctx.beginPath(); ctx.moveTo(-3, 25); ctx.bezierCurveTo(-12, 0, -8, -30, 0, -34); ctx.bezierCurveTo(8, -30, 12, 0, 3, 25); ctx.closePath(); fs('#fffdf8');
+      rr(-8, 36, 16, 11, 3); fs('#c98a4b');
+      ctx.restore();
+    }
+  }
+  const STARS = Array.from({ length: 70 }, (_, i) => { const r = rng(hash(i + 99)); return [r(), r(), r() * 6, .6 + r() * 1.4]; });
+
+  // ---------- Each frame ----------
+  let last = 0;
+  function frame(now) {
+    const dt = Math.min(.05, Math.max(0, (now - last) / 1000) || 0);
+    last = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(frame);
+  }
+  function update(dt) {
+    T += dt;
+    dusk += ((night ? 1 : 0) - dusk) * Math.min(1, dt * 1.6);
+    if (panId === null && camV) { camX += camV * dt; camV *= Math.exp(-dt * 2.6); if (Math.abs(camV) < 4) camV = 0; }
+    for (let i = timers.length - 1; i >= 0; i--) if (timers[i].at <= T) { const f = timers[i].f; timers.splice(i, 1); f(); }
+    things.forEach(th => step(th, dt));
+    stepParts(dt);
+    cells.forEach(c => { c.bounce = Math.max(0, c.bounce - dt * 3); });
+    // birds now and then
+    if (Math.random() < dt * .06) {
+      const dir = pick([-1, 1]);
+      part({ kind: 'bird', x: camX - dir * (halfW() + 30), y: wy(SAFE.t + 120 + rnd(0, 80)), vx: dir * rnd(70, 110), vy: 0, life: 14, c: '#fffdf8', far: true });
+    }
+    // after a while with nothing moved, point at the box
+    if (!played && !idleHintDone && T > 5) {
+      idleHintDone = true;
+      cells[0].bounce = 1;
+      hint('Drag a house onto the street');
+    }
+    if (!played && T > 5 && (T % 3) < dt) cells[(T / 3 | 0) % 3 ? 0 : 5].bounce = 1;
+  }
+
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // sky
+    const g = ctx.createLinearGradient(0, 0, 0, baseY);
+    g.addColorStop(0, mix('#86d3f7', '#1c2266', dusk)); g.addColorStop(1, mix('#e2f6ff', '#4f4f9c', dusk));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, baseY + 2);
+    if (dusk > .05) {
+      STARS.forEach(([x, y, ph, r]) => {
+        ctx.fillStyle = `rgba(255,255,240,${dusk * (.5 + .5 * Math.sin(T * 2 + ph))})`;
+        ctx.beginPath(); ctx.arc(((x * W * 1.4 - camX * k * .03) % W + W) % W, y * sy(150), r, 0, TAU); ctx.fill();
+      });
+    }
+    // sun and moon (tap to turn day into night)
+    const s = sunPos();
+    ctx.save(); ctx.translate(s.x, s.y);
+    if (dusk < .98) {
+      ctx.globalAlpha = 1 - dusk;
+      ctx.rotate(T * .3);
+      ctx.strokeStyle = '#ffc93b'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      for (let a = 0; a < 8; a++) { ctx.rotate(TAU / 8); line(0, s.r + 6, 0, s.r + 14 + Math.sin(T * 3 + a) * 3); }
+      ctx.rotate(-T * .3);
+      ctx.fillStyle = '#ffd94a'; circ(0, 0, s.r); ctx.fill();
+      ctx.strokeStyle = INK; face(0, 2, s.r / 22);
+    }
+    if (dusk > .02) {
+      ctx.globalAlpha = dusk;
+      ctx.fillStyle = 'rgba(255,250,210,.18)'; circ(0, 0, s.r * 1.7); ctx.fill();
+      ctx.fillStyle = '#fff6c9'; circ(0, 0, s.r * .92); ctx.fill();
+      ctx.fillStyle = mix('#86d3f7', '#1c2266', dusk); circ(s.r * .42, -s.r * .2, s.r * .78); ctx.fill();
+    }
+    ctx.restore();
+    layer(.12, 520, cloudChunk);
+    layer(.3, 640, farChunk);
+    layer(.6, 420, midChunk);
+
+    // the ground, the sidewalk and the road
+    const d = dusk * .45;
+    const band = (y0, y1, c) => { ctx.fillStyle = c; ctx.fillRect(0, sy(y0), W, sy(y1) - sy(y0) + 1); };
+    band(198, 246, mix('#9cdb80', '#3f6a6a', d));
+    band(198, 203, mix('#86c96c', '#36595e', d));
+    band(246, CURB, mix('#efe2cd', '#8a84a8', d));
+    band(CURB - 4, CURB + 3, mix('#d4c6b0', '#6d6890', d));
+    band(CURB + 3, H, mix('#6e6a85', '#3a3756', d));
+    ctx.save();
+    ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * (W / 2 - camX * k), dpr * (baseY - BOTTOM * k));
+    const x0 = Math.floor((camX - halfW()) / 44) * 44 - 44, x1 = camX + halfW() + 44;
+    ctx.strokeStyle = mix('#dccdb4', '#78739a', d); ctx.lineWidth = 2;
+    for (let x = x0; x <= x1; x += 44) line(x, 248, x - 10, CURB - 5);
+    ctx.fillStyle = mix('#fff4c2', '#a8a3c8', d);
+    for (let x = Math.floor((camX - halfW()) / 70) * 70 - 70; x <= x1; x += 70) rr(x, 326, 38, 5, 2.5), ctx.fill();
+    // shadows, so a throw shows how high it is
+    things.forEach(th => {
+      const gy = groundOf(th), hgt = Math.max(0, gy - th.y), { w } = size(th);
+      ctx.fillStyle = `rgba(45,36,64,${clamp(.2 - hgt / 1500, .04, .2)})`;
+      ell(th.x, gy + 1, w * .5 * clamp(1 - hgt / 600, .3, 1), 5); ctx.fill();
+    });
+    const list = drawOrder();
+    list.forEach(th => drawThing(th, false));
+    parts.forEach(p => drawPart(p));
+    ctx.restore();
+
+    // night falls over everything, then the lights shine through it
+    if (dusk > .01) {
+      ctx.fillStyle = `rgba(22,20,66,${.36 * dusk})`;
+      ctx.fillRect(0, 0, W, baseY + 2);
+      ctx.save();
+      ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * (W / 2 - camX * k), dpr * (baseY - BOTTOM * k));
+      list.forEach(th => drawThing(th, true));
+      ctx.restore();
+    }
+    drawTray();
+  }
+
+  function drawPart(p) {
+    const a = clamp(1 - p.t / p.life, 0, 1);
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+    ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    switch (p.kind) {
+      case 'dust': ctx.fillStyle = `rgba(255,250,240,${a * .8})`; circ(0, 0, p.r * (1 + p.t * 2)); ctx.fill(); break;
+      case 'smoke': ctx.fillStyle = `rgba(240,240,250,${a * .7})`; circ(0, 0, p.r * (1 + p.t * .5)); ctx.fill(); break;
+      case 'leaf': ctx.globalAlpha = a; ell(0, 0, 6, 3.5); fs(p.c); break;
+      case 'heart': ctx.globalAlpha = a; ctx.beginPath(); ctx.moveTo(0, 5); ctx.bezierCurveTo(-12, -4, -6, -14, 0, -6); ctx.bezierCurveTo(6, -14, 12, -4, 0, 5); fs('#ff6b8a'); break;
+      case 'bread': ctx.globalAlpha = Math.min(1, a * 2); goods(0, 0, 0, 1); break;
+      case 'cone': ctx.globalAlpha = Math.min(1, a * 2); goods(1, 0, 0, 1); break;
+      case 'apple': ctx.globalAlpha = Math.min(1, a * 3); circ(0, -6, 6); fs('#ff5a5f'); line(0, -12, 2, -16); break;
+      case 'note': ctx.globalAlpha = a; ctx.fillStyle = p.c; ell(0, 0, 5, 4, -.4); ctx.fill(); ctx.stroke(); line(4, -1, 4, -16, 10, -12); break;
+      case 'balloon': {
+        ctx.globalAlpha = Math.min(1, a * 3);
+        ctx.rotate(Math.sin(p.t * 2) * .12 - p.rot);
+        ctx.lineWidth = 1.6; line(0, 14, Math.sin(p.t * 3) * 3, 34); ctx.lineWidth = 3;
+        ell(0, 0, 11, 14); fs(p.c);
+        ctx.fillStyle = 'rgba(255,255,255,.6)'; ell(-4, -5, 3, 5, .4); ctx.fill();
+        break;
+      }
+      case 'bird': {
+        const f = Math.sin(p.t * 16) * 6, dir = Math.sign(p.vx) || 1;
+        ctx.globalAlpha = Math.min(1, a * 4);
+        ctx.scale(dir * (p.far ? .7 : 1), p.far ? .7 : 1);
+        if (p.far) { ctx.strokeStyle = dusk > .5 ? 'rgba(220,220,255,.7)' : 'rgba(45,36,64,.55)'; line(-10, -f, 0, 0, 10, -f); break; }
+        ell(0, 0, 9, 7); fs(p.c); poly(8, -2, 14, 0, 8, 2); fs('#ff9f43');
+        ctx.fillStyle = INK; circ(4, -2, 1.6); ctx.fill();
+        poly(-4, -2, 2, -2, -2, -10 - f); fs(p.c);
+        break;
+      }
+      case 'butterfly': {
+        const f = Math.abs(Math.sin(p.t * 14));
+        ctx.globalAlpha = Math.min(1, a * 3);
+        ctx.lineWidth = 2.5;
+        ell(-6 * f, -4, 6 * f + 1, 6); fs(p.c); ell(6 * f, -4, 6 * f + 1, 6); fs(p.c);
+        line(0, -8, 0, 4);
+        break;
+      }
+      case 'away': {
+        const sc = Math.max(.01, a);
+        ctx.rotate(-p.rot); ctx.translate(-p.x, -p.y);
+        ctx.translate(p.snap.x, p.snap.y); ctx.scale(sc, sc); ctx.translate(-p.snap.x, -p.snap.y);
+        ctx.globalAlpha = a;
+        drawThing(p.snap, false);
+        break;
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawTray() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const x0 = Math.max(8, SAFE.l + 8), x1 = W - Math.max(8, SAFE.r + 8);
+    ctx.fillStyle = 'rgba(255,253,248,.82)';
+    rr(x0, trayTop + 3, x1 - x0, H - trayTop + 40, 26); ctx.fill();
+    ctx.strokeStyle = 'rgba(45,36,64,.12)'; ctx.lineWidth = 3; ctx.stroke();
+    const held = [...pointers.values()].some(p => p.mode === 'thing');
+    cells.forEach((c, i) => {
+      const b = Math.sin(c.bounce * Math.PI) * .12;
+      ctx.save();
+      ctx.translate(c.x + c.s / 2, c.y + c.s / 2); ctx.scale(1 + b, 1 + b);
+      ctx.fillStyle = ['#ffe3d6', '#fff1c8', '#dcf5d6', '#ffe3f2', '#e6e3ff', '#ffd9db', '#fff1c8', '#d3eefb', '#f7e3bd', '#ffe9c9'][i];
+      rr(-c.s / 2, -c.s / 2, c.s, c.s, c.s * .28); ctx.fill();
+      ctx.fillStyle = 'rgba(45,36,64,.12)'; rr(-c.s / 2, c.s / 2 - 5, c.s, 5, 3); ctx.fill();
+      const n = nextOf[c.kind], fake = { kind: c.kind, v: n.v, c: n.c, id: 3, t: T, x: 0, y: 0, rot: 0, sq: 0, dir: 1, held: null, pause: 1, vx: 0,
+        door: 0, wave: 0, shake: 0, bloom: 0, act: 0, wheel: 0, light: true, apples: 3, walk: 0 };
+      const { w, h } = size(fake), sc = (c.s * .78) / Math.max(w, h);
+      ctx.translate(0, h * sc / 2);
+      ctx.scale(sc, sc);
+      ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = INK;
+      const keep = dusk; dusk = 0;
+      DRAW[c.kind](fake, false);
+      dusk = keep;
+      ctx.restore();
+    });
+    // while something is held, the box says it can go back in
+    if (held) {
+      ctx.fillStyle = 'rgba(255,253,248,.0)';
+      ctx.strokeStyle = 'rgba(239,125,60,.7)'; ctx.lineWidth = 4; ctx.setLineDash([10, 8]);
+      rr(x0 + 4, trayTop + 7, x1 - x0 - 8, H - trayTop - 14 - Math.max(0, SAFE.b - 6), 22); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  // ---------- Full screen ----------
+  const fsOk = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+  if (!fsOk) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', () => {
+    wake();
+    const el = document.documentElement;
+    try {
+      if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    } catch {}
+  });
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => {
+    const on = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+    setTimeout(resize, 120);
+  }));
+
+  if (night) setNight(true, false);
+  requestAnimationFrame(frame);
+
+  // exposed for automated checks only
+  window.__town = { things: () => things, parts: () => parts, cells: () => cells, act, make, dropFromSky, setNight, step: update, draw,
+    get camX() { return camX; }, set camX(v) { camX = v; }, get k() { return k; }, sx, sy, wx, wy, get trayTop() { return trayTop; }, sunPos, LOT, WALK, LANE_A, LANE_B };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>

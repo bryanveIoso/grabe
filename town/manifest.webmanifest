@@ -1,0 +1,38 @@
+{
+  "name": "Tiny Town",
+  "short_name": "Tiny Town",
+  "description": "Drag houses, cars, trees, people and pets onto a street that never ends and watch them come alive.",
+  "id": "/town/",
+  "start_url": "/town/",
+  "scope": "/town/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#86d3f7",
+  "theme_color": "#86d3f7",
+  "icons": [
+    {
+      "src": "/town/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/town/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/town/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/town/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
