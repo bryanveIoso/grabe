@@ -1,0 +1,894 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Animal Train · Sort the animals, pull the whistle</title>
+<meta name="description" content="A sorting game for little ones: put the animals in the train car with the same color or the same size, then pull the whistle. Choo choo!">
+<meta name="theme-color" content="#bfeaff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%23f2694a'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Cpath d='M17 22h13v8h14v-8h5v21H17z' fill='%2334c3b4'/%3E%3Ccircle cx='24' cy='45' r='5' fill='%232d2440'/%3E%3Ccircle cx='40' cy='45' r='5' fill='%232d2440'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/train/apple-touch-icon.png">
+<link rel="manifest" href="/train/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Animal Train">
+<meta name="application-name" content="Animal Train">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/train/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/train/">
+<meta property="og:title" content="Animal Train · Sort the animals, pull the whistle">
+<meta property="og:description" content="Put each animal in the car with the same color or size, then pull the whistle. Choo choo!">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&display=swap">
+<style>
+/* A train waits at the station. Drag each animal from the platform into the car with the same
+   color (or, every other round, the same size). When everyone is aboard, a whistle pops up:
+   pull it and the train rides off through the hills, then the next train rolls in. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --rim: #f2694a;
+  --rim-dark: #c2432a;
+  --platform: #f6dcae;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: linear-gradient(#7fd3fb 50%, var(--platform) 50%);
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: linear-gradient(#7fd3fb, #d9f5ff 45%);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+[hidden] { display: none !important; }
+
+.stage {
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1.55fr) minmax(0, 1fr);
+}
+
+/* Top bar (same as the other games) */
+.top {
+  position: relative; z-index: 6;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px;
+  padding: 12px max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px));
+}
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 16px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+}
+
+/* ---------- The railway ---------- */
+/* --u is the width of one ordinary train car; everything on the rails is sized from it. */
+.rail {
+  --n: 3;
+  --u: min(calc(95vw / (var(--n) + 1.62)), 31vh, 300px);
+  --track: calc(var(--u) * .2);
+  position: relative;
+  min-height: 0;
+}
+.sky { position: absolute; inset: 0; pointer-events: none; }
+.sky svg { position: absolute; overflow: visible; }
+.sun { right: 7%; top: 4%; width: clamp(60px, 13vmin, 120px); }
+.cloud { left: 0; top: 2%; width: clamp(80px, 18vmin, 170px); animation: drift 46s linear infinite; }
+.cloud.b { top: 24%; width: clamp(60px, 13vmin, 120px); animation-duration: 64s; animation-delay: -30s; }
+@keyframes drift { from { transform: translateX(-20vw); } to { transform: translateX(105vw); } }
+
+/* Hills and trees: four copies of one drawing in a row, so sliding by one copy loops forever */
+.land {
+  position: absolute; left: 0; bottom: calc(var(--track) * .8); height: min(78%, 60vw);
+  display: flex; pointer-events: none;
+  animation: slide 16s linear infinite paused;
+}
+.land svg { height: 100%; aspect-ratio: 4; flex: none; margin-right: -1px; }
+.land.near { animation-duration: 7s; height: min(52%, 44vw); }
+@keyframes slide { to { transform: translateX(-25%); } }
+
+.track {
+  --t: calc(var(--u) * .24);
+  position: absolute; left: 0; right: 0; bottom: 0; height: var(--track); overflow: hidden;
+  background: #cbb9a4; border-top: 3px solid var(--ink);
+}
+.ties {
+  position: absolute; inset: 0 calc(var(--t) * -1) 0 0;
+  background: repeating-linear-gradient(90deg, #8a5a3a 0 calc(var(--t) * .5), transparent calc(var(--t) * .5) var(--t));
+  animation: ties .32s linear infinite paused;
+}
+@keyframes ties { to { transform: translateX(calc(var(--t) * -1)); } }
+.track::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 18%; height: 30%;
+  background: #dfe4ee; border-block: 3px solid var(--ink);
+}
+.rolling .land, .rolling .ties { animation-play-state: running; }
+
+.train {
+  position: absolute; left: 50%; bottom: calc(var(--track) * .72); z-index: 3;
+  display: flex; align-items: flex-end; gap: calc(var(--u) * .1);
+  translate: -50% 0;
+}
+.train.away { transform: translateX(-115vw); }
+.train.arrive { transform: none; transition: transform 1.7s cubic-bezier(.15, .7, .3, 1); }
+.train.leave { transform: translateX(115vw); transition: transform 1.9s cubic-bezier(.6, 0, .9, .5); }
+
+.engine {
+  position: relative; flex: none; width: calc(var(--u) * 1.3); aspect-ratio: 260 / 224;
+  border: 0; padding: 0; background: none; cursor: pointer;
+}
+.engine svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.turn { transform-box: fill-box; transform-origin: center; }
+.moving .turn { animation: turn .7s linear infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
+.moving .engine svg .hull, .moving .car .shell { animation: chug .32s ease-in-out infinite alternate; }
+.moving .car:nth-child(2n) .shell { animation-delay: -.16s; }
+@keyframes chug { to { transform: translateY(-2.5%); } }
+.blink { transform-box: fill-box; transform-origin: center; animation: blink 4s infinite; }
+@keyframes blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(.1); } }
+
+.car {
+  --k: 1; --bh: .46;
+  position: relative; flex: none; width: calc(var(--u) * var(--k)); padding: 0; border: 0; background: none;
+  height: calc(var(--u) * (var(--bh) + .15 + .5 * var(--k))); /* the space above the car is part of its target */
+  color: inherit; cursor: pointer;
+}
+.car::before { /* the coupling to the next car */
+  content: ""; position: absolute; left: 96%; bottom: calc(var(--u) * .2); width: calc(var(--u) * .18); height: calc(var(--u) * .055);
+  background: var(--ink); border-radius: 9px;
+}
+.shell { position: absolute; inset: 0; }
+.back, .box { position: absolute; left: 0; right: 0; bottom: calc(var(--u) * .13); border: max(2.5px, calc(var(--u) * .024)) solid var(--ink); }
+.back { left: 4%; right: 4%; height: calc(var(--u) * (var(--bh) + .05)); background: var(--cd); border-radius: 10% 10% 0 0 / 20% 20% 0 0; }
+.box {
+  z-index: 2; height: calc(var(--u) * var(--bh)); display: grid; place-items: center;
+  background: linear-gradient(transparent 76%, var(--cd) 76%), var(--c);
+  border-radius: calc(var(--u) * .05) calc(var(--u) * .05) calc(var(--u) * .13) calc(var(--u) * .13);
+}
+.plate {
+  display: flex; align-items: center; gap: .3em; padding: .12em .45em .16em; border-radius: 999px; margin-bottom: 8%;
+  background: var(--face); border: max(2px, calc(var(--u) * .015)) solid var(--ink);
+  font: 700 calc(var(--u) * .15 * var(--f, 1))/1 var(--font-display);
+}
+.plate i { font-style: normal; font-size: .85em; color: #d8d2e4; }
+.plate i.on { color: #ffb400; animation: star .5s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes star { from { transform: scale(3) rotate(-90deg); } }
+.wheel { position: absolute; z-index: 3; bottom: 0; width: calc(var(--u) * .28); height: calc(var(--u) * .28); }
+.wheel.l { left: 12%; } .wheel.r { right: 12%; }
+.seats {
+  position: absolute; z-index: 1; left: 0; right: 0; bottom: calc(var(--u) * (.13 + var(--bh) - .05 * var(--k)));
+  display: flex; justify-content: space-evenly; align-items: flex-end;
+}
+.car.near .shell { transform: scale(1.07); transition: transform .12s; }
+.car.near .box { box-shadow: 0 0 0 calc(var(--u) * .04) #fff; }
+.car.look .shell { animation: wiggle .5s ease-in-out 2; }
+.car.in .shell { animation: gulp .45s ease; }
+@keyframes wiggle { 25% { transform: translateY(-5%) rotate(-3deg); } 75% { transform: translateY(-3%) rotate(3deg); } }
+@keyframes gulp { 40% { transform: scale(1.06, .93) translateY(4%); } 70% { transform: scale(.97, 1.04); } }
+
+.puff {
+  position: absolute; left: 73%; top: -4%; width: 17%; aspect-ratio: 1; border-radius: 50%;
+  background: #fff; border: max(2px, calc(var(--u) * .016)) solid var(--ink); pointer-events: none;
+}
+
+/* ---------- The platform ---------- */
+.platform {
+  position: relative; z-index: 4; min-height: 0;
+  display: grid; place-items: center; padding: 10px max(12px, env(safe-area-inset-right, 0px)) 10px max(12px, env(safe-area-inset-left, 0px));
+  background:
+    linear-gradient(var(--ink) 0 3px, #ffd43b 3px 11px, var(--ink) 11px 14px, transparent 14px),
+    repeating-linear-gradient(90deg, transparent 0 calc(12.5vw - 3px), #e9c78e calc(12.5vw - 3px) 12.5vw),
+    var(--platform);
+}
+.waiting {
+  --cols: 6;
+  --p: min(calc(92vw / var(--cols) - 10px), calc(33vh - 26px), 240px);
+  display: grid; grid-template-columns: repeat(var(--cols), var(--p)); gap: 4px 10px; padding-top: 12px;
+}
+.cell { position: relative; width: var(--p); height: var(--p); display: grid; place-items: end center; }
+.cell:not(:empty)::before {
+  content: ""; position: absolute; left: 50%; bottom: -3%; width: 78%; height: 12%; transform: translateX(-50%);
+  border-radius: 50%; background: rgba(45, 36, 64, .12);
+}
+.pal {
+  position: relative; display: block; padding: 0; border: 0; background: none; cursor: grab; touch-action: none;
+  width: calc(var(--p) * var(--s)); height: calc(var(--p) * var(--s));
+}
+/* Little animals still get a finger-sized place to touch */
+.cell .pal::after { content: ""; position: absolute; left: 50%; bottom: 0; width: var(--p); height: var(--p); transform: translateX(-50%); }
+.pal svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; transform-origin: 50% 100%; }
+.cell .pal svg { animation: breathe 2.6s ease-in-out infinite; animation-delay: calc(var(--i) * -.45s); }
+.cell .pal.pop { animation: pop .5s cubic-bezier(.3, 1.6, .5, 1) both; animation-delay: calc(var(--i) * 80ms); }
+.pal.drag { z-index: 20; cursor: grabbing; }
+.pal.drag svg { animation: dangle .5s ease-in-out infinite alternate; filter: drop-shadow(0 8px 6px rgba(45, 36, 64, .25)); }
+.pal.home { transition: transform .4s cubic-bezier(.3, 1.4, .5, 1); }
+.pal.sel svg { animation: hop .7s ease infinite; }
+.pal.hop svg { animation: hop .6s ease; }
+.seats .pal { width: calc(var(--u) * .54 * var(--k)); height: calc(var(--u) * .54 * var(--k)); margin-inline: calc(var(--u) * -.02 * var(--k)); cursor: pointer; }
+.moving .seats .pal svg { animation: dance .5s ease-in-out infinite alternate; }
+.moving .seats .pal:nth-child(2n) svg { animation-delay: -.25s; }
+@keyframes pop { from { transform: scale(.2); opacity: 0; } }
+@keyframes breathe { 50% { transform: scale(1.02, .97); } }
+@keyframes dangle { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+@keyframes hop { 40% { transform: translateY(-14%) scale(1.05, .97); } }
+@keyframes dance { from { transform: rotate(-5deg); } to { transform: rotate(5deg) translateY(-5%); } }
+
+/* The whistle: pops up on the empty platform once everyone is aboard */
+.whistle {
+  position: absolute; left: 50%; bottom: max(6px, calc(50% - 165px)); height: min(calc(100% - 22px), 300px); aspect-ratio: 220 / 200; max-width: 74vw;
+  transform: translateX(-50%); padding: 0; border: 0; background: none; cursor: grab; touch-action: none;
+  animation: rise .6s cubic-bezier(.3, 1.6, .5, 1) both;
+}
+.whistle svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.whistle:not(.held) .knob { animation: tug 1.3s ease-in-out infinite; }
+.whistle:not(.held) .rope { animation: stretch 1.3s ease-in-out infinite; }
+.rope { transform-origin: 110px 44px; }
+@keyframes rise { from { transform: translateX(-50%) translateY(60%) scale(.3); opacity: 0; } }
+@keyframes tug { 50% { transform: translateY(14px); } }
+@keyframes stretch { 50% { transform: scaleY(1.25); } }
+
+@media (orientation: portrait) {
+  .stage { grid-template-rows: auto minmax(0, 1fr) minmax(0, 1.05fr); }
+  .waiting { --cols: 3; --p: min(calc(92vw / var(--cols) - 10px), calc((50vh - 60px) / 2), 260px); }
+  .four .waiting { --cols: 2; }
+}
+@media (orientation: landscape) { .four .waiting { --cols: 4; } }
+
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+.sr { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .stage *, .stage *::before { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">T</i><span id="hintText">Who rides where?</span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="rail" id="rail" aria-label="The train">
+    <div class="sky" aria-hidden="true">
+      <svg class="sun" viewBox="0 0 120 120"><g stroke="#2d2440" stroke-width="4" stroke-linecap="round"><path d="M60 12V2M60 118v-10M12 60H2M118 60h-10M26 26l-7-7M101 101l-7-7M94 26l7-7M19 101l7-7"/><circle cx="60" cy="60" r="36" fill="#ffd93b"/></g></svg>
+      <svg class="cloud" viewBox="0 0 120 60"><path d="M22 54C2 54 0 28 20 25 23 5 51 0 61 15 71-4 104 0 106 21c19 0 23 29 3 33z" fill="#fff" stroke="#2d2440" stroke-width="3.5" stroke-linejoin="round"/></svg>
+      <svg class="cloud b" viewBox="0 0 120 60"><path d="M22 54C2 54 0 28 20 25 23 5 51 0 61 15 71-4 104 0 106 21c19 0 23 29 3 33z" fill="#fff" stroke="#2d2440" stroke-width="3.5" stroke-linejoin="round"/></svg>
+    </div>
+    <div class="land far" id="far" aria-hidden="true"></div>
+    <div class="land near" id="near" aria-hidden="true"></div>
+    <div class="track" aria-hidden="true"><div class="ties"></div></div>
+    <div class="train away" id="train"></div>
+  </main>
+
+  <section class="platform" id="platform" aria-label="Animals waiting for the train">
+    <div class="waiting" id="waiting"></div>
+    <button class="whistle" id="whistle" type="button" aria-label="Pull the whistle" hidden>
+      <svg viewBox="0 0 220 200" aria-hidden="true">
+        <g stroke="#2d2440" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M30 194V48h16v146zM174 194V48h16v146z" fill="#c98b52"/>
+          <path class="rope" d="M110 44v72" fill="none" stroke="#2d2440" stroke-width="11"/>
+          <path class="rope" d="M110 44v72" fill="none" stroke="#ffe3a6" stroke-width="5"/>
+          <rect x="14" y="34" width="192" height="20" rx="9" fill="#e0a468"/>
+          <path d="M94 34V6h32v28z" fill="#ffd43b"/><path d="M92-6q18-26 36 0v12H92z" fill="#ffe27a"/><path d="M102 14h16v8h-16z" fill="#2d2440" stroke="none"/><path d="M104-26h12v8h-12z" fill="#ffd43b"/>
+          <g class="knob"><path d="M74 118h72q12 0 12 12t-12 12H74q-12 0-12-12t12-12z" fill="#ff5a5f"/><path d="M80 126h40" stroke="#ffb3b5" fill="none"/></g>
+        </g>
+      </svg>
+    </button>
+  </section>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+<p class="sr" id="live" aria-live="polite"></p>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const stage = $('stage'), rail = $('rail'), train = $('train'), waiting = $('waiting'), whistle = $('whistle');
+  const hintText = $('hintText'), live = $('live'), soundBtn = $('soundBtn'), fsBtn = $('fsBtn');
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = a => a[Math.random() * a.length | 0];
+  const cap = s => s[0].toUpperCase() + s.slice(1);
+
+  // ---------- The animals ----------
+  // Drawn like the Coloring pictures. paint says which of its colors turn into the car's
+  // main (m), dark (d) and light (l) color in a color round.
+  const FRIENDS = [
+    {"id":"turtle","name":"turtle","vb":"171 290 511 256","paint":{"#5fd3b0":"m","#46b996":"d","#ffe28a":"l","#ff9f43":"d","#ffd43b":"m"},"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#5fd3b0\" d=\"M240 452 196 448q-8 4 0 10l46 16z\"/><path fill=\"#46b996\" d=\"M268 462c-34 4-66 24-84 46-8 12 4 22 18 16 30-12 62-28 86-46z\"/><path fill=\"#46b996\" d=\"M500 460c30-4 62 6 88 26 10 8 2 20-10 16-30-8-58-18-82-30z\"/><path fill=\"#5fd3b0\" d=\"M478 456c14-24 32-46 48-60-10-50 24-98 76-96 52 2 78 52 68 92-8 34-40 56-74 58-22 2-40-4-56-14-14 10-30 20-44 30z\"/><path fill=\"#ffe28a\" d=\"M222 446q153 52 306 0q14 22-6 32q-147 46-294 0q-20-10-6-32z\"/><path fill=\"#ff9f43\" d=\"M222 446c0-140 306-140 306 0q-153 40-306 0z\"/><path fill=\"#ffd43b\" d=\"M338 340h76l32 46-28 46h-84l-28-46z\"/><path fill=\"#ffd43b\" d=\"M296 356 324 386 300 434q-28-2-56-10c2-30 22-56 52-68z\"/><path fill=\"#ffd43b\" d=\"M454 356 426 386 450 434q28-2 56-10c-2-30-22-56-52-68z\"/><path fill=\"#5fd3b0\" d=\"M452 466c40-10 96 14 126 50 10 12-2 24-16 18-36-12-76-24-108-40z\"/><ellipse fill=\"#ff8fab\" cx=\"600\" cy=\"398\" rx=\"17\" ry=\"10\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"626\" cy=\"362\" rx=\"14\" ry=\"17\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"631\" cy=\"355\" r=\"5.5\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"622\" cy=\"370\" r=\"2.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M636 398q14 12 28-2\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"664\" cy=\"368\" r=\"2.6\"/></g>"},
+    {"id":"brachiosaurus","name":"brachiosaurus","vb":"55 90 618 468","paint":{"#58b86a":"d","#7ed957":"m","#4fae4a":"d"},"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#58b86a\" d=\"M282 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#58b86a\" d=\"M452 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M436 372c34-60 66-136 80-206h58c-6 86-36 172-80 252z\"/><path fill=\"#7ed957\" d=\"M505 160c-5-40 25-60 60-56 20-8 45-4 55 8 30 4 48 24 42 44-6 20-42 28-82 26-35 0-68-2-75-22z\"/><path fill=\"#7ed957\" d=\"M262 398c-70 10-122 40-192 72-10 6-4 18 8 14 72-14 142-24 202-34z\"/><ellipse fill=\"#7ed957\" cx=\"380\" cy=\"410\" rx=\"136\" ry=\"82\"/><path fill=\"#7ed957\" d=\"M300 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M440 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M314 548v-10M325 548v-10M336 548v-10M454 548v-10M465 548v-10M476 548v-10\"/><circle fill=\"#4fae4a\" cx=\"342\" cy=\"368\" r=\"17\"/><circle fill=\"#4fae4a\" cx=\"396\" cy=\"352\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"296\" cy=\"398\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"430\" cy=\"384\" r=\"10\"/><ellipse fill=\"#ff8fab\" cx=\"594\" cy=\"160\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"604\" cy=\"132\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"608\" cy=\"127\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M622 160q12 8 24-4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"650\" cy=\"134\" r=\"2.6\"/></g>"},
+    {"id":"triceratops","name":"triceratops","vb":"79 209 589 349","paint":{"#e88f2e":"d","#ffab4c":"m","#b48cf2":"l","#ffd84d":"d","#e07b12":"d"},"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e88f2e\" d=\"M286 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#e88f2e\" d=\"M466 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M252 398c-70 12-120 40-160 70-8 8 2 18 12 12 46-16 106-26 166-36z\"/><ellipse fill=\"#ffab4c\" cx=\"372\" cy=\"402\" rx=\"146\" ry=\"88\"/><path fill=\"#b48cf2\" d=\"M620 330A21 21 0 0 1 609 373A21 21 0 0 1 580 406A21 21 0 0 1 539 421A21 21 0 0 1 495 416A21 21 0 0 1 459 391A21 21 0 0 1 439 352A21 21 0 0 1 439 308A21 21 0 0 1 459 269A21 21 0 0 1 495 244A21 21 0 0 1 539 239A21 21 0 0 1 580 254A21 21 0 0 1 609 287A21 21 0 0 1 620 330z\"/><circle fill=\"#ffd84d\" cx=\"464\" cy=\"320\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"480\" cy=\"284\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"512\" cy=\"264\" r=\"11\"/><path fill=\"#fff6dc\" d=\"M506 318c4-30 18-56 42-78-2 30-6 56-14 82z\"/><path fill=\"#fff6dc\" d=\"M538 322c10-32 28-60 54-82-4 30-12 60-24 88z\"/><path fill=\"#ffab4c\" d=\"M480 330c20-30 80-30 110 0 25 20 50 45 65 70 10 20-5 40-30 38-35-2-85-8-115-28-25-18-40-55-30-80z\"/><path fill=\"#fff6dc\" d=\"M620 372c4-18 12-30 26-40 0 18-2 32-8 46z\"/><path fill=\"#ffab4c\" d=\"M304 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M464 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M318 548v-10M330 548v-10M342 548v-10M478 548v-10M490 548v-10M502 548v-10\"/><circle fill=\"#e07b12\" cx=\"330\" cy=\"356\" r=\"16\"/><circle fill=\"#e07b12\" cx=\"384\" cy=\"342\" r=\"11\"/><circle fill=\"#e07b12\" cx=\"280\" cy=\"392\" r=\"12\"/><circle fill=\"#e07b12\" cx=\"400\" cy=\"384\" r=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"574\" cy=\"398\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"362\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"357\" r=\"4.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M600 412q14 9 28 0\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"644\" cy=\"398\" r=\"2.6\"/></g>"},
+    {"id":"stegosaurus","name":"stegosaurus","vb":"49 235 634 323","paint":{"#ffb3c4":"l","#ff7a9c":"d","#5f9ae6":"d","#7fb7ff":"m","#4f8ee8":"d"},"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#ffb3c4\" d=\"M252 381 231 365 201 374 208 405 232 415z\"/><path fill=\"#ff7a9c\" d=\"M289 342 272 312 233 305 227 344 249 370z\"/><path fill=\"#ffb3c4\" d=\"M348 321 345 280 307 253 281 291 293 331z\"/><path fill=\"#ff7a9c\" d=\"M417 323 429 283 403 245 365 272 362 313z\"/><path fill=\"#ffb3c4\" d=\"M476 349 497 322 488 284 450 293 435 323z\"/><path fill=\"#ff7a9c\" d=\"M520 393 543 381 547 349 517 343 497 360z\"/><path fill=\"#fff6dc\" d=\"M96 404 76 360l40 34z\"/><path fill=\"#fff6dc\" d=\"M132 412l-8-50 32 42z\"/><path fill=\"#5f9ae6\" d=\"M262 430h44v96q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#5f9ae6\" d=\"M488 430h44v96q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#7fb7ff\" d=\"M232 418c-60 0-110-8-162-24-12-4-16 12-4 18 54 28 114 42 176 46z\"/><path fill=\"#7fb7ff\" d=\"M520 398c40 0 70 10 92 22l-12 36c-20-4-40-6-70-4z\"/><path fill=\"#7fb7ff\" d=\"M210 460c-10-130 120-160 210-145 80 15 140 65 140 145z\"/><path fill=\"#7fb7ff\" d=\"M585 405c25-15 65-10 83 10 12 15 0 35-20 37-28 4-53-2-63-12-10-10-10-25 0-35z\"/><path fill=\"#7fb7ff\" d=\"M282 446h52v90q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"#7fb7ff\" d=\"M470 446h52v90q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M296 548v-10M308 548v-10M320 548v-10M484 548v-10M496 548v-10M508 548v-10\"/><circle fill=\"#4f8ee8\" cx=\"330\" cy=\"380\" r=\"15\"/><circle fill=\"#4f8ee8\" cx=\"400\" cy=\"360\" r=\"11\"/><circle fill=\"#4f8ee8\" cx=\"460\" cy=\"400\" r=\"13\"/><circle fill=\"#4f8ee8\" cx=\"270\" cy=\"420\" r=\"10\"/><ellipse fill=\"#ff8fab\" cx=\"630\" cy=\"438\" rx=\"10\" ry=\"6\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"628\" cy=\"418\" rx=\"7\" ry=\"9\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"631\" cy=\"414\" r=\"3\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M646 440q8 6 16-2\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"662\" cy=\"420\" r=\"2.2\"/></g>"},
+    {"id":"dolphin","name":"dolphin","vb":"216 126 446 344","paint":{"#5aa9e6":"d","#7fc4f5":"m"},"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#5aa9e6\" d=\"M378 198c7-33 22-53 50-64 0 21 4 38 18 50z\"/><path fill=\"#7fc4f5\" d=\"M296 366c-36 2-60 18-70 40 24-10 46-10 62-16-2 20 2 40 14 56 8-24 10-48 4-76z\"/><path fill=\"#7fc4f5\" d=\"M640 236c-14-8-32-10-50-10-10-8-20-14-30-16-20-40-90-50-140-30-70 30-120 100-140 180l20 10c20-60 70-100 130-108 50-6 90-4 130-10 30-2 60-4 80-16z\"/><path fill=\"#e6f6ff\" d=\"M290 366C318 292 370 238 434 228c54-8 110 2 162 4l4 15c-40 5-120 9-170 15-60 8-110 48-130 108z\"/><path fill=\"#5aa9e6\" d=\"M432 260c8 27 0 47-18 60 36-6 54-28 54-62z\"/><ellipse fill=\"#ff8fab\" cx=\"528\" cy=\"222\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"550\" cy=\"200\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"554\" cy=\"195\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M570 234q30 8 62 2\"/></g>"},
+    {"id":"monkey","name":"monkey","vb":"252 117 306 472","paint":{"#b9824f":"m","#f6d7b0":"l"},"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#b9824f\" d=\"M466 436c70 0 94-50 76-90-12-26-46-24-48 0-1 12 14 16 18 6 2-8 14-6 16 6 10 34-14 62-62 62z\"/><ellipse fill=\"#b9824f\" cx=\"400\" cy=\"400\" rx=\"82\" ry=\"90\"/><ellipse fill=\"#f6d7b0\" cx=\"400\" cy=\"416\" rx=\"50\" ry=\"58\"/><path fill=\"#b9824f\" d=\"M344 470c-6 40-8 70-4 90h44c0-24 2-50 8-80zM456 470c6 40 8 70 4 90h-44c0-24-2-50-8-80z\"/><ellipse fill=\"#f6d7b0\" cx=\"352\" cy=\"562\" rx=\"30\" ry=\"16\"/><ellipse fill=\"#f6d7b0\" cx=\"448\" cy=\"562\" rx=\"30\" ry=\"16\"/><path fill=\"#b9824f\" d=\"M334 352c-34 30-46 80-42 122h30c-2-34 6-70 30-96zM466 352c34 30 46 80 42 122h-30c2-34-6-70-30-96z\"/><circle fill=\"#f6d7b0\" cx=\"307\" cy=\"480\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"493\" cy=\"480\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"300\" cy=\"226\" r=\"38\"/><circle fill=\"#b9824f\" cx=\"500\" cy=\"226\" r=\"38\"/><circle fill=\"#f6d7b0\" cx=\"300\" cy=\"226\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"500\" cy=\"226\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"400\" cy=\"236\" r=\"96\"/><path fill=\"#f6d7b0\" d=\"M400 196c36-34 84-14 72 30 20 34 2 84-72 86-74-2-92-52-72-86-12-44 36-64 72-30z\"/><ellipse fill=\"#ff8fab\" cx=\"350\" cy=\"276\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#ff8fab\" cx=\"450\" cy=\"276\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"372\" cy=\"234\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"376\" cy=\"229\" r=\"4\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"428\" cy=\"234\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"432\" cy=\"229\" r=\"4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"392\" cy=\"262\" r=\"3\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"408\" cy=\"262\" r=\"3\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M376 280q24 20 48 0\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M392 140q8-18 22-12\"/></g>"},
+    {"id":"bear","name":"bear","vb":"233 120 333 450","paint":{"#c48a5a":"m","#f3d2a8":"l"},"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><ellipse fill=\"#c48a5a\" cx=\"400\" cy=\"430\" rx=\"112\" ry=\"106\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"450\" rx=\"66\" ry=\"66\"/><ellipse fill=\"#c48a5a\" cx=\"298\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(24 298 420)\"/><ellipse fill=\"#c48a5a\" cx=\"502\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(-24 502 420)\"/><path fill=\"#ffb938\" d=\"M352 444c0-16 96-16 96 0 18 20 20 70-6 92-24 14-60 14-84 0-26-22-24-72-6-92z\"/><path fill=\"#ffd84d\" d=\"M352 444c0-16 96-16 96 0l-2 14c-8 6-12 2-14 14-4 10-14 8-14-2-2-8-12-8-16 0-4 14-16 14-18 2-2-10-10-12-18-6-8 4-12-6-14-22z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M372 508h56\"/><ellipse fill=\"#c48a5a\" cx=\"326\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#c48a5a\" cx=\"474\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#f3d2a8\" cx=\"326\" cy=\"532\" rx=\"22\" ry=\"15\"/><ellipse fill=\"#f3d2a8\" cx=\"474\" cy=\"532\" rx=\"22\" ry=\"15\"/><circle fill=\"#c48a5a\" cx=\"318\" cy=\"168\" r=\"38\"/><circle fill=\"#c48a5a\" cx=\"482\" cy=\"168\" r=\"38\"/><circle fill=\"#f3d2a8\" cx=\"318\" cy=\"168\" r=\"19\"/><circle fill=\"#f3d2a8\" cx=\"482\" cy=\"168\" r=\"19\"/><circle fill=\"#c48a5a\" cx=\"400\" cy=\"240\" r=\"100\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"282\" rx=\"50\" ry=\"38\"/><ellipse fill=\"#2d2440\" cx=\"400\" cy=\"266\" rx=\"18\" ry=\"12\"/><ellipse fill=\"#ff8fab\" cx=\"334\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"466\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"362\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"366\" cy=\"221\" r=\"4\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"438\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"442\" cy=\"221\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M400 278v12M380 296q20 16 40 0\"/></g>"},
+    {"id":"parasaurolophus","name":"parasaurolophus","vb":"45 166 605 384","paint":{"#e8b84d":"d","#ffd166":"m","#ff7a9c":"d","#f4a23c":"d"},"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e8b84d\" d=\"M300 430h40v96q0 12-12 12h-18q-12 0-10-12z\"/><path fill=\"#e8b84d\" d=\"M476 420c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z\"/><path fill=\"#ffd166\" d=\"M250 380c-70 0-130 20-190 60-10 8-2 20 10 16 60-16 130-26 190-26z\"/><path fill=\"#ffd166\" d=\"M440 380c30-40 50-80 60-110l50 10c-10 50-30 100-60 140z\"/><path fill=\"#ff7a9c\" d=\"M504 238c-30-36-70-56-112-62-16-2-20 18-6 22 44 4 84 26 112 62z\"/><path fill=\"#ffd166\" d=\"M490 270c-5-35 25-55 55-50 25 5 45 20 65 30 30 10 40 32 22 42-22 8-62 8-92 6-30-2-48-8-50-28z\"/><ellipse fill=\"#ffd166\" cx=\"360\" cy=\"400\" rx=\"136\" ry=\"82\"/><path fill=\"#f4a23c\" d=\"M300 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#f4a23c\" d=\"M360 318c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#f4a23c\" d=\"M420 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#ffd166\" d=\"M276 430h72v98q0 12-12 12h-48q-12 0-12-12z\"/><path fill=\"#ffd166\" d=\"M456 436c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M294 540v-10M312 540v-10M330 540v-10\"/><ellipse fill=\"#ff8fab\" cx=\"568\" cy=\"276\" rx=\"12\" ry=\"7\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"560\" cy=\"246\" rx=\"9\" ry=\"11\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"563\" cy=\"242\" r=\"3.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M596 284q16 6 30-4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"632\" cy=\"268\" r=\"2.6\"/></g>"},
+    {"id":"whale","name":"whale","vb":"44 90 616 411","paint":{"#6c8cff":"m","#5470e0":"d"},"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#bfeaff\" d=\"M422 208c-4-34-18-54-40-64 16-12 32-2 44 12 0-26 8-46 20-56 10 16 8 36 2 56 14-16 32-20 46-12-20 10-36 28-44 64z\"/><path fill=\"#6c8cff\" d=\"M200 362c-46-8-74-50-82-100l24-6c8 42 30 68 66 76z\"/><path fill=\"#6c8cff\" d=\"M124 266c-30-10-58-32-70-62 32 2 54 14 70 28 0-30 10-52 34-68 6 30 2 62-14 102z\"/><path fill=\"#6c8cff\" d=\"M170 330c20-90 130-130 250-125 140 5 230 65 230 145 0 70-70 105-180 105-120 0-220-25-270-55-20-15-32-40-30-70z\"/><path fill=\"#dfe7ff\" d=\"M236 410c84-8 184-4 264-5 70 0 120-12 148-36-8 50-68 86-178 86-110 0-190-18-234-45z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M300 428q100 14 200 10M380 444q60 6 120 2\"/><path fill=\"#5470e0\" d=\"M400 410c-10 40-40 70-70 80 40 5 80-10 100-50z\"/><ellipse fill=\"#ff8fab\" cx=\"576\" cy=\"366\" rx=\"15\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"566\" cy=\"328\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"570\" cy=\"323\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M590 384q30 12 56-6\"/></g>"},
+    {"id":"elephant","name":"elephant","vb":"162 202 528 356","paint":{"#9aa6c2":"d","#b8c2d9":"m","#ffc4d0":"l"},"svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#9aa6c2\" d=\"M240 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#9aa6c2\" d=\"M420 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M214 360c-20 10-30 30-34 56l8 2c4-20 12-36 28-46z\"/><path fill=\"#b8c2d9\" d=\"M176 410c-6 8-6 20 2 26 8-4 12-14 10-24z\"/><ellipse fill=\"#b8c2d9\" cx=\"350\" cy=\"380\" rx=\"148\" ry=\"104\"/><path fill=\"#b8c2d9\" d=\"M262 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M402 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M276 548v-10M290 548v-10M304 548v-10M416 548v-10M430 548v-10M444 548v-10\"/><path fill=\"#b8c2d9\" d=\"M600 320c26 30 34 70 32 110 0 22 22 30 34 14l14 10c-14 34-70 32-72-18-2-36-8-60-36-84z\"/><circle fill=\"#b8c2d9\" cx=\"540\" cy=\"296\" r=\"84\"/><path fill=\"#fffaf0\" d=\"M584 352c14 16 32 18 46 10-18-2-30-10-38-20z\"/><path fill=\"#b8c2d9\" d=\"M490 230c-50-20-100 10-100 70s50 100 100 80c30-12 40-50 36-80-4-34-10-60-36-70z\"/><path fill=\"#ffc4d0\" d=\"M488 256c-30-10-64 10-64 46s32 62 62 50c18-8 24-32 22-50-2-22-4-40-20-46z\"/><ellipse fill=\"#ff8fab\" cx=\"576\" cy=\"320\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"282\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"277\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M556 340q12 10 26 4\"/></g>"}
+  ];
+
+  // name: [main, dark, light]
+  const COLORS = {
+    red: ['#ff5a5f', '#d63c45', '#ffc9c7'],
+    yellow: ['#ffd43b', '#e3a600', '#fff2b8'],
+    blue: ['#4a9ff0', '#2676c8', '#cbe5ff'],
+    green: ['#55cc6c', '#2f9c4b', '#cdf4d2'],
+    orange: ['#ff9f43', '#dd7414', '#ffe0ba'],
+    purple: ['#a77bf3', '#7a4fcc', '#e6d9ff'],
+    pink: ['#ff8fc8', '#e0569b', '#ffdcee'],
+  };
+  // Colors in one train are always easy to tell apart. The first trains use the first ones.
+  const TRAINS = {
+    2: [['red', 'blue'], ['yellow', 'green'], ['blue', 'yellow'], ['red', 'green']],
+    3: [['red', 'yellow', 'blue'], ['green', 'red', 'yellow'], ['blue', 'pink', 'yellow'], ['orange', 'blue', 'green'],
+        ['purple', 'yellow', 'green'], ['purple', 'orange', 'green'], ['pink', 'green', 'blue'], ['red', 'purple', 'yellow']],
+  };
+  // name: k = car width (and animal size in the car), bh = car height, s = size on the platform, f = label size
+  const SIZES = {
+    little: { k: .72, bh: .34, s: .46, f: .8, c: ['#ffd9a0', '#e5ab5d'] },
+    medium: { k: 1, bh: .44, s: .7, f: .95, c: ['#ffc37a', '#d98f3b'] },
+    big: { k: 1.28, bh: .54, s: 1, f: 1.3, c: ['#f2a65a', '#bf7327'] },
+  };
+
+  function friendSvg(f, color) {
+    let svg = f.svg;
+    if (color) {
+      const [m, d, l] = COLORS[color], to = { m, d, l };
+      svg = svg.replace(/fill="(#\w+)"/g, (all, c) => f.paint[c] ? `fill="${to[f.paint[c]]}"` : all);
+    }
+    return `<svg viewBox="${f.vb}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${svg}</svg>`;
+  }
+
+  // ---------- Drawings ----------
+  const WHEEL = (x, y, r) => `<g class="turn"><circle cx="${x}" cy="${y}" r="${r}" fill="#6b6385" stroke="#2d2440" stroke-width="6"/>
+    <path d="M${x - r} ${y}h${2 * r}M${x} ${y - r}v${2 * r}" stroke="#2d2440" stroke-width="5"/><circle cx="${x}" cy="${y}" r="${r * .32}" fill="#ffd43b" stroke="#2d2440" stroke-width="4"/></g>`;
+  const ENGINE = `<svg viewBox="0 0 260 224" aria-hidden="true">
+    <g class="hull" stroke="#2d2440" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M176 82 168 30h52l-8 52z" fill="#5b5378"/><path d="M160 14h68v20h-68z" fill="#ffd43b"/>
+      <path d="M118 84q0-26 20-26t20 26z" fill="#ffd43b"/>
+      <path d="M228 150l28 42h-44z" fill="#ffd43b"/>
+      <path d="M92 80h116q34 0 34 38v46H92z" fill="#34c3b4"/>
+      <path d="M100 92h84" stroke="#a6efe6" stroke-width="7"/>
+      <path d="M16 40h84v138H16z" fill="#28a597"/>
+      <path d="M30 60h56v44H30z" fill="#d9f5ff"/>
+      <path d="M4 22h108v20H4z" fill="#ff7a9c"/>
+      <path d="M12 158h226v24H12z" fill="#5b5378"/>
+      <g stroke="none"><g class="blink"><ellipse cx="172" cy="116" rx="9" ry="11" fill="#2d2440"/><circle cx="175" cy="112" r="3.6" fill="#fff"/><ellipse cx="218" cy="116" rx="9" ry="11" fill="#2d2440"/><circle cx="221" cy="112" r="3.6" fill="#fff"/></g>
+      <ellipse cx="156" cy="134" rx="10" ry="6.5" fill="#ff8fab"/><ellipse cx="232" cy="134" rx="8" ry="6.5" fill="#ff8fab"/></g>
+      <path d="M184 132q11 12 22 0" fill="none" stroke-width="5.5"/>
+    </g>
+    ${WHEEL(56, 184, 36)}${WHEEL(136, 194, 26)}${WHEEL(198, 194, 26)}</svg>`;
+  const CARWHEEL = c => `<svg class="wheel ${c}" viewBox="0 0 60 60" aria-hidden="true">${WHEEL(30, 30, 26)}</svg>`;
+
+  // One stretch of countryside, 1200 x 300, whose right edge meets its own left edge.
+  const FAR = `<svg viewBox="0 0 1200 300" preserveAspectRatio="none">
+    <path d="M0 150C120 60 240 60 380 140S640 220 780 130 1060 80 1200 150V300H0z" fill="#c5efb4"/>
+    <path d="M0 225C160 160 330 170 520 215S900 160 1200 225V300H0z" fill="#aee79b"/>
+    <g stroke="#2d2440" stroke-width="4" stroke-linejoin="round"><path d="M560 196v-40h56v40z" fill="#fffdf8"/><path d="M550 158l38-30 38 30z" fill="#ff7a9c"/><path d="M581 196v-20h14v20z" fill="#c98b52"/></g></svg>`;
+  const TREE = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})" stroke="#2d2440" stroke-width="4" stroke-linejoin="round"><path d="M-7 0v-40H7V0z" fill="#c98b52"/><path d="M-34-34c-22 0-22-34 0-36-4-30 36-42 46-20 28-6 38 26 20 36 12 14-2 24-14 20z" fill="${c}"/></g>`;
+  const PINE = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})" stroke="#2d2440" stroke-width="4" stroke-linejoin="round"><path d="M-6 0v-20H6V0z" fill="#c98b52"/><path d="M-36-16 0-62l36 46zM-28-46 0-86l28 40z" fill="#3fae72"/></g>`;
+  const NEAR = `<svg viewBox="0 0 1200 300" preserveAspectRatio="none">
+    ${TREE(130, 226, 1.5, '#6fd06a')}${PINE(330, 232, 1.4)}${PINE(400, 240, 1.05)}${TREE(700, 232, 1.25, '#8fd860')}${PINE(930, 226, 1.5)}${TREE(1060, 236, 1.1, '#6fd06a')}
+    <path d="M0 222C200 206 360 236 600 224S980 212 1200 222V300H0z" fill="#8fdc7c"/>
+    <g fill="#fff" stroke="#2d2440" stroke-width="3"><circle cx="230" cy="252" r="7"/><circle cx="520" cy="250" r="7" fill="#ffd43b"/><circle cx="820" cy="250" r="7" fill="#ff8fab"/><circle cx="1130" cy="254" r="7" fill="#ffd43b"/></g></svg>`;
+  $('far').innerHTML = FAR.repeat(4);
+  $('near').innerHTML = NEAR.repeat(4);
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('train-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine') {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  function noise(at, dur, vol, freq) {
+    if (!soundOn || !actx) return;
+    try {
+      const len = actx.sampleRate * dur | 0, buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.6);
+      const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+      src.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = .8; g.gain.value = vol;
+      src.connect(f).connect(g).connect(actx.destination);
+      src.start(actx.currentTime + at);
+    } catch {}
+  }
+  // A steam whistle: a soft chord that scoops up into its note, with a little steam.
+  function hoot(at, dur) {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at;
+      for (const f of [440, 523.25, 659.25]) {
+        const o = actx.createOscillator(), g = actx.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(f * .86, t);
+        o.frequency.exponentialRampToValueAtTime(f, t + .09);
+        o.frequency.setValueAtTime(f, t + dur - .08);
+        o.frequency.exponentialRampToValueAtTime(f * .9, t + dur + .1);
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(.09, t + .05);
+        g.gain.setValueAtTime(.09, t + dur - .06);
+        g.gain.linearRampToValueAtTime(0, t + dur + .1);
+        o.connect(g).connect(actx.destination);
+        o.start(t); o.stop(t + dur + .15);
+      }
+    } catch {}
+    noise(at, dur + .1, .12, 2400);
+  }
+  const chime = k => [0, 4, 7].forEach((s, j) => tone(440 * Math.pow(2, ([0, 2, 4, 5, 7, 9][k % 6] + s) / 12), j * .07, .35, .13));
+  const boing = () => { tone(260, 0, .18, .12, 'triangle'); tone(200, .12, .25, .12, 'triangle'); };
+  const fanfare = () => [0, 4, 7, 12, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .13, .5, .12));
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  function say(text, rate = .85) {
+    live.textContent = text;
+    if (!soundOn || !canSpeak) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = rate;
+      u.pitch = 1.2;
+      speechSynthesis.speak(u);
+    } catch {}
+  }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on && canSpeak) { try { speechSynthesis.cancel(); } catch {} }
+    try { localStorage.setItem('train-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) chime(0); });
+
+  // ---------- A round ----------
+  // Trains take turns: color, size, color, size... The first two have two cars, later ones three.
+  let round = 0, cars = [], pals = [], busy = true, ready = false, lastSet = null;
+  let engine = null;
+
+  function newRound() {
+    const bySize = round % 2 === 1, n = round < 2 ? 2 : 3;
+    round++;
+    let groups;
+    if (bySize) groups = n === 2 ? ['little', 'big'] : ['little', 'medium', 'big'];
+    else {
+      lastSet = round === 1 ? TRAINS[n][0] : pick(TRAINS[n].filter(s => s !== lastSet));
+      groups = shuffle(lastSet.slice());
+    }
+
+    stage.classList.toggle('four', n === 2);
+    rail.style.setProperty('--n', n);
+    train.className = 'train away moving';
+    train.textContent = '';
+    ready = false;
+    whistle.hidden = true;
+
+    cars = groups.map(g => {
+      const z = bySize ? SIZES[g] : null, [c, cd] = bySize ? z.c : COLORS[g];
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'car';
+      el.tabIndex = -1;
+      el.setAttribute('aria-label', cap(g) + ' car');
+      el.style.cssText = `--c:${c};--cd:${cd}` + (z ? `;--k:${z.k};--bh:${z.bh};--f:${z.f}` : '');
+      el.innerHTML = `<span class="shell"><span class="back"></span><span class="seats"></span><span class="box"><span class="plate"><i>★</i>${g}<i>★</i></span></span></span>${CARWHEEL('l')}${CARWHEEL('r')}`;
+      const car = { el, g, seats: el.querySelector('.seats'), stars: el.querySelectorAll('.plate i'), n: 0 };
+      el.addEventListener('click', e => { if (!e.target.closest('.pal')) tapCar(car); });
+      train.appendChild(el);
+      return car;
+    });
+    engine = document.createElement('button');
+    engine.type = 'button';
+    engine.className = 'engine';
+    engine.tabIndex = -1;
+    engine.setAttribute('aria-label', 'Toot the train');
+    engine.innerHTML = ENGINE;
+    engine.addEventListener('click', () => { wake(); if (ready) pull(); else { hoot(0, .3); puff(); } });
+    train.appendChild(engine);
+
+    // Two animals for each car. In a size round the same two animals come in every size,
+    // so size is the only difference.
+    const cast = shuffle(FRIENDS.slice());
+    pals = shuffle(groups.flatMap((g, i) => [0, 1].map(j => ({ f: cast[bySize ? j : i * 2 + j], g }))));
+    waiting.textContent = '';
+    pals.forEach((p, i) => {
+      p.say = cap(p.g) + ' ' + p.f.name;
+      p.on = false;
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      const el = p.el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'pal pop';
+      el.style.setProperty('--i', i);
+      el.style.setProperty('--s', bySize ? SIZES[p.g].s : .92);
+      el.setAttribute('aria-label', p.say);
+      el.innerHTML = friendSvg(p.f, bySize ? null : p.g);
+      el.addEventListener('pointerdown', e => grab(e, p));
+      cell.appendChild(el);
+      waiting.appendChild(cell);
+    });
+
+    void train.offsetWidth;
+    train.classList.remove('away');
+    train.classList.add('arrive');
+    chug(5, .3, .05);
+    hintText.textContent = bySize ? 'Little or big?' : 'Match the colors!';
+    if (round > 1) say(groups.map(g => cap(g) + ' car').join(', ') + '! All aboard!');
+    setTimeout(() => { train.classList.remove('moving', 'arrive'); busy = false; idle(); }, 1700);
+  }
+
+  // ---------- Dragging animals ----------
+  // Drag an animal onto a car, or tap the animal and then tap the car.
+  let drag = null, sel = null;
+
+  function select(p) {
+    if (sel) sel.el.classList.remove('sel');
+    sel = p;
+    if (p) p.el.classList.add('sel');
+  }
+
+  function grab(e, p) {
+    if (e.button) return;
+    e.preventDefault();
+    wake();
+    if (p.on) { hop(p.el); say(p.say + '!'); return; }
+    if (drag || busy) return;
+    clearTimeout(idleT);
+    try { p.el.setPointerCapture(e.pointerId); } catch {}
+    p.el.classList.remove('pop', 'home', 'hop');
+    p.el.classList.add('drag');
+    drag = { p, id: e.pointerId, x: e.clientX, y: e.clientY, far: false };
+    p.el.addEventListener('pointermove', move);
+    p.el.addEventListener('pointerup', drop);
+    p.el.addEventListener('pointercancel', drop);
+    tone(520, 0, .12, .1); tone(700, .06, .15, .1);
+    say(p.say + '!');
+  }
+
+  function move(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.hypot(dx, dy) > 12) drag.far = true;
+    drag.p.el.style.transform = `translate(${dx}px, ${dy}px)`;
+    const c = drag.far ? carUnder(drag.p.el, e) : null;
+    cars.forEach(o => o.el.classList.toggle('near', o === c));
+  }
+
+  // The car nearest to the animal, once the animal (or the finger) is up by the train.
+  function carUnder(el, e) {
+    const r = el.getBoundingClientRect(), t = train.getBoundingClientRect();
+    if (Math.min(e.clientY, r.top + r.height / 2) > t.bottom) return null;
+    const x = (r.left + r.right) / 2;
+    let best = null, bd = Infinity;
+    for (const c of cars) {
+      const q = c.el.getBoundingClientRect();
+      const d = Math.max(q.left - x, x - q.right, 0);
+      if (d < bd) { best = c; bd = d; }
+    }
+    return bd < t.width * .3 ? best : null;
+  }
+
+  function drop(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { p, far } = drag;
+    const c = far && e.type === 'pointerup' ? carUnder(p.el, e) : null;
+    p.el.classList.remove('drag');
+    p.el.removeEventListener('pointermove', move);
+    p.el.removeEventListener('pointerup', drop);
+    p.el.removeEventListener('pointercancel', drop);
+    cars.forEach(o => o.el.classList.remove('near'));
+    drag = null;
+    if (c) tryCar(p, c);
+    else {
+      goHome(p);
+      select(!far && sel !== p ? p : null); // a plain tap picks the animal
+    }
+    idle();
+  }
+
+  function goHome(p) {
+    p.el.classList.add('home');
+    p.el.style.transform = '';
+    setTimeout(() => p.el.classList.remove('home'), 420);
+  }
+
+  function tapCar(c) {
+    wake();
+    if (busy) return;
+    if (sel) { tryCar(sel, c); idle(); return; }
+    chime(cars.indexOf(c));
+    say(cap(c.g) + ' car!');
+    look(c);
+  }
+
+  function tryCar(p, c) {
+    select(null);
+    if (c.g === p.g) { board(p, c); return; }
+    // Not this one: hop back, and the right car waves.
+    goHome(p);
+    boing();
+    look(cars.find(o => o.g === p.g));
+    say(`${p.say} rides in the ${p.g} car!`);
+  }
+
+  const again = (el, cls, ms) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms); };
+  const look = c => again(c.el, 'look', 1000);
+  const hop = el => again(el, 'hop', 600);
+
+  function board(p, c) {
+    const from = p.el.getBoundingClientRect();
+    p.on = true;
+    p.el.classList.remove('pop', 'home', 'sel');
+    p.el.style.transform = '';
+    p.el.tabIndex = -1;
+    c.seats.appendChild(p.el);
+    const to = p.el.getBoundingClientRect();
+    if (!reduceMotion) {
+      const dx = from.left + from.width / 2 - to.left - to.width / 2, dy = from.top + from.height / 2 - to.top - to.height / 2, s = from.width / to.width;
+      p.el.animate([
+        { transform: `translate(${dx}px, ${dy}px) scale(${s})` },
+        { transform: `translate(${dx * .35}px, ${Math.min(dy, 0) - to.height * .7}px) scale(${(s + 1.4) / 2})`, offset: .55 },
+        { transform: 'none' },
+      ], { duration: 480, easing: 'ease-in-out' });
+    }
+    c.stars[c.n++].classList.add('on');
+    setTimeout(() => again(c.el, 'in', 450), reduceMotion ? 0 : 380);
+    const done = pals.filter(o => o.on).length;
+    chime(done - 1);
+    if (done < pals.length) { say(`${p.say}, in the ${c.g} car!`); return; }
+    busy = true;
+    say(`${p.say}, in the ${c.g} car!`);
+    setTimeout(() => {
+      busy = false; ready = true;
+      whistle.hidden = false;
+      setPull(0);
+      hintText.textContent = 'Pull the whistle!';
+      say('All aboard! Pull the whistle!');
+      idle();
+    }, 1900);
+  }
+
+  // ---------- The whistle ----------
+  const ropes = whistle.querySelectorAll('.rope'), knob = whistle.querySelector('.knob');
+  let hold = null;
+  function setPull(px) { // px in drawing units, 0 to 40
+    whistle.classList.toggle('held', px > 0);
+    ropes.forEach(r => { r.style.transform = px ? `scaleY(${1 + px / 72})` : ''; });
+    knob.style.transform = px ? `translateY(${px}px)` : '';
+  }
+  whistle.addEventListener('pointerdown', e => {
+    if (e.button || !ready) return;
+    e.preventDefault();
+    wake();
+    try { whistle.setPointerCapture(e.pointerId); } catch {}
+    hold = { id: e.pointerId, y: e.clientY };
+    setPull(3);
+  });
+  whistle.addEventListener('pointermove', e => {
+    if (!hold || e.pointerId !== hold.id) return;
+    const d = Math.max(3, Math.min(40, (e.clientY - hold.y) * 200 / whistle.offsetHeight));
+    setPull(d);
+    if (d > 26) { hold = null; pull(); }
+  });
+  whistle.addEventListener('pointerup', () => { if (hold) { hold = null; pull(); } }); // a tap pulls it too
+  whistle.addEventListener('pointercancel', () => { hold = null; setPull(0); });
+  whistle.addEventListener('click', e => { if (e.detail === 0) { wake(); pull(); } }); // keyboard
+
+  function chug(n, gap, vol) { for (let i = 0; i < n; i++) noise(i * gap, .16, vol * (i % 4 ? .8 : 1.3), i % 2 ? 700 : 950); }
+
+  function puff() {
+    if (reduceMotion || !engine) return;
+    const s = document.createElement('span');
+    s.className = 'puff';
+    engine.appendChild(s);
+    s.animate([
+      { transform: 'scale(.4)', opacity: 1 },
+      { transform: `translate(${-120 - Math.random() * 80}%, -160%) scale(1.3)`, opacity: .95, offset: .6 },
+      { transform: `translate(${-260 - Math.random() * 120}%, -250%) scale(1.9)`, opacity: 0 },
+    ], { duration: 1500, easing: 'ease-out' }).onfinish = () => s.remove();
+  }
+
+  function pull() {
+    if (!ready) return;
+    ready = false; busy = true;
+    clearTimeout(idleT);
+    setPull(40);
+    hoot(0, .28); hoot(.5, .8);
+    puff(); setTimeout(puff, 250); setTimeout(puff, 550);
+    hintText.textContent = 'Choo choo!';
+    setTimeout(() => { whistle.hidden = true; }, 900);
+    setTimeout(() => {
+      rail.classList.add('rolling');
+      train.classList.add('moving');
+      chug(30, .24, .16);
+      say('Choo choo!');
+      confetti();
+      fanfare();
+    }, 1400);
+    const smoke = setInterval(puff, 420);
+    setTimeout(() => say(cars.map(c => cap(c.g)).join(', ') + '! Everyone is in the right car!'), 3600);
+    setTimeout(() => {
+      rail.classList.remove('rolling');
+      train.classList.add('leave');
+      hoot(0, .25); hoot(.4, .5);
+      say('Bye bye, animals!');
+    }, 8300);
+    setTimeout(() => { clearInterval(smoke); newRound(); }, 10500);
+  }
+
+  // ---------- A little help ----------
+  // If nobody plays for a while, an animal hops and its car waves (or the whistle calls).
+  let idleT = 0;
+  function idle() {
+    clearTimeout(idleT);
+    idleT = setTimeout(() => {
+      if (!busy && !drag && !document.hidden) {
+        if (ready) say('Pull the whistle!');
+        else {
+          const p = sel || pick(pals.filter(o => !o.on));
+          if (p) { hop(p.el); look(cars.find(c => c.g === p.g)); tone(700, 0, .15, .08); tone(900, .12, .2, .08); }
+        }
+      }
+      idle();
+    }, 8000);
+  }
+
+  // ---------- Keyboard: any key helps the next animal aboard, then pulls the whistle ----------
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if (e.key === 'Tab' || e.key === 'Escape' || /^F\d+$/.test(e.key)) return;
+    const at = document.activeElement;
+    if ((e.key === 'Enter' || e.key === ' ') && at?.closest?.('.ctrl')) return;
+    e.preventDefault();
+    wake();
+    if (busy || drag) return;
+    if (ready) { pull(); return; }
+    const p = pals.find(o => o.el === at && !o.on) || pals.find(o => !o.on);
+    if (p) { select(null); board(p, cars.find(c => c.g === p.g)); idle(); }
+  });
+
+  // ---------- Confetti ----------
+  const cv = document.getElementById('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 120; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+
+  newRound();
+  window.__train = { FRIENDS, COLORS, pals: () => pals, cars: () => cars, state: () => ({ round, busy, ready }) };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
