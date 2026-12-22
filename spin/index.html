@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Spin a Dino · Baby dinosaurs in 3D</title>
-<meta name="description" content="Ten cute baby dinosaurs in 3D. Spin one all the way around to hear a fun fact, and collect its stars.">
+<meta name="description" content="Twenty cute baby dinosaurs in 3D. Spin one all the way around to hear a fun fact, and collect its stars.">
 <meta name="theme-color" content="#d9f3ff">
 <link rel="icon" href="/spin/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/spin/apple-touch-icon.png">
@@ -90,7 +90,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
   .ctrl { padding: 0 11px; }
 }
 
-/* Wide screens: the dino beside its fact, everyone else in a row underneath */
+/* Wide screens: the dino beside its fact, everyone else in two rows underneath */
 .stage {
   height: 100%;
   display: grid;
@@ -130,7 +130,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 .fact.new { animation: got .45s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes got { from { transform: scale(.85); } }
 
-.shelf { grid-area: shelf; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: clamp(5px, 1vw, 12px); justify-self: center; width: min(100%, 170vh); }
+.shelf { grid-area: shelf; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: clamp(5px, 1vw, 12px); justify-self: center; width: min(100%, 118vh); }
 .pal { position: relative; aspect-ratio: 1; min-width: 0; padding: 4%; border: 0; border-radius: 22%; background: color-mix(in srgb, var(--face) 78%, transparent); box-shadow: 0 4px 0 rgba(45, 36, 64, .12); cursor: pointer; }
 .pal canvas { width: 100%; height: 100%; display: block; }
 .pal:active { transform: scale(.94); }
@@ -140,7 +140,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 .pal.wait::after { content: ""; position: absolute; inset: 32%; border-radius: 50%; border: 4px solid rgba(45, 36, 64, .12); border-top-color: var(--rim); animation: turn 1s linear infinite; }
 @keyframes turn { to { transform: rotate(1turn); } }
 
-/* Upright phones and tablets: name, dino, fact, then two rows of friends */
+/* Upright phones and tablets: name, dino, fact, then three rows of friends */
 @media (max-aspect-ratio: 1/1) {
   .stage { grid-template: "top" auto "yard" minmax(0, 1fr) "info" auto "shelf" auto / minmax(0, 1fr); gap: 10px; }
   .info { gap: 8px; }
@@ -149,7 +149,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
   .pron { margin-top: -4px; text-align: center; }
   .stars { justify-content: center; }
   .fact { min-height: 4.3em; font-size: clamp(18px, 4.7vw, 34px); padding: .6em .8em .7em; }
-  .shelf { grid-template-columns: repeat(5, minmax(0, 1fr)); width: min(100%, 52vh); }
+  .shelf { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; width: min(100%, 58vh); }
 }
 /* Phones held sideways: save height */
 @media (orientation: landscape) and (max-height: 500px) {
@@ -157,7 +157,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
   .pron { display: none; }
   .fact { border-radius: 18px; font-size: 17px; }
   .info { gap: 4px; }
-  .shelf { width: min(100%, 150vh); }
+  .shelf { width: min(100%, 130vh); gap: 4px 6px; }
 }
 #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
 @media (prefers-reduced-motion: reduce) {
@@ -284,7 +284,15 @@ function dinoLab() {
   const dab = (p, r, c, soft = .14) => ({ e: egg(p, typeof r === 'number' ? [r, r, r] : r), c, soft });
   const blush = p => dab(p, .1, 'blush', .7);
 
-  // ----- The ten babies ----- (build is only run for the one being made)
+  // Body, hips, tail and legs for the ones that stand up on two feet (w = how chubby)
+  const biped = w => [
+    egg([0, .8, 0], [.44 * w, .53, .43]), egg([0, .56, -.1], [.47 * w, .42, .47], { k: .2 }),
+    bone([0, .53, -.35], [0, .31, -.88], .3, .16, { k: .2, t: .5 }), bone([0, .31, -.88], [0, .4, -1.22], .16, .065, { k: .1, t: 1 }),
+    ...leg(.29 * w, .06, .42, .185),
+  ];
+  const tummy = [dab([0, .73, .4], [.33, .5, .28], 'b')];
+
+  // ----- The twenty babies ----- (build is only run for the one being made)
   const NAIL = '#fff6df', BLUSH = '#ff8fa8';
   const DINOS = {
     trex: () => ({
@@ -368,6 +376,7 @@ function dinoLab() {
       eye: { p: [.33, 1.62, .46], r: .13 }, nose: [.12, 1.47, .72], smile: { y: 1.345, c: [0, .35], A: 1.2, up: .05 },
     }),
     pteranodon: () => ({
+      wings: true,
       colors: { m: '#38c2b2', b: '#eafff4', s: '#1f9c92', wing: '#8fe8d6', beak: '#ffcf4a', crest: '#ff7d62' },
       blobs: [
         egg([0, .68, 0], [.38, .45, .36]),
@@ -452,6 +461,142 @@ function dinoLab() {
       paint: [dab([0, 2.02, 0], [.62, .3, .62], 'dome', .9), dab([0, .72, .4], [.32, .5, .28], 'b'), dab([0, 1.17, .5], [.3, .12, .4], 'b'), dab([.48, 1.46, -.2], .09, 's'), dab([.42, .92, -.16], .11, 's'), dab([.44, .62, -.38], .11, 's'), dab([.24, 1.04, -.34], .09, 's'), blush([.4, 1.36, .44])],
       head: [0, 1.52, .1], neck: [0, 1.2, 0], tail: [0, .5, -.3], arm: [.33, .97, .28],
       eye: { p: [.33, 1.56, .46], r: .125 }, nose: [.1, 1.47, .73], smile: { y: 1.34, c: [0, .3], A: 1.15, up: .09 },
+    }),
+    allosaurus: () => ({
+      colors: { m: '#d6955f', b: '#fff0d0', s: '#a9653a', horn: '#ff6f61' },
+      blobs: [
+        ...biped(1), bone([.35, .98, .28], [.42, .82, .52], .1, .09, { k: .06, a: 1 }),
+        ...[-.05, .01, .07].map(x => egg([.41 + x, .78, .59], [.03, .03, .03], { c: 'nail', k: .01, a: 1, skin: false })),
+        egg([0, 1.6, .08], [.5, .46, .47], { k: .16, h: 1 }), egg([0, 1.44, .48], [.37, .27, .4], { k: .16, h: 1 }),
+        egg([.25, 1.96, .32], [.085, .15, .15], { tip: -.35, lean: -.3, c: 'horn', k: .03, h: 1, skin: false }),
+        ...bumps([[0, 2.06, -.02], [0, 1.94, -.24], [0, 1.74, -.36]], .06, { c: 'horn', h: 1 }), ...bumps([[0, 1.2, -.38], [0, .98, -.47], [0, .77, -.56]], .06, { c: 'horn' }),
+      ],
+      paint: [...tummy, dab([0, 1.25, .62], [.36, .13, .5], 'b'), ...[[1.12, -.32], [.92, -.42], [.72, -.5]].map(([y, z]) => dab([.2, y, z], [.34, .045, .24], 's')), dab([.3, 1.86, -.2], [.26, .04, .2], 's'), dab([.36, 1.7, -.28], [.26, .04, .2], 's'), blush([.43, 1.42, .48])],
+      head: [0, 1.58, .08], neck: [0, 1.22, 0], tail: [0, .5, -.3], arm: [.35, .98, .28],
+      eye: { p: [.34, 1.67, .46], r: .13 }, nose: [.11, 1.57, .84], smile: { y: 1.4, c: [0, .34], A: 1.25, up: .1 },
+    }),
+    diplodocus: () => ({
+      colors: { m: '#74dcb2', b: '#effff2', s: '#3fb98c', bump: '#ffd35c' },
+      blobs: [
+        egg([0, .74, -.16], [.44, .4, .56]), ...leg(.26, .16, .48, .165), ...leg(.27, -.5, .48, .17),
+        bone([0, .68, -.55], [0, .44, -1.0], .26, .14, { k: .2, t: .3 }), bone([0, .44, -1.0], [0, .56, -1.4], .14, .08, { k: .08, t: .65 }), bone([0, .56, -1.4], [0, 1.0, -1.58], .08, .04, { k: .05, t: 1 }),
+        bone([0, .88, .18], [0, 1.3, .62], .27, .19, { k: .2, h: .3 }), bone([0, 1.3, .62], [0, 1.72, .8], .19, .17, { k: .1, h: .75 }),
+        egg([0, 1.96, .88], [.38, .34, .37], { k: .12, h: 1 }), egg([0, 1.85, 1.15], [.3, .21, .24], { k: .12, h: 1 }),
+        ...bumps([[0, 1.62, .55], [0, 1.4, .4]], .055, { c: 'bump', h: .6 }), ...bumps([[0, 1.2, .1], [0, 1.16, -.16], [0, 1.08, -.42]], .06, { c: 'bump' }), ...bumps([[0, .88, -.68], [0, .68, -.92], [0, .63, -1.16]], .05, { c: 'bump', t: .4 }),
+      ],
+      paint: [dab([0, 1.0, .62], [.17, .42, .2], 'b'), dab([0, 1.42, .92], [.15, .4, .14], 'b'), dab([.38, .92, -.1], .1, 's'), dab([.42, .78, -.36], .12, 's'), dab([.26, 1.06, -.3], .07, 's'), dab([.18, 1.35, .5], .07, 's'), blush([.33, 1.83, 1.14])],
+      head: [0, 1.95, .88], neck: [0, .95, .25], tail: [0, .66, -.5], arm: [0, 0, 0],
+      eye: { p: [.27, 2.02, 1.16], r: .115 }, nose: [.08, 1.95, 1.36], smile: { y: 1.81, c: [0, 1.06], A: 1.15, up: .07 },
+    }),
+    dilophosaurus: () => ({
+      colors: { m: '#4cc4ea', b: '#f3fbe0', s: '#2596c2', crest: '#ff6b5e', crest2: '#ffd35c' },
+      blobs: [
+        ...biped(.94), bone([.32, .98, .27], [.42, .8, .5], .095, .085, { k: .06, a: 1 }),
+        bone([0, 1.1, 0], [0, 1.4, .06], .27, .25, { k: .12, h: .5 }),
+        egg([0, 1.62, .1], [.47, .42, .45], { k: .14, h: 1 }), egg([0, 1.47, .47], [.31, .22, .36], { k: .14, h: 1 }),
+        egg([.17, 1.98, .2], [.05, .25, .33], { c: 'crest', k: .03, h: 1, lean: -.28, tip: -.15, skin: false }),
+      ],
+      paint: [...tummy, dab([0, 1.3, .6], [.28, .12, .5], 'b'), dab([.45, 1.62, -.18], .1, 's'), dab([.36, 1.78, -.2], .07, 's'), dab([.41, .94, -.16], .11, 's'), dab([.42, .64, -.38], .12, 's'), dab([.24, 1.06, -.32], .09, 's'), blush([.39, 1.44, .44])],
+      head: [0, 1.6, .1], neck: [0, 1.2, 0], tail: [0, .5, -.3], arm: [.32, .98, .27],
+      eye: { p: [.33, 1.66, .46], r: .125 }, nose: [.09, 1.57, .82], smile: { y: 1.42, c: [0, .34], A: 1.25, up: .1 },
+    }),
+    carnotaurus: () => ({
+      colors: { m: '#93a9d1', b: '#fff3df', s: '#6379a8', horn: '#fff1cf' },
+      blobs: [
+        ...biped(1.06), bone([.4, 1.0, .26], [.46, .93, .42], .085, .075, { k: .05, a: 1 }),
+        egg([0, 1.6, .08], [.54, .47, .48], { k: .16, h: 1 }), egg([0, 1.46, .4], [.42, .3, .32], { k: .16, h: 1 }),
+        bone([.32, 1.9, .16], [.56, 2.02, .18], .125, .09, { c: 'horn', k: .03, h: 1, skin: false }), bone([.56, 2.02, .18], [.64, 2.24, .24], .09, .035, { c: 'horn', k: .03, h: 1, skin: false }),
+        ...[[.2, 1.1, -.36], [.36, .96, -.32], [.18, .88, -.5], [.36, .74, -.45], [.2, .68, -.64]].map(p => egg(p, [.05, .05, .05], { c: 's', k: .03, skin: false })),
+      ],
+      paint: [...tummy, dab([0, 1.27, .56], [.4, .14, .5], 'b'), dab([.4, 1.7, -.3], .1, 's'), dab([.2, 1.92, -.28], .09, 's'), blush([.45, 1.42, .45])],
+      head: [0, 1.58, .08], neck: [0, 1.22, 0], tail: [0, .5, -.3], arm: [.4, 1.0, .26],
+      eye: { p: [.36, 1.66, .46], r: .13 }, nose: [.13, 1.58, .7], smile: { y: 1.42, c: [0, .26], A: 1.15, up: .1 },
+    }),
+    iguanodon: () => ({
+      colors: { m: '#eac077', b: '#fffae6', s: '#c98d45', bump: '#6cbf7a', bill: '#a98a6a' },
+      blobs: [
+        ...biped(1.04), bone([.37, 1.0, .26], [.5, .92, .54], .115, .1, { k: .06, a: 1 }), egg([.5, .93, .58], [.12, .1, .11], { k: .04, a: 1 }),
+        bone([.45, .99, .6], [.42, 1.22, .64], .055, .022, { c: 'nail', k: .015, a: 1, skin: false }),
+        egg([0, 1.58, .1], [.48, .45, .46], { k: .16, h: 1 }), egg([0, 1.45, .46], [.34, .26, .34], { k: .15, h: 1 }), egg([0, 1.42, .74], [.26, .17, .12], { k: .04, h: 1, c: 'bill', skin: false }),
+        ...bumps([[0, 2.03, .06], [0, 1.96, -.16], [0, 1.78, -.32]], .065, { c: 'bump', h: 1 }), ...bumps([[0, 1.2, -.38], [0, 1.02, -.46], [0, .84, -.53], [0, .66, -.64]], .065, { c: 'bump' }),
+      ],
+      paint: [...tummy, dab([.3, 1.05, -.3], [.24, .05, .24], 's'), dab([.32, .86, -.4], [.26, .05, .24], 's'), dab([.32, .67, -.48], [.26, .05, .24], 's'), dab([.42, 1.7, -.2], .09, 's'), dab([.46, 1.52, -.18], .07, 's'), blush([.4, 1.43, .46])],
+      head: [0, 1.57, .1], neck: [0, 1.22, 0], tail: [0, .5, -.3], arm: [.37, 1.0, .26],
+      eye: { p: [.33, 1.65, .46], r: .13 }, nose: [.11, 1.53, .8], smile: { y: 1.38, c: [0, .36], A: 1.2, up: .08 },
+    }),
+    gallimimus: () => ({
+      colors: { m: '#ffb48f', b: '#fff6e8', s: '#ee8560', f1: '#9b7bea', f2: '#ff7fa6', f3: '#c9b3ff', beak: '#ffd35c' },
+      blobs: [
+        egg([0, .92, -.12], [.36, .36, .46]), ...leg(.2, -.02, .8, .115),
+        bone([0, .95, -.45], [0, 1.0, -.82], .2, .09, { k: .16, t: .5 }),
+        ...[['f1', -.2, .22], ['f3', 0, .26], ['f2', .2, .22]].map(([c, r, l]) => egg([.05, 1.0 + r * .5, -.98], [.09, .06, l], { c, tip: -r * 1.6, k: .03, t: 1, skin: false })),
+        bone([0, 1.08, .16], [0, 1.6, .32], .2, .14, { k: .16, h: .4 }),
+        egg([0, 1.88, .36], [.4, .36, .38], { k: .1, h: 1 }), egg([0, 1.77, .7], [.21, .11, .22], { k: .06, h: 1, c: 'beak', skin: false }),
+        bone([.3, 1.02, .1], [.46, .84, .28], .08, .06, { k: .06, a: 1 }),
+        egg([.45, .88, .06], [.055, .24, .11], { c: 'f1', k: .03, a: 1, lean: .3, tip: .5, skin: false }), egg([.5, .78, .14], [.05, .22, .1], { c: 'f2', k: .03, a: 1, lean: .3, tip: .5, skin: false }),
+        ...[[2.24, .34, .15, 'f2'], [2.2, .14, .7, 'f1'], [2.05, -.02, 1.15, 'f3']].map(([y, z, w, c]) => egg([0, y, z], [.06, .17, .08], { c, k: .03, h: 1, tip: -w, skin: false })),
+      ],
+      paint: [dab([0, .84, .26], [.24, .34, .26], 'b'), dab([0, 1.38, .46], [.13, .34, .14], 'b'), dab([.33, 1.02, -.24], .08, 's'), dab([.34, .88, -.38], .09, 's'), dab([.22, 1.16, -.3], .07, 's'), dab([.36, 1.96, .12], .07, 's'), blush([.34, 1.77, .6])],
+      head: [0, 1.88, .36], neck: [0, 1.15, .18], tail: [0, .95, -.45], arm: [.3, 1.02, .1],
+      eye: { p: [.27, 1.95, .66], r: .125 }, nose: [.06, 1.84, .84], smile: { y: 1.75, c: [0, .5], A: 1.35, up: .07, from: .2 },
+    }),
+    therizinosaurus: () => ({
+      colors: { m: '#8486ee', b: '#f2efff', s: '#5f5fcb', claw: '#ffe2a0', tuft: '#ff9fc4', tuft2: '#ffd0e2' },
+      blobs: [
+        egg([0, .8, -.02], [.52, .58, .5]), egg([0, .56, -.1], [.54, .44, .5], { k: .2 }), bone([0, .55, -.4], [0, .4, -.86], .3, .12, { k: .2, t: .7 }), ...leg(.31, .08, .4, .19),
+        bone([0, 1.2, .04], [0, 1.62, .16], .28, .2, { k: .18, h: .4 }),
+        egg([0, 1.92, .2], [.42, .38, .4], { k: .12, h: 1 }), egg([0, 1.81, .48], [.29, .2, .27], { k: .12, h: 1 }),
+        bone([.4, 1.12, .16], [.62, .94, .42], .13, .11, { k: .08, a: 1 }),
+        ...[-1, 0, 1].map(i => bone([.63 + i * .09, .9, .48], [.65 + i * .16, .46, .66 - Math.abs(i) * .03], .062, .03, { c: 'claw', k: .012, a: 1, skin: false })),
+        ...[[2.28, .14, .15], [2.22, -.04, .7], [2.05, -.17, 1.2]].map(([y, z, w], i) => egg([0, y, z], [.08, .16, .09], { c: i % 2 ? 'tuft2' : 'tuft', k: .03, h: 1, tip: -w, skin: false })),
+        ...[[1.34, -.27], [1.12, -.45], [.9, -.54], [.7, -.68]].map(([y, z], i) => egg([0, y, z], [.08, .15, .08], { c: i % 2 ? 'tuft' : 'tuft2', k: .03, tip: -1.1, skin: false })),
+        ...[-.45, 0, .45].map((w, i) => egg([Math.abs(sin(w)) * .12, .4 + w * .12, -.96], [.08, .07, .19], { c: i === 1 ? 'tuft' : 'tuft2', k: .03, t: 1, skin: false })),
+      ],
+      paint: [dab([0, .74, .44], [.38, .54, .3], 'b'), dab([.48, 1.0, -.2], .11, 's'), dab([.5, .7, -.36], .12, 's'), dab([.3, 1.2, -.3], .09, 's'), dab([.38, 2.0, -.02], .08, 's'), blush([.36, 1.8, .44])],
+      head: [0, 1.92, .2], neck: [0, 1.3, .05], tail: [0, .55, -.4], arm: [.4, 1.12, .16],
+      eye: { p: [.29, 1.98, .5], r: .12 }, nose: [.08, 1.91, .74], smile: { y: 1.78, c: [0, .36], A: 1.15, up: .08 },
+    }),
+    styracosaurus: () => ({
+      colors: { m: '#ffc34f', b: '#fff8dc', s: '#ec9427', frill: '#3fc3b6', horn: '#fff3d6', beak: '#fff3d6' },
+      blobs: [
+        egg([0, .7, -.25], [.5, .45, .62]), ...leg(.29, .14, .5, .18), ...leg(.3, -.62, .5, .18),
+        bone([0, .68, -.72], [0, .34, -1.18], .24, .08, { k: .16, t: .8 }),
+        egg([0, 1.34, .3], [.62, .56, .1], { tip: -.28, k: .05, h: 1, c: 'frill', skin: false }),
+        ...[[1.33, .5], [.86, .5], [.38, .4], [-.08, .26]].map(([w, l]) => { const at = r => [r * cos(w), 1.34 + r * .92 * sin(w) * cos(.28), .3 - r * .92 * sin(w) * sin(.28)]; return bone(at(.58), at(.58 + l), .1, .04, { c: 'horn', k: .03, h: 1, skin: false }); }),
+        egg([0, 1.1, .56], [.48, .43, .42], { k: .07, h: 1 }), egg([0, .96, .88], [.33, .27, .27], { k: .14, h: 1 }), egg([0, .95, 1.12], [.17, .17, .12], { k: .03, h: 1, c: 'beak', skin: false }),
+        bone([0, 1.2, 1.0], [0, 1.66, 1.16], .11, .04, { c: 'horn', k: .02, h: 1, skin: false }),
+      ],
+      paint: [dab([.4, 1.0, -.2], .12, 's'), dab([.3, 1.06, -.55], .1, 's'), dab([.5, .8, -.55], .12, 's'), dab([.16, 1.14, -.3], .07, 's'), blush([.41, .98, .82])],
+      head: [0, 1.08, .5], neck: [0, .9, .2], tail: [0, .66, -.7], arm: [0, 0, 0],
+      eye: { p: [.34, 1.18, .84], r: .125 }, nose: [.13, 1.1, 1.1], smile: { y: .88, c: [0, .78], A: 1.35, up: .09, from: .24 },
+    }),
+    corythosaurus: () => ({
+      colors: { m: '#5fcf8a', b: '#fcffe0', s: '#2fa567', crest: '#ff8a4c', edge: '#ffd35c', bill: '#ffdb8a' },
+      blobs: [
+        ...biped(1), bone([.33, 1.0, .26], [.42, .76, .48], .1, .09, { k: .06, a: 1 }),
+        egg([0, 1.54, .1], [.49, .45, .46], { k: .16, h: 1 }), egg([0, 1.4, .4], [.34, .25, .3], { k: .14, h: 1 }), egg([0, 1.34, .62], [.36, .13, .2], { k: .08, h: 1, c: 'bill', skin: false }),
+        egg([0, 1.98, .02], [.1, .36, .4], { k: .06, h: 1, c: 'edge', skin: false }), egg([0, 1.96, .04], [.125, .32, .355], { k: .02, h: 1, c: 'crest', skin: false }),
+      ],
+      paint: [...tummy, ...[[1.1, -.3], [.9, -.4], [.7, -.5]].map(([y, z]) => dab([.22, y, z], [.32, .045, .24], 's')), dab([.46, 1.6, -.2], .09, 's'), dab([.4, 1.76, -.16], .07, 's'), blush([.4, 1.4, .44])],
+      head: [0, 1.53, .1], neck: [0, 1.2, 0], tail: [0, .5, -.3], arm: [.33, 1.0, .26],
+      eye: { p: [.33, 1.6, .46], r: .13 }, nose: [.12, 1.45, .72], smile: { y: 1.325, c: [0, .35], A: 1.2, up: .05 },
+    }),
+    microraptor: () => ({
+      wings: true,
+      colors: { m: '#4a5bb8', b: '#dfe8ff', s: '#36439a', f1: '#3b9be8', f2: '#6fd0f2', f3: '#8f7bf0', foot: '#ffc27a' },
+      blobs: [
+        egg([0, .7, 0], [.34, .42, .34]), ...leg(.18, .06, .32, .12, { c: 'foot' }),
+        bone([0, .58, -.25], [0, .6, -.72], .17, .07, { k: .12, t: .5 }),
+        ...[['f3', .1, .14], ['f1', 0, .24]].map(([c, x, l]) => egg([x, .6, -.86], [.09, .045, l], { c, k: .03, t: 1, skin: false })),
+        egg([0, 1.3, .08], [.45, .41, .42], { k: .13, h: 1 }), egg([0, 1.18, .42], [.25, .18, .28], { k: .12, h: 1 }),
+        ...[[1.7, .14, .1, 'f2'], [1.68, -.06, .65, 'f1'], [1.54, -.24, 1.1, 'f3']].map(([y, z, w, c]) => egg([0, y, z], [.06, .19, .09], { c, k: .03, h: 1, tip: -w, skin: false })),
+        bone([.24, .9, 0], [.68, 1.12, -.02], .095, .07, { k: .06, a: 1 }), bone([.68, 1.12, -.02], [1.02, 1.12, -.06], .07, .05, { k: .05, a: 1 }),
+        ...[[.38, .95, .4, .52], [.52, 1.02, .6, .5], [.67, 1.08, .8, .54], [.82, 1.1, 1.0, .66], [.96, 1.12, 1.2, .84]].map(([x, y, tx, ty], i) => flap([x - .09, y, -.03], [x + .09, y, -.04], [tx, ty, -.1], .04, { c: ['f3', 'f1', 'f2'][i % 3], k: .012, a: 1, skin: false })),
+        ...[[.3, .42, .52, .2], [.29, .52, .6, .36]].map(([x, y, tx, ty], i) => flap([x, y - .06, -.04], [x, y + .06, -.06], [tx, ty, -.2], .04, { c: i ? 'f2' : 'f1', k: .015, skin: false })),
+      ],
+      paint: [dab([0, .64, .32], [.24, .4, .24], 'b'), dab([0, 1.04, .54], [.22, .1, .4], 'b'), dab([.42, 1.4, -.14], .08, 's'), blush([.36, 1.16, .36])],
+      head: [0, 1.28, .08], neck: [0, 1.0, 0], tail: [0, .58, -.25], arm: [.24, .9, 0],
+      eye: { p: [.3, 1.37, .4], r: .125 }, nose: [.07, 1.27, .7], smile: { y: 1.14, c: [0, .3], A: 1.25, up: .09 },
     }),
     // The flowers and pebbles on the little island
     garden: () => {
@@ -648,7 +793,7 @@ function dinoLab() {
         SH[j * W + i] = 255 * (1 - min(1, occ * 1.9));
       }
       out.shadow = SH;
-      out.neck = D.neck; out.tail = D.tail; out.arm = D.arm; out.wings = id === 'pteranodon';
+      out.neck = D.neck; out.tail = D.tail; out.arm = D.arm; out.wings = !!D.wings;
     } else { out.mid = 0; out.scale = 1; }
     out.verts = new Float32Array(V); out.index = new Uint32Array(IDX);
     return out;
@@ -702,6 +847,46 @@ function dinoLab() {
       'The bone on top of my head was super thick, like a helmet!',
       'My name means thick-headed lizard.',
       'I ate leaves, and maybe nuts and fruit too.'] },
+    { id: 'allosaurus', name: 'Allosaurus', pron: 'AL-oh-SOR-us', sky: ['#c4ecd2', '#fffbee'], rim: ['#c47a40', '#8f5222'], voice: 145, facts: [
+      'I had two little horns, one above each eye.',
+      'My teeth fell out a lot, but new ones kept growing in!',
+      'My name means different lizard. I was one of a kind!'] },
+    { id: 'diplodocus', name: 'Diplodocus', pron: 'dih-PLOD-oh-kus', sky: ['#ffd9c9', '#fffdf0'], rim: ['#38b98a', '#1d8560'], voice: 90, facts: [
+      'My tail was long and thin, like a whip. Swish!',
+      'My teeth were all in a row, like a comb.',
+      'I grew longer than two big buses!'] },
+    { id: 'dilophosaurus', name: 'Dilophosaurus', pron: 'dy-LOF-oh-SOR-us', sky: ['#ffe9a8', '#fffaf0'], rim: ['#2fa9d2', '#157a9c'], voice: 190, facts: [
+      'I had two crests on top of my head. One, two!',
+      'My name means double-crested lizard.',
+      'My crests were probably bright and colorful, so I could show off.'] },
+    { id: 'carnotaurus', name: 'Carnotaurus', pron: 'KAR-noh-TOR-us', sky: ['#ffe0b8', '#fffaf0'], rim: ['#6d86b8', '#465e8f'], voice: 135, facts: [
+      'I had two horns on my head, just like a bull!',
+      'My arms were teeny tiny. Even tinier than T. rex arms!',
+      'I had strong legs, so I could run fast.'] },
+    { id: 'iguanodon', name: 'Iguanodon', pron: 'ih-GWAH-noh-don', sky: ['#c3e8f7', '#f7ffec'], rim: ['#cf9440', '#96651c'], voice: 160, facts: [
+      'I had a big spike on each thumb. Thumbs up!',
+      'People first thought my thumb spike was a horn for my nose. Silly!',
+      'I could walk on two feet or on four feet.'] },
+    { id: 'gallimimus', name: 'Gallimimus', pron: 'gal-ih-MY-mus', sky: ['#c9efdc', '#fffaf2'], rim: ['#f0825a', '#b9532e'], voice: 270, facts: [
+      'I could run super fast. Zoom, zoom!',
+      'My name means chicken mimic. Cluck, cluck!',
+      'I had a beak with no teeth, like a duck.'] },
+    { id: 'therizinosaurus', name: 'Therizinosaurus', say: 'Ther ih zeen oh saurus', pron: 'THER-ih-ZEEN-oh-SOR-us', sky: ['#ffd8ea', '#fffdf0'], rim: ['#6f70e0', '#4748ab'], voice: 125, facts: [
+      'I had the longest claws of any animal that ever walked on land!',
+      'I ate plants. My long claws may have helped me pull down branches.',
+      'People first thought I was a giant turtle!'] },
+    { id: 'styracosaurus', name: 'Styracosaurus', pron: 'sty-RAK-oh-SOR-us', sky: ['#c8dcff', '#fffbe9'], rim: ['#eda022', '#ad6d08'], voice: 128, facts: [
+      'My name means spiked lizard. Look at all my spikes!',
+      'I had a beak like a parrot for snipping plants.',
+      'I had one big horn, right on my nose.'] },
+    { id: 'corythosaurus', name: 'Corythosaurus', pron: 'koh-RITH-oh-SOR-us', sky: ['#ffe0c2', '#fbfff0'], rim: ['#3cb371', '#1e8049'], voice: 215, toot: true, facts: [
+      'My name means helmet lizard. See the helmet on my head?',
+      'My crest helped make my voice big and loud, like a trombone.',
+      'I ate leaves, seeds and yummy fruit.'] },
+    { id: 'microraptor', name: 'Microraptor', pron: 'MY-kroh-RAP-tor', sky: ['#ffdfb8', '#fff9f2'], rim: ['#4a6bd0', '#2a4597'], voice: 330, facts: [
+      'I had feathers on my arms and my legs, so it looked like I had four wings!',
+      'I was only about as big as a pigeon.',
+      'My black feathers were shiny, with a little bit of blue.'] },
   ];
   const FACTS = 3, TAU = Math.PI * 2;
 
@@ -906,20 +1091,33 @@ function dinoLab() {
     portrait(m.id);
     if (m.id === DINOS[cur].id) born = performance.now();
   }
+  // The dino being looked at is always made next; a couple of workers share the rest.
+  const todo = DINOS.map(d => d.id);
+  function nextJob() {
+    const want = todo.indexOf(DINOS[cur].id);
+    if (want >= 0) return todo.splice(want, 1)[0];
+    return todo.shift();
+  }
   function startWorkshop() {
-    const order = [DINOS[cur].id, 'garden', ...DINOS.map(d => d.id).filter(id => id !== DINOS[cur].id)];
+    todo.splice(1, 0, 'garden');
     const slow = () => { // no workers here: make one dino at a time between frames
-      const make = dinoLab(); let i = 0;
-      const step = () => { if (i >= order.length) return; arrived(make(order[i++])); setTimeout(step, 60); };
+      const make = dinoLab();
+      const step = () => { const id = nextJob(); if (id) { arrived(make(id)); setTimeout(step, 60); } };
       setTimeout(step, 60);
     };
     try {
       const src = `const make = (${dinoLab.toString()})(); onmessage = e => { const m = make(e.data); postMessage(m, [m.verts.buffer, m.index.buffer]); };`;
-      const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
-      let left = order.length;
-      w.onmessage = e => { arrived(e.data); if (!--left) w.terminate(); };
-      w.onerror = () => { if (left === order.length) { w.terminate(); slow(); } };
-      order.forEach(id => w.postMessage(id));
+      const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+      const crew = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
+      let failed = false;
+      for (let i = 0; i < crew; i++) {
+        const w = new Worker(url);
+        let job;
+        const next = () => { job = nextJob(); if (job) w.postMessage(job); else w.terminate(); };
+        w.onmessage = e => { arrived(e.data); next(); };
+        w.onerror = () => { w.terminate(); if (job) todo.unshift(job); if (!failed) { failed = true; slow(); } };
+        next();
+      }
     } catch { slow(); }
   }
 
@@ -1158,7 +1356,7 @@ function dinoLab() {
     if (e.key.startsWith('Arrow')) { keys[e.key] = true; return; }
     if (e.repeat) return;
     wake();
-    if (/^\d$/.test(e.key)) choose((+e.key + 9) % 10);
+    if (/^\d$/.test(e.key)) { const i = (+e.key + 9) % 10; choose(cur === i ? i + 10 : i); } // press it again for the one below
     else if (e.key === 'Enter' || e.key === ' ') poke();
     else speed = Math.max(-9, Math.min(9, speed + (speed < 0 ? -4 : 4)));
   });
