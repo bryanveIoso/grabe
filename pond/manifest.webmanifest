@@ -1,0 +1,38 @@
+{
+  "name": "Letter Pond",
+  "short_name": "Letter Pond",
+  "description": "Catch the fish in the pond and hear each one's letter, its sound and a word, from A for apple to Z for zebra.",
+  "id": "/pond/",
+  "start_url": "/pond/",
+  "scope": "/pond/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#8fd6f5",
+  "theme_color": "#8fd6f5",
+  "icons": [
+    {
+      "src": "/pond/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pond/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pond/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/pond/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
