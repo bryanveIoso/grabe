@@ -1,0 +1,38 @@
+{
+  "name": "How Do They Feel?",
+  "short_name": "Feelings",
+  "description": "Give Hue's friends a hug, a blanket or a snack and help them feel better.",
+  "id": "/feelings/",
+  "start_url": "/feelings/",
+  "scope": "/feelings/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#bfeaff",
+  "theme_color": "#bfeaff",
+  "icons": [
+    {
+      "src": "/feelings/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/feelings/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/feelings/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/feelings/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
