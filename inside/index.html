@@ -201,7 +201,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 .field[data-phase="party"] .next { grid-column: 1 / -1; justify-self: center; }
 
 @media (orientation: portrait) {
-  .picks { gap: 10px; grid-template-rows: minmax(0, 220px); }
+  .picks { gap: 10px; grid-template-rows: minmax(0, 195px); }
   .field[data-phase="party"] .picks { grid-template-columns: repeat(6, minmax(0, 90px)); grid-template-rows: repeat(2, minmax(0, 180px)) minmax(60px, 100px); }
   .field[data-phase="party"] .pal { grid-column: span 2; }
   .field[data-phase="party"] .pal:nth-child(4) { grid-column: 2 / span 2; }
@@ -430,7 +430,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
       facts: ['Can you see the star?', 'Every little seed could grow into an apple tree!'],
       art: () => { const a = p('M200 122C170 92 88 90 76 182c-8 76 46 150 90 150 14 0 22-6 34-6s20 6 34 6c44 0 98-74 90-150-12-92-94-90-124-60z', '#ff5f5f') + plain(el(120, 176, 13, 28, '#fff', 'opacity=".6" transform="rotate(16 120 176)"'));
         return `<clipPath id="apT"><path d="M0-60h400v270H0z"/></clipPath><clipPath id="apB"><path d="M0 210h400v150H0z"/></clipPath>`
-          + piece(`<g clip-path="url(#apB)">${a}</g>`, '--y:20px;--o:0') + piece(`<g clip-path="url(#apT)">${a}</g>` + line('M200 126c0-30 6-46 18-60', 13) + p('M212 96c14-40 62-46 90-32-12 38-54 52-90 32z', '#7ed957'), '--y:-112px;--r:-7deg;--s:.7')
+          + piece(`<g clip-path="url(#apB)">${a}</g>`, '--y:20px;--o:0') + piece(`<g clip-path="url(#apT)">${a}</g>` + line('M200 126c0-30 6-46 18-60', 13) + p('M212 96c14-40 62-46 90-32-12 38-54 52-90 32z', '#7ed957'), '--y:-112px;--r:-7deg;--s:.7') + `<g class="whole">${a}${line('M200 126c0-30 6-46 18-60', 13)}</g>`
           + inner(`<g class="who">${star(200, 214, 1.04)}</g>`, '--from:0px') + `<g class="c1">${line('M74 210h96', 7)}</g><g class="c2">${line('M74 210h252', 8)}</g>`; } },
     { name: 'oyster shell', inside: 'pearl', kind: 'shell', open: 'knock', cry: 'twinkle', clue: 'Something round and shiny might be in there.',
       facts: ['An oyster makes a pearl very slowly, layer by layer.', 'Most oysters have no pearl. What a lucky find!'],
