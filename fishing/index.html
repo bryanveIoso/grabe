@@ -377,7 +377,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
     const n = pondSize(), top = waterY + 34 * boat.s + 14, h = H - sand * .5 - top, w = W - 12;
     const grid = c => { const rows = Math.ceil(n / c); return { c, rows, s: Math.min(w / c * .76 / 214, h / rows * .8 / 158, 1.5) }; };
     const grids = Array.from({ length: n }, (_, i) => grid(i + 1)), big = Math.max(...grids.map(g => g.s));
-    const g = grids.find(g => g.s > big * .82); // fewest columns that still keeps the fish big
+    const g = grids.find(g => g.s === big || (g.c > 1 && g.s > big * .82)); // few columns, big fish
     fishS = g.s;
     cells = [];
     for (let r = 0; r < g.rows; r++) {

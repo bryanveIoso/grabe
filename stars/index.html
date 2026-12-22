@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Star Dots · Join the stars, find the animal</title>
+<meta name="description" content="A counting game for little ones: join the numbered stars in order and see which animal is hiding in the sky.">
+<meta name="theme-color" content="#1d2160">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%233d4a9e'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%233d4a9e'%3E★%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/stars/apple-touch-icon.png">
+<link rel="manifest" href="/stars/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Star Dots">
+<meta name="application-name" content="Star Dots">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/stars/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/stars/">
+<meta property="og:title" content="Star Dots · Join the stars, find the animal">
+<meta property="og:description" content="Join the numbered stars in order. Which animal is hiding in the sky?">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* Numbered stars twinkle in the night sky. Touch them in order (tap each one, or slide a finger
+   from star to star) and a glowing line follows the outline of whoever is hiding there. Join
+   them all and the animal lights up and dances. The lines come from each friend's own silhouette. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #2b2f78;
+  --rim: #ffd43b;
+  --rim-dark: #d99a0b;
+  --line: #ffe98a;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: #362f73;
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* The night sky behind everything */
+.scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: linear-gradient(#1d2160, #3a3a94 50%, #7a5cb8 86%); }
+.scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dust circle { animation: twinkle 3.4s ease-in-out infinite; animation-delay: calc(var(--k) * -.47s); }
+.comet { animation: comet 13s linear infinite 4s; opacity: 0; }
+@keyframes twinkle { 50% { opacity: .25; } }
+@keyframes comet { 0% { transform: translate(0, 0); opacity: 0; } 1% { opacity: .9; } 7% { transform: translate(-420px, 170px); opacity: 0; } 100% { transform: translate(-420px, 170px); opacity: 0; } }
+
+.stage {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 14px;
+}
+
+/* Top bar (same as the other games) */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: var(--ink); font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+}
+[hidden] { display: none !important; }
+.ctrl.num b { font: 700 17px/1 var(--font-display); }
+
+/* ---------- The star picture ---------- */
+.field { position: relative; min-width: 0; min-height: 0; touch-action: none; cursor: pointer; }
+#sky { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; display: block; }
+#sky text { pointer-events: none; }
+
+/* The glowing outline, one piece per pair of stars. --w is set by layout() so lines stay the same width. */
+.seg { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 2; animation: draw .5s ease-out both; }
+.seg.halo { stroke: #ffd43b; stroke-width: calc(var(--w) * 2.6); opacity: .3; }
+.seg.core { stroke: var(--line); stroke-width: var(--w); }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+#band { stroke: #fff; stroke-width: 6; stroke-linecap: round; stroke-dasharray: 1 13; opacity: .85; pointer-events: none; }
+
+/* A star. The outer <g> holds its place, the inner one moves. */
+.star { outline: none; }
+.star > g { animation: arrive .5s cubic-bezier(.3, 1.6, .5, 1) both; animation-delay: calc(var(--i) * .06s); }
+.star path { fill: #fff8dc; stroke: var(--ink); stroke-width: 7; stroke-linejoin: round; transition: fill .2s; }
+.star text { font: 700 56px/1 var(--font-display); fill: var(--ink); text-anchor: middle; }
+.star.two text { font-size: 46px; }
+.star .ring { fill: #fff3b0; opacity: 0; }
+.star.next .ring { animation: ring 1.3s ease-in-out infinite; }
+.star.next .body { animation: beat 1.3s ease-in-out infinite; }
+.star.next path { fill: #ffe14d; }
+.star.done path { fill: #ffc02e; }
+.star.done .body { animation: lit .5s ease; }
+.star.no .body { animation: wiggle .5s ease-in-out; }
+.star:focus-visible path { stroke: #fff; }
+@keyframes arrive { from { transform: scale(0) rotate(-90deg); opacity: 0; } }
+@keyframes ring { 0% { transform: scale(.7); opacity: .65; } 100% { transform: scale(1.75); opacity: 0; } }
+@keyframes beat { 50% { transform: scale(1.14); } }
+@keyframes lit { 40% { transform: scale(1.45) rotate(14deg); } }
+@keyframes wiggle { 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
+
+/* Everybody joined up: stars tuck away and the friend appears */
+#friend { opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; pointer-events: none; }
+.found #friend { opacity: 1; transition: opacity .8s ease; }
+.found .star { pointer-events: none; }
+.found .star > g { animation: tuck .5s ease-in both; animation-delay: calc(var(--i) * .05s); }
+@keyframes tuck { to { transform: scale(0) rotate(120deg); opacity: 0; } }
+.party #dancer { animation: dance .7s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
+.party #dancer.hop { animation: hop .6s ease; }
+@keyframes dance { from { transform: rotate(-3deg); } to { transform: rotate(3deg) translateY(-3%); } }
+@keyframes hop { 40% { transform: translateY(-8%) scale(1.04, .97); } }
+
+/* The friend's name, once it is found */
+.name {
+  position: absolute; left: 50%; z-index: 3; transform: translateX(-50%) scale(0);
+  padding: .2em .7em; border-radius: 999px; background: #fff; box-shadow: 0 4px 0 rgba(20, 16, 50, .35);
+  font: 700 clamp(24px, 6vmin, 52px)/1.15 var(--font-display); color: var(--ink); white-space: nowrap; pointer-events: none;
+}
+.party .name { transform: translateX(-50%) scale(1); transition: transform .4s cubic-bezier(.3, 1.7, .45, 1); }
+
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+@media (prefers-reduced-motion: reduce) {
+  .dust circle, .comet, .star > g, .star .body, .star .ring, .seg, .party #dancer { animation: none !important; }
+  .star.next .ring { opacity: .5; transform: scale(1.35); }
+  .found .star { opacity: 0; }
+}
+</style>
+</head>
+<body>
+<div class="scene" aria-hidden="true">
+  <svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid slice">
+    <g class="dust" fill="#fff"><circle style="--k:0" cx="251" cy="163" r="1.2"/><circle style="--k:1" cx="748" cy="210" r="2.6"/><circle style="--k:2" cx="168" cy="54" r="1.2"/><circle style="--k:3" cx="30" cy="213" r="2"/><circle style="--k:4" cx="829" cy="399" r="1.2"/><circle style="--k:5" cx="237" cy="274" r="2"/><circle style="--k:6" cx="293" cy="407" r="1.6"/><circle style="--k:7" cx="856" cy="62" r="2"/><circle style="--k:8" cx="229" cy="490" r="1.2"/><circle style="--k:9" cx="858" cy="336" r="2"/><circle style="--k:10" cx="829" cy="147" r="1.6"/><circle style="--k:11" cx="178" cy="166" r="2"/><circle style="--k:12" cx="652" cy="452" r="2"/><circle style="--k:13" cx="98" cy="440" r="2"/><circle style="--k:14" cx="697" cy="206" r="1.6"/><circle style="--k:15" cx="192" cy="134" r="2.6"/><circle style="--k:16" cx="296" cy="53" r="2"/><circle style="--k:17" cx="17" cy="473" r="2"/><circle style="--k:18" cx="596" cy="368" r="2"/><circle style="--k:19" cx="878" cy="399" r="1.6"/><circle style="--k:20" cx="433" cy="224" r="2"/><circle style="--k:21" cx="451" cy="239" r="1.6"/><circle style="--k:22" cx="248" cy="164" r="2"/><circle style="--k:23" cx="842" cy="416" r="1.2"/><circle style="--k:24" cx="93" cy="31" r="2.6"/><circle style="--k:25" cx="651" cy="151" r="2.6"/><circle style="--k:26" cx="727" cy="183" r="1.6"/><circle style="--k:27" cx="699" cy="108" r="1.2"/><circle style="--k:28" cx="432" cy="475" r="1.6"/><circle style="--k:29" cx="660" cy="331" r="2.6"/><circle style="--k:30" cx="292" cy="102" r="2"/><circle style="--k:31" cx="456" cy="390" r="2"/><circle style="--k:32" cx="659" cy="293" r="1.6"/><circle style="--k:33" cx="936" cy="173" r="1.2"/><circle style="--k:34" cx="869" cy="39" r="1.6"/><circle style="--k:35" cx="294" cy="399" r="1.6"/><circle style="--k:36" cx="135" cy="177" r="1.6"/><circle style="--k:37" cx="307" cy="243" r="1.2"/><circle style="--k:38" cx="53" cy="190" r="1.2"/><circle style="--k:39" cx="927" cy="496" r="2"/><circle style="--k:40" cx="762" cy="353" r="2"/><circle style="--k:41" cx="28" cy="173" r="2"/><circle style="--k:42" cx="339" cy="86" r="2.6"/><circle style="--k:43" cx="892" cy="490" r="1.2"/><circle style="--k:44" cx="310" cy="324" r="1.6"/><circle style="--k:45" cx="925" cy="235" r="2"/><circle style="--k:46" cx="149" cy="136" r="2.6"/><circle style="--k:47" cx="623" cy="500" r="1.6"/><circle style="--k:48" cx="349" cy="301" r="1.2"/><circle style="--k:49" cx="382" cy="30" r="2.6"/><circle style="--k:50" cx="183" cy="194" r="2"/><circle style="--k:51" cx="307" cy="300" r="1.2"/><circle style="--k:52" cx="459" cy="114" r="2.6"/><circle style="--k:53" cx="948" cy="114" r="1.2"/><circle style="--k:54" cx="70" cy="39" r="1.2"/><circle style="--k:55" cx="764" cy="94" r="1.6"/><circle style="--k:56" cx="631" cy="28" r="2.6"/><circle style="--k:57" cx="606" cy="135" r="2"/><circle style="--k:58" cx="46" cy="70" r="2"/><circle style="--k:59" cx="802" cy="217" r="1.6"/></g>
+    <g class="comet"><path d="M900 40l70-28" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".6"/><circle cx="899" cy="41" r="4" fill="#fff"/></g>
+    <path d="M-20 556c160-44 330-30 500-8s340 4 540-22V620H-20z" fill="#4a3f8f"/>
+    <path d="M-20 582c220-30 420-12 600-4s300-6 440-14V620H-20z" fill="#362f73"/>
+  </svg>
+</div>
+
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">★</i><span class="say" id="hintText">Who is hiding in the stars?</span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl num" id="maxBtn" type="button"><b id="maxNum">1–10</b><span>Count to 10</span></button>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+  <main class="field" id="field">
+    <svg id="sky" role="group" aria-label="Numbered stars">
+      <g id="dancer"><g id="art"><g id="lines"></g><g id="friend"></g></g></g>
+      <line id="band" hidden/>
+      <g id="stars"></g>
+    </svg>
+    <div class="name" id="name" aria-hidden="true"></div>
+  </main>
+  <p class="sr" id="live" aria-live="polite"></p>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- The friends ----------
+  // The Coloring animals, already colored in. `line` is the outline of each one: 180 evenly spaced
+  // points (x y x y ...) going clockwise from the top. The stars sit on it and the glowing line follows it.
+  const FRIENDS = [
+    {"id":"turtle","label":"Baby turtle","line":"596 289 604 289 612 290 620 291 628 293 635 297 642 300 649 305 655 310 660 316 666 322 670 329 674 336 677 343 679 351 681 359 682 367 683 375 682 383 681 391 679 398 676 406 673 413 669 420 664 427 659 433 653 438 646 443 640 447 633 451 625 454 618 457 610 459 602 460 594 461 586 461 578 460 573 462 579 467 586 471 593 476 598 482 602 489 602 497 599 504 594 511 591 518 591 526 589 534 584 540 577 544 569 546 561 545 554 543 546 540 538 538 531 535 523 533 515 530 508 527 500 525 493 522 485 519 478 516 470 513 463 510 455 507 447 506 439 507 431 508 423 509 415 510 407 510 399 511 391 511 383 511 375 512 367 511 359 511 351 511 343 510 335 510 327 509 319 508 311 507 303 506 295 505 287 504 279 502 271 503 264 506 257 510 250 514 243 517 236 521 228 524 221 527 213 531 206 533 198 535 190 535 182 533 176 528 172 522 171 514 173 506 177 499 182 493 188 487 194 482 199 477 197 470 190 466 184 461 182 453 184 445 189 440 197 437 205 437 211 432 213 424 215 417 217 409 221 402 225 395 229 388 234 382 240 376 246 370 252 365 259 361 265 356 272 353 280 349 287 346 294 343 302 340 310 338 318 336 325 333 333 331 340 328 348 328 356 328 365 328 373 328 381 328 389 328 397 328 405 328 413 329 420 331 428 335 435 337 443 339 451 342 458 344 466 347 473 351 480 354 487 359 494 363 500 368 507 373 513 371 514 363 516 355 518 348 521 340 524 333 528 326 533 319 538 313 544 308 551 303 558 299 565 295 572 293 580 291 588 289","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#5fd3b0\" d=\"M240 452 196 448q-8 4 0 10l46 16z\"/><path fill=\"#46b996\" d=\"M268 462c-34 4-66 24-84 46-8 12 4 22 18 16 30-12 62-28 86-46z\"/><path fill=\"#46b996\" d=\"M500 460c30-4 62 6 88 26 10 8 2 20-10 16-30-8-58-18-82-30z\"/><path fill=\"#5fd3b0\" d=\"M478 456c14-24 32-46 48-60-10-50 24-98 76-96 52 2 78 52 68 92-8 34-40 56-74 58-22 2-40-4-56-14-14 10-30 20-44 30z\"/><path fill=\"#ffe28a\" d=\"M222 446q153 52 306 0q14 22-6 32q-147 46-294 0q-20-10-6-32z\"/><path fill=\"#ff9f43\" d=\"M222 446c0-140 306-140 306 0q-153 40-306 0z\"/><path fill=\"#ffd43b\" d=\"M338 340h76l32 46-28 46h-84l-28-46z\"/><path fill=\"#ffd43b\" d=\"M296 356 324 386 300 434q-28-2-56-10c2-30 22-56 52-68z\"/><path fill=\"#ffd43b\" d=\"M454 356 426 386 450 434q28-2 56-10c-2-30-22-56-52-68z\"/><path fill=\"#5fd3b0\" d=\"M452 466c40-10 96 14 126 50 10 12-2 24-16 18-36-12-76-24-108-40z\"/><ellipse fill=\"#ff8fab\" cx=\"600\" cy=\"398\" rx=\"17\" ry=\"10\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"626\" cy=\"362\" rx=\"14\" ry=\"17\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"631\" cy=\"355\" r=\"5.5\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"622\" cy=\"370\" r=\"2.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M636 398q14 12 28-2\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"664\" cy=\"368\" r=\"2.6\"/></g>"},
+    {"id":"brachiosaurus","label":"Brachiosaurus","line":"580 89 591 88 602 90 612 93 622 98 632 103 642 106 652 111 660 118 667 127 672 136 674 147 672 158 667 168 660 176 651 182 641 186 630 189 619 191 609 192 598 193 587 194 581 202 579 213 577 224 575 234 573 245 570 256 568 266 565 277 562 287 558 298 555 308 551 318 547 328 543 339 539 349 535 359 530 369 526 378 524 389 525 400 526 411 525 422 522 432 517 442 511 451 508 461 507 472 507 483 507 494 507 505 507 516 505 526 502 537 497 547 490 555 480 558 469 559 458 559 447 558 438 554 431 545 428 535 428 524 428 513 427 502 417 500 406 501 395 502 384 503 373 502 363 505 361 516 361 527 360 537 357 548 349 555 339 558 328 559 317 559 306 558 297 553 289 545 280 538 273 530 270 520 270 509 270 498 270 487 269 476 263 468 252 465 242 467 231 469 220 470 209 472 199 474 188 475 177 477 166 479 156 481 145 483 134 485 123 486 113 488 102 490 91 492 81 494 70 494 60 490 55 480 56 470 63 462 72 456 82 451 92 447 102 442 112 437 122 433 131 428 141 424 151 419 161 415 171 411 182 407 192 403 202 400 213 397 223 394 233 390 240 381 245 372 252 363 260 355 268 349 277 343 287 337 296 332 306 329 317 325 327 322 338 320 349 319 360 317 371 317 381 316 392 317 403 318 414 319 425 321 435 323 446 323 452 314 457 304 461 294 466 284 470 274 474 264 478 254 482 244 485 234 489 223 492 213 495 202 498 192 500 181 498 171 494 160 493 150 494 139 497 128 502 119 509 110 517 103 527 98 537 94 548 92 558 92 569 90","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#58b86a\" d=\"M282 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#58b86a\" d=\"M452 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M436 372c34-60 66-136 80-206h58c-6 86-36 172-80 252z\"/><path fill=\"#7ed957\" d=\"M505 160c-5-40 25-60 60-56 20-8 45-4 55 8 30 4 48 24 42 44-6 20-42 28-82 26-35 0-68-2-75-22z\"/><path fill=\"#7ed957\" d=\"M262 398c-70 10-122 40-192 72-10 6-4 18 8 14 72-14 142-24 202-34z\"/><ellipse fill=\"#7ed957\" cx=\"380\" cy=\"410\" rx=\"136\" ry=\"82\"/><path fill=\"#7ed957\" d=\"M300 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M440 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M314 548v-10M325 548v-10M336 548v-10M454 548v-10M465 548v-10M476 548v-10\"/><circle fill=\"#4fae4a\" cx=\"342\" cy=\"368\" r=\"17\"/><circle fill=\"#4fae4a\" cx=\"396\" cy=\"352\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"296\" cy=\"398\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"430\" cy=\"384\" r=\"10\"/><ellipse fill=\"#ff8fab\" cx=\"594\" cy=\"160\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"604\" cy=\"132\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"608\" cy=\"127\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M622 160q12 8 24-4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"650\" cy=\"134\" r=\"2.6\"/></g>"},
+    {"id":"triceratops","label":"Triceratops","line":"510 209 520 208 529 211 538 215 547 215 557 214 566 214 575 218 583 223 591 228 599 233 607 239 615 245 621 252 625 261 627 270 631 279 638 286 643 294 646 303 647 312 650 321 655 329 656 339 656 348 654 358 653 367 654 377 658 385 663 393 667 402 668 412 667 421 663 430 657 437 650 443 641 447 631 449 622 448 612 448 603 447 593 446 583 445 574 444 564 445 555 445 545 444 536 445 529 452 527 461 527 470 527 480 527 490 527 499 527 509 527 519 527 528 526 538 523 547 517 554 508 558 499 559 489 559 479 559 470 558 461 553 455 546 453 537 452 527 452 518 452 508 452 498 449 490 439 491 430 493 421 496 411 497 402 499 392 500 382 500 373 502 367 509 367 518 367 528 366 537 363 547 357 554 349 558 339 559 329 559 320 559 310 558 302 554 294 548 286 543 279 536 275 528 274 518 274 508 274 499 274 489 271 480 264 474 256 469 248 464 239 461 229 462 220 463 210 465 201 467 191 469 182 471 172 473 163 475 154 477 144 479 135 482 126 484 116 487 107 490 98 491 89 489 81 483 79 474 81 465 87 457 95 452 102 446 110 441 119 436 127 431 135 426 144 421 152 417 161 413 170 409 179 406 188 403 197 400 206 397 214 391 218 382 221 373 226 365 231 357 237 350 244 343 252 337 260 332 268 327 277 322 285 319 294 315 303 312 313 310 322 307 332 306 341 304 351 303 360 303 370 303 379 303 389 303 399 304 408 305 416 300 416 291 417 281 420 272 426 265 434 259 441 253 446 245 451 237 458 230 466 225 475 223 485 223 493 218 501 212","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e88f2e\" d=\"M286 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#e88f2e\" d=\"M466 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M252 398c-70 12-120 40-160 70-8 8 2 18 12 12 46-16 106-26 166-36z\"/><ellipse fill=\"#ffab4c\" cx=\"372\" cy=\"402\" rx=\"146\" ry=\"88\"/><path fill=\"#b48cf2\" d=\"M620 330A21 21 0 0 1 609 373A21 21 0 0 1 580 406A21 21 0 0 1 539 421A21 21 0 0 1 495 416A21 21 0 0 1 459 391A21 21 0 0 1 439 352A21 21 0 0 1 439 308A21 21 0 0 1 459 269A21 21 0 0 1 495 244A21 21 0 0 1 539 239A21 21 0 0 1 580 254A21 21 0 0 1 609 287A21 21 0 0 1 620 330z\"/><circle fill=\"#ffd84d\" cx=\"464\" cy=\"320\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"480\" cy=\"284\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"512\" cy=\"264\" r=\"11\"/><path fill=\"#fff6dc\" d=\"M506 318c4-30 18-56 42-78-2 30-6 56-14 82z\"/><path fill=\"#fff6dc\" d=\"M538 322c10-32 28-60 54-82-4 30-12 60-24 88z\"/><path fill=\"#ffab4c\" d=\"M480 330c20-30 80-30 110 0 25 20 50 45 65 70 10 20-5 40-30 38-35-2-85-8-115-28-25-18-40-55-30-80z\"/><path fill=\"#fff6dc\" d=\"M620 372c4-18 12-30 26-40 0 18-2 32-8 46z\"/><path fill=\"#ffab4c\" d=\"M304 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M464 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M318 548v-10M330 548v-10M342 548v-10M478 548v-10M490 548v-10M502 548v-10\"/><circle fill=\"#e07b12\" cx=\"330\" cy=\"356\" r=\"16\"/><circle fill=\"#e07b12\" cx=\"384\" cy=\"342\" r=\"11\"/><circle fill=\"#e07b12\" cx=\"280\" cy=\"392\" r=\"12\"/><circle fill=\"#e07b12\" cx=\"400\" cy=\"384\" r=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"574\" cy=\"398\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"362\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"357\" r=\"4.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M600 412q14 9 28 0\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"644\" cy=\"398\" r=\"2.6\"/></g>"},
+    {"id":"stegosaurus","label":"Stegosaurus","line":"398 236 408 237 416 245 422 254 428 263 434 272 440 281 450 281 461 278 471 276 482 273 492 275 499 284 502 294 504 305 506 316 505 326 510 333 521 332 532 334 542 336 552 341 557 350 556 361 555 372 554 383 561 390 572 392 582 392 593 389 603 386 614 385 625 385 636 386 646 389 656 393 666 399 674 406 680 415 683 425 682 436 677 446 669 454 660 459 650 462 639 464 628 464 617 463 606 464 596 466 585 464 574 464 564 468 554 471 544 475 543 486 543 497 543 508 543 519 542 530 538 540 531 548 522 555 512 558 501 559 490 559 479 558 469 555 462 547 459 537 458 526 458 515 458 504 458 493 458 482 454 473 443 471 433 471 422 471 411 471 400 471 389 471 378 471 367 471 356 471 347 475 345 485 345 496 345 507 345 518 345 529 344 540 340 549 331 556 321 559 310 559 299 559 288 558 278 553 269 548 259 543 253 534 250 524 250 513 250 502 250 491 250 480 244 472 234 471 223 471 212 471 202 467 191 463 181 461 170 459 159 457 149 454 138 452 128 449 118 445 107 442 97 438 87 434 77 429 67 425 58 419 51 411 48 401 51 391 60 384 70 380 68 370 66 359 72 351 83 352 91 358 100 365 108 372 113 366 116 356 126 352 135 358 141 367 148 375 155 384 161 393 169 400 179 404 190 404 194 396 192 385 190 374 196 365 205 360 216 357 217 347 217 336 218 325 220 314 222 304 229 296 240 295 250 296 261 298 270 294 273 284 278 274 284 265 290 256 297 248 307 243 317 246 326 252 335 259 343 265 354 267 362 260 371 253 380 247 388 241","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#ffb3c4\" d=\"M252 381 231 365 201 374 208 405 232 415z\"/><path fill=\"#ff7a9c\" d=\"M289 342 272 312 233 305 227 344 249 370z\"/><path fill=\"#ffb3c4\" d=\"M348 321 345 280 307 253 281 291 293 331z\"/><path fill=\"#ff7a9c\" d=\"M417 323 429 283 403 245 365 272 362 313z\"/><path fill=\"#ffb3c4\" d=\"M476 349 497 322 488 284 450 293 435 323z\"/><path fill=\"#ff7a9c\" d=\"M520 393 543 381 547 349 517 343 497 360z\"/><path fill=\"#fff6dc\" d=\"M96 404 76 360l40 34z\"/><path fill=\"#fff6dc\" d=\"M132 412l-8-50 32 42z\"/><path fill=\"#5f9ae6\" d=\"M262 430h44v96q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#5f9ae6\" d=\"M488 430h44v96q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#7fb7ff\" d=\"M232 418c-60 0-110-8-162-24-12-4-16 12-4 18 54 28 114 42 176 46z\"/><path fill=\"#7fb7ff\" d=\"M520 398c40 0 70 10 92 22l-12 36c-20-4-40-6-70-4z\"/><path fill=\"#7fb7ff\" d=\"M210 460c-10-130 120-160 210-145 80 15 140 65 140 145z\"/><path fill=\"#7fb7ff\" d=\"M585 405c25-15 65-10 83 10 12 15 0 35-20 37-28 4-53-2-63-12-10-10-10-25 0-35z\"/><path fill=\"#7fb7ff\" d=\"M282 446h52v90q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"#7fb7ff\" d=\"M470 446h52v90q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M296 548v-10M308 548v-10M320 548v-10M484 548v-10M496 548v-10M508 548v-10\"/><circle fill=\"#4f8ee8\" cx=\"330\" cy=\"380\" r=\"15\"/><circle fill=\"#4f8ee8\" cx=\"400\" cy=\"360\" r=\"11\"/><circle fill=\"#4f8ee8\" cx=\"460\" cy=\"400\" r=\"13\"/><circle fill=\"#4f8ee8\" cx=\"270\" cy=\"420\" r=\"10\"/><ellipse fill=\"#ff8fab\" cx=\"630\" cy=\"438\" rx=\"10\" ry=\"6\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"628\" cy=\"418\" rx=\"7\" ry=\"9\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"631\" cy=\"414\" r=\"3\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M646 440q8 6 16-2\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"662\" cy=\"420\" r=\"2.2\"/></g>"},
+    {"id":"dolphin","label":"Dolphin","line":"423 124 431 125 437 130 439 138 440 146 441 154 446 159 454 160 462 159 470 159 478 159 486 159 494 160 502 161 510 163 518 165 526 168 533 171 540 175 547 179 554 182 561 187 565 194 570 200 577 204 584 208 591 212 599 215 607 215 615 216 623 218 630 220 638 223 645 227 649 234 647 241 641 247 634 250 626 253 619 255 611 257 603 259 595 260 587 261 579 261 571 262 563 263 555 263 547 264 539 265 531 266 523 266 515 267 507 267 499 268 491 268 483 269 477 275 475 283 472 290 468 298 464 304 458 310 452 315 446 320 439 324 431 327 423 329 415 330 408 327 404 320 406 313 411 306 416 300 420 293 422 285 421 278 414 276 406 278 398 281 391 284 384 287 376 291 370 295 363 300 357 305 351 310 345 316 340 322 334 328 330 335 325 341 321 348 318 355 316 363 317 371 318 379 319 387 323 394 330 398 337 402 340 409 339 417 334 424 327 427 320 430 326 435 332 441 335 448 335 456 330 462 322 464 314 464 306 464 298 464 290 464 282 464 274 464 266 464 258 464 250 464 242 464 234 464 226 464 218 464 210 464 202 463 197 457 197 449 199 441 204 435 210 430 217 427 223 421 220 414 216 407 217 399 221 392 226 385 231 379 237 374 244 369 251 365 258 362 265 358 270 352 272 344 275 336 277 329 280 321 283 314 286 306 289 299 292 292 296 284 300 277 304 270 308 264 313 257 317 250 322 244 327 237 332 231 338 225 343 219 349 214 355 208 361 203 365 196 368 189 371 181 373 173 376 166 380 159 385 152 390 146 396 140 402 135 408 131 415 127","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#5aa9e6\" d=\"M378 198c7-33 22-53 50-64 0 21 4 38 18 50z\"/><path fill=\"#7fc4f5\" d=\"M296 366c-36 2-60 18-70 40 24-10 46-10 62-16-2 20 2 40 14 56 8-24 10-48 4-76z\"/><path fill=\"#7fc4f5\" d=\"M640 236c-14-8-32-10-50-10-10-8-20-14-30-16-20-40-90-50-140-30-70 30-120 100-140 180l20 10c20-60 70-100 130-108 50-6 90-4 130-10 30-2 60-4 80-16z\"/><path fill=\"#e6f6ff\" d=\"M290 366C318 292 370 238 434 228c54-8 110 2 162 4l4 15c-40 5-120 9-170 15-60 8-110 48-130 108z\"/><path fill=\"#5aa9e6\" d=\"M432 260c8 27 0 47-18 60 36-6 54-28 54-62z\"/><ellipse fill=\"#ff8fab\" cx=\"528\" cy=\"222\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"550\" cy=\"200\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"554\" cy=\"195\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M570 234q30 8 62 2\"/><circle fill=\"#ff6b6b\" cx=\"664\" cy=\"140\" r=\"44\"/><path fill=\"#fff\" d=\"M664 96q-28 44 0 88q28-44 0-88z\"/></g><g transform=\"translate(26 -14)\"><path fill=\"#bfeaff\" d=\"M176 472c4-26 16-30 22-14 4-30 22-34 26-6 8-30 28-30 32 0 8-22 26-18 26 8 10-12 24-6 22 12z\"/><circle fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" cx=\"170\" cy=\"430\" r=\"5\"/><circle fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" cx=\"300\" cy=\"426\" r=\"6\"/><circle fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" cx=\"212\" cy=\"410\" r=\"4\"/></g>"},
+    {"id":"monkey","label":"Monkey","line":"401 117 410 117 419 120 425 128 432 134 440 137 449 141 457 145 465 151 472 157 478 163 485 170 492 175 502 177 511 178 520 181 528 186 535 192 540 199 545 208 547 216 548 226 547 235 545 244 540 252 534 259 527 265 519 270 510 273 502 276 495 283 491 291 485 299 479 306 473 313 467 320 467 329 472 337 478 344 484 340 487 331 493 324 501 319 510 317 519 316 528 319 536 323 543 329 549 337 553 345 556 354 558 363 558 372 557 382 555 391 552 400 548 408 542 415 536 422 529 428 522 435 519 443 519 453 520 462 522 471 523 480 521 489 517 498 510 504 502 508 493 510 484 509 475 507 472 515 472 524 473 533 477 542 483 549 487 557 487 567 483 575 476 581 467 585 458 588 449 588 440 588 431 586 422 583 414 577 409 570 405 561 404 552 404 543 403 533 403 524 402 515 398 512 397 521 396 531 395 540 395 549 394 559 392 567 386 575 379 581 371 585 362 588 353 588 343 588 334 586 326 582 318 577 313 569 311 560 314 551 320 544 325 536 327 527 327 517 326 508 318 508 309 510 299 509 291 506 284 500 279 492 276 483 276 474 279 464 280 455 280 446 281 437 282 427 284 418 287 409 289 400 293 391 296 383 301 375 306 367 311 359 317 352 322 344 327 336 332 329 332 320 326 313 319 306 313 299 308 291 303 283 297 276 288 273 280 270 271 265 264 259 259 252 254 244 252 235 251 225 252 216 254 207 259 199 265 192 272 185 280 181 289 178 298 177 307 175 315 170 321 163 328 156 335 150 342 145 350 140 359 137 368 133 377 131 385 127 393 122","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#b9824f\" d=\"M466 436c70 0 94-50 76-90-12-26-46-24-48 0-1 12 14 16 18 6 2-8 14-6 16 6 10 34-14 62-62 62z\"/><ellipse fill=\"#b9824f\" cx=\"400\" cy=\"400\" rx=\"82\" ry=\"90\"/><ellipse fill=\"#f6d7b0\" cx=\"400\" cy=\"416\" rx=\"50\" ry=\"58\"/><path fill=\"#b9824f\" d=\"M344 470c-6 40-8 70-4 90h44c0-24 2-50 8-80zM456 470c6 40 8 70 4 90h-44c0-24-2-50-8-80z\"/><ellipse fill=\"#f6d7b0\" cx=\"352\" cy=\"562\" rx=\"30\" ry=\"16\"/><ellipse fill=\"#f6d7b0\" cx=\"448\" cy=\"562\" rx=\"30\" ry=\"16\"/><path fill=\"#b9824f\" d=\"M334 352c-34 30-46 80-42 122h30c-2-34 6-70 30-96zM466 352c34 30 46 80 42 122h-30c2-34-6-70-30-96z\"/><circle fill=\"#f6d7b0\" cx=\"307\" cy=\"480\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"493\" cy=\"480\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"300\" cy=\"226\" r=\"38\"/><circle fill=\"#b9824f\" cx=\"500\" cy=\"226\" r=\"38\"/><circle fill=\"#f6d7b0\" cx=\"300\" cy=\"226\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"500\" cy=\"226\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"400\" cy=\"236\" r=\"96\"/><path fill=\"#f6d7b0\" d=\"M400 196c36-34 84-14 72 30 20 34 2 84-72 86-74-2-92-52-72-86-12-44 36-64 72-30z\"/><ellipse fill=\"#ff8fab\" cx=\"350\" cy=\"276\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#ff8fab\" cx=\"450\" cy=\"276\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"372\" cy=\"234\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"376\" cy=\"229\" r=\"4\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"428\" cy=\"234\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"432\" cy=\"229\" r=\"4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"392\" cy=\"262\" r=\"3\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"408\" cy=\"262\" r=\"3\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M376 280q24 20 48 0\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M392 140q8-18 22-12\"/></g>"},
+    {"id":"bear","label":"Bear","line":"316 119 324 119 333 121 341 125 348 129 355 133 363 134 371 132 380 130 388 129 397 129 405 129 414 130 422 131 430 133 439 135 447 132 454 128 461 123 469 120 477 119 486 119 494 120 502 123 509 128 516 133 521 140 526 147 529 155 530 163 530 172 529 180 526 188 521 195 516 202 511 209 508 217 509 225 510 234 510 242 510 251 509 259 507 267 504 275 501 283 498 291 493 298 489 305 483 312 478 318 472 324 470 332 476 338 483 343 489 349 496 354 503 358 511 362 518 367 524 373 529 379 534 386 539 393 542 401 546 409 548 417 550 425 551 434 551 442 551 451 549 459 545 467 541 474 534 479 527 483 518 485 510 487 512 494 518 500 524 506 529 513 531 521 532 529 531 537 527 545 522 552 516 558 508 562 501 566 493 568 484 570 476 570 467 570 459 569 451 567 443 564 435 560 428 557 419 555 411 556 402 557 394 557 385 556 377 555 369 558 361 562 354 565 346 568 337 570 329 570 320 570 312 569 303 568 296 565 288 561 281 556 275 550 270 543 268 535 267 526 268 518 272 510 277 503 283 498 289 492 286 486 278 484 270 482 262 478 256 471 252 464 249 456 248 448 248 439 248 431 249 422 252 414 254 406 258 398 262 391 266 384 272 377 277 371 284 365 291 360 298 356 306 352 312 347 319 341 325 336 330 329 326 322 319 316 314 310 309 303 304 296 300 288 297 281 294 273 291 264 290 256 289 248 289 239 289 231 290 222 290 214 287 206 281 200 276 193 272 185 270 177 269 169 269 160 271 152 275 144 279 137 285 131 292 126 299 122 308 120","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><ellipse fill=\"#c48a5a\" cx=\"400\" cy=\"430\" rx=\"112\" ry=\"106\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"450\" rx=\"66\" ry=\"66\"/><ellipse fill=\"#c48a5a\" cx=\"298\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(24 298 420)\"/><ellipse fill=\"#c48a5a\" cx=\"502\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(-24 502 420)\"/><path fill=\"#ffb938\" d=\"M352 444c0-16 96-16 96 0 18 20 20 70-6 92-24 14-60 14-84 0-26-22-24-72-6-92z\"/><path fill=\"#ffd84d\" d=\"M352 444c0-16 96-16 96 0l-2 14c-8 6-12 2-14 14-4 10-14 8-14-2-2-8-12-8-16 0-4 14-16 14-18 2-2-10-10-12-18-6-8 4-12-6-14-22z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M372 508h56\"/><ellipse fill=\"#c48a5a\" cx=\"326\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#c48a5a\" cx=\"474\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#f3d2a8\" cx=\"326\" cy=\"532\" rx=\"22\" ry=\"15\"/><ellipse fill=\"#f3d2a8\" cx=\"474\" cy=\"532\" rx=\"22\" ry=\"15\"/><circle fill=\"#c48a5a\" cx=\"318\" cy=\"168\" r=\"38\"/><circle fill=\"#c48a5a\" cx=\"482\" cy=\"168\" r=\"38\"/><circle fill=\"#f3d2a8\" cx=\"318\" cy=\"168\" r=\"19\"/><circle fill=\"#f3d2a8\" cx=\"482\" cy=\"168\" r=\"19\"/><circle fill=\"#c48a5a\" cx=\"400\" cy=\"240\" r=\"100\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"282\" rx=\"50\" ry=\"38\"/><ellipse fill=\"#2d2440\" cx=\"400\" cy=\"266\" rx=\"18\" ry=\"12\"/><ellipse fill=\"#ff8fab\" cx=\"334\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"466\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"362\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"366\" cy=\"221\" r=\"4\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"438\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"442\" cy=\"221\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M400 278v12M380 296q20 16 40 0\"/></g>"},
+    {"id":"parasaurolophus","label":"Parasaurolophus","line":"386 165 397 165 408 167 419 170 429 173 439 177 450 182 459 187 469 192 478 199 487 205 495 212 506 214 516 211 527 209 538 208 549 209 560 212 570 216 580 221 590 226 600 231 609 237 619 241 629 246 638 253 645 261 650 271 650 282 646 292 638 300 628 304 617 307 606 308 595 309 584 310 573 310 562 310 553 315 549 326 546 336 542 346 538 357 533 367 529 377 524 387 518 396 512 406 509 416 512 427 515 437 518 448 519 459 520 470 520 481 518 492 515 502 508 511 499 517 491 525 482 531 471 532 461 527 455 517 455 506 457 496 456 484 452 475 442 477 432 481 421 484 410 487 400 489 389 491 378 492 367 493 359 500 359 511 359 522 358 533 353 543 343 549 333 551 322 551 311 551 299 551 288 551 278 548 269 541 265 531 264 520 264 509 264 498 264 487 263 476 257 467 248 461 240 454 231 447 221 442 210 443 199 444 188 445 177 446 166 448 155 449 145 451 134 453 123 455 112 457 101 459 90 462 80 464 69 466 58 465 49 459 45 449 47 439 54 430 63 424 73 418 82 413 92 407 102 402 112 398 122 393 132 389 143 386 153 382 164 379 174 377 185 374 196 372 207 371 218 368 226 361 233 352 241 344 249 338 259 332 268 326 278 322 288 318 299 314 310 312 321 310 332 308 343 307 354 306 365 306 376 307 387 308 398 310 408 312 419 314 430 318 440 321 450 326 461 325 467 316 472 306 477 296 480 286 479 275 478 264 475 254 468 245 460 238 451 232 441 226 431 221 421 217 411 214 400 211 389 209 379 206 370 198 367 188 369 178 376 169","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e8b84d\" d=\"M300 430h40v96q0 12-12 12h-18q-12 0-10-12z\"/><path fill=\"#e8b84d\" d=\"M476 420c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z\"/><path fill=\"#ffd166\" d=\"M250 380c-70 0-130 20-190 60-10 8-2 20 10 16 60-16 130-26 190-26z\"/><path fill=\"#ffd166\" d=\"M440 380c30-40 50-80 60-110l50 10c-10 50-30 100-60 140z\"/><path fill=\"#ff7a9c\" d=\"M504 238c-30-36-70-56-112-62-16-2-20 18-6 22 44 4 84 26 112 62z\"/><path fill=\"#ffd166\" d=\"M490 270c-5-35 25-55 55-50 25 5 45 20 65 30 30 10 40 32 22 42-22 8-62 8-92 6-30-2-48-8-50-28z\"/><ellipse fill=\"#ffd166\" cx=\"360\" cy=\"400\" rx=\"136\" ry=\"82\"/><path fill=\"#f4a23c\" d=\"M300 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#f4a23c\" d=\"M360 318c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#f4a23c\" d=\"M420 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#ffd166\" d=\"M276 430h72v98q0 12-12 12h-48q-12 0-12-12z\"/><path fill=\"#ffd166\" d=\"M456 436c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M294 540v-10M312 540v-10M330 540v-10\"/><ellipse fill=\"#ff8fab\" cx=\"568\" cy=\"276\" rx=\"12\" ry=\"7\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"560\" cy=\"246\" rx=\"9\" ry=\"11\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"563\" cy=\"242\" r=\"3.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M596 284q16 6 30-4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"632\" cy=\"268\" r=\"2.6\"/></g>"},
+    {"id":"whale","label":"Whale","line":"441 91 452 92 458 101 462 112 463 123 471 129 483 129 494 132 502 139 501 150 492 158 484 165 476 173 470 183 467 194 476 199 488 201 499 203 510 205 521 208 532 212 542 215 553 219 563 224 574 229 584 234 593 240 603 246 611 253 620 261 628 269 635 277 642 287 647 296 652 307 656 317 659 328 660 340 660 351 660 362 658 374 655 384 650 395 644 405 637 413 629 421 621 429 611 435 601 440 591 445 581 449 570 453 559 456 548 459 537 461 525 462 514 464 503 465 492 465 480 466 469 466 458 466 446 465 435 465 424 469 416 476 407 483 397 489 387 493 376 497 365 500 354 501 342 501 331 500 322 495 322 484 331 477 341 472 350 465 350 457 338 455 327 453 316 451 305 449 294 446 283 444 272 441 261 438 250 434 240 430 229 426 219 422 208 417 198 412 189 405 181 397 174 388 168 379 164 368 159 358 151 350 143 342 135 334 129 324 123 314 118 304 114 294 111 283 106 273 97 266 87 260 78 253 70 246 62 237 55 229 49 219 44 209 46 198 56 193 67 194 78 196 89 199 100 203 110 207 117 199 121 189 127 179 134 170 142 162 151 155 162 155 169 164 170 176 171 187 171 198 170 210 168 221 166 232 163 243 160 254 157 265 159 276 164 286 173 289 180 279 186 270 194 262 202 254 211 247 220 240 229 234 239 228 249 223 259 218 270 214 281 210 292 207 302 204 313 202 325 199 336 198 347 196 358 195 370 194 381 193 392 193 403 191 403 181 397 171 389 163 380 156 373 147 375 137 384 130 395 127 406 129 417 128 421 117 426 107 432 98","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#bfeaff\" d=\"M422 208c-4-34-18-54-40-64 16-12 32-2 44 12 0-26 8-46 20-56 10 16 8 36 2 56 14-16 32-20 46-12-20 10-36 28-44 64z\"/><path fill=\"#6c8cff\" d=\"M200 362c-46-8-74-50-82-100l24-6c8 42 30 68 66 76z\"/><path fill=\"#6c8cff\" d=\"M124 266c-30-10-58-32-70-62 32 2 54 14 70 28 0-30 10-52 34-68 6 30 2 62-14 102z\"/><path fill=\"#6c8cff\" d=\"M170 330c20-90 130-130 250-125 140 5 230 65 230 145 0 70-70 105-180 105-120 0-220-25-270-55-20-15-32-40-30-70z\"/><path fill=\"#dfe7ff\" d=\"M236 410c84-8 184-4 264-5 70 0 120-12 148-36-8 50-68 86-178 86-110 0-190-18-234-45z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M300 428q100 14 200 10M380 444q60 6 120 2\"/><path fill=\"#5470e0\" d=\"M400 410c-10 40-40 70-70 80 40 5 80-10 100-50z\"/><ellipse fill=\"#ff8fab\" cx=\"576\" cy=\"366\" rx=\"15\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"566\" cy=\"328\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"570\" cy=\"323\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M590 384q30 12 56-6\"/></g>"},
+    {"id":"elephant","label":"Elephant","line":"538 201 548 201 558 202 568 205 577 208 586 213 594 218 602 224 609 231 616 239 621 247 626 256 630 266 632 275 634 285 634 295 634 305 632 315 630 325 627 334 629 344 635 352 639 361 639 371 640 381 641 391 642 401 643 411 643 421 644 431 649 438 659 436 669 434 678 439 685 445 689 454 686 464 680 472 673 478 664 483 655 486 645 487 635 486 625 483 617 478 610 471 604 463 600 454 597 444 596 434 595 424 594 414 592 404 589 395 584 386 575 384 566 387 556 389 546 390 536 390 526 389 516 388 508 392 505 401 502 411 498 420 493 429 487 437 483 446 481 455 481 465 481 475 481 485 481 495 481 505 481 515 480 525 477 535 471 543 464 550 456 556 446 558 436 559 426 559 416 559 407 557 398 552 392 544 390 534 390 524 390 514 390 504 388 495 379 492 369 494 359 494 349 494 339 494 330 498 329 508 329 518 329 528 328 538 325 547 318 555 309 558 299 559 289 559 279 559 269 558 260 554 251 549 242 544 234 539 230 530 228 520 228 510 228 500 228 490 228 480 228 470 228 460 223 451 217 443 211 436 205 427 198 426 193 435 186 442 177 445 168 440 162 432 161 422 162 413 167 404 172 395 176 386 181 377 186 369 191 360 195 351 199 342 204 333 210 325 216 317 223 310 230 303 238 297 247 292 255 287 264 282 274 278 283 275 292 272 302 270 312 268 322 266 332 265 342 265 352 265 362 265 372 266 382 264 388 257 393 248 399 240 406 233 413 226 422 221 431 217 441 214 450 213 460 212 470 213 480 215 490 214 499 210 509 206 518 203 528 201","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#9aa6c2\" d=\"M240 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#9aa6c2\" d=\"M420 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M214 360c-20 10-30 30-34 56l8 2c4-20 12-36 28-46z\"/><path fill=\"#b8c2d9\" d=\"M176 410c-6 8-6 20 2 26 8-4 12-14 10-24z\"/><ellipse fill=\"#b8c2d9\" cx=\"350\" cy=\"380\" rx=\"148\" ry=\"104\"/><path fill=\"#b8c2d9\" d=\"M262 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M402 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M276 548v-10M290 548v-10M304 548v-10M416 548v-10M430 548v-10M444 548v-10\"/><path fill=\"#b8c2d9\" d=\"M600 320c26 30 34 70 32 110 0 22 22 30 34 14l14 10c-14 34-70 32-72-18-2-36-8-60-36-84z\"/><circle fill=\"#b8c2d9\" cx=\"540\" cy=\"296\" r=\"84\"/><path fill=\"#fffaf0\" d=\"M584 352c14 16 32 18 46 10-18-2-30-10-38-20z\"/><path fill=\"#b8c2d9\" d=\"M490 230c-50-20-100 10-100 70s50 100 100 80c30-12 40-50 36-80-4-34-10-60-36-70z\"/><path fill=\"#ffc4d0\" d=\"M488 256c-30-10-64 10-64 46s32 62 62 50c18-8 24-32 22-50-2-22-4-40-20-46z\"/><ellipse fill=\"#ff8fab\" cx=\"576\" cy=\"320\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"282\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"277\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M556 340q12 10 26 4\"/></g>"}
+  ];
+  FRIENDS.forEach(f => {
+    const n = f.line.split(' ').map(Number);
+    f.pts = Array.from({ length: n.length / 2 }, (_, i) => [n[i * 2], n[i * 2 + 1]]);
+  });
+
+  // How many stars each picture has, for each setting of the top button; the last number repeats.
+  const LEVELS = { 5: [5], 10: [5, 6, 8, 10], 15: [6, 8, 10, 12, 15] };
+  const $ = id => document.getElementById(id);
+  const field = $('field'), sky = $('sky'), art = $('art'), lines = $('lines'), friendEl = $('friend');
+  const dancer = $('dancer'), starsEl = $('stars'), band = $('band'), nameEl = $('name');
+  const hintText = $('hintText'), live = $('live'), soundBtn = $('soundBtn'), fsBtn = $('fsBtn'), maxBtn = $('maxBtn');
+
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = a => a[Math.random() * a.length | 0];
+  const svgEl = (tag, attrs, parent) => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    parent?.appendChild(el);
+    return el;
+  };
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('stars-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine') {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  // "Hee-hee-hee": quick wobbly notes stepping down.
+  function giggle(base = 880) {
+    if (!soundOn || !actx) return;
+    try {
+      [0, .13, .26, .39].forEach((at, k) => {
+        const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+        const lfo = actx.createOscillator(), lg = actx.createGain();
+        o.type = 'triangle';
+        const f = base * Math.pow(.92, k);
+        o.frequency.setValueAtTime(f * 1.12, t);
+        o.frequency.exponentialRampToValueAtTime(f, t + .09);
+        lfo.frequency.value = 28; lg.gain.value = f * .04;
+        lfo.connect(lg).connect(o.frequency);
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(.16, t + .012);
+        g.gain.exponentialRampToValueAtTime(.001, t + .11);
+        o.connect(g).connect(actx.destination);
+        o.start(t); o.stop(t + .13); lfo.start(t); lfo.stop(t + .13);
+      });
+    } catch {}
+  }
+  // Oops: a soft, low, friendly bounce.
+  function boing() {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(300, t);
+      o.frequency.exponentialRampToValueAtTime(150, t + .28);
+      g.gain.setValueAtTime(.18, t);
+      g.gain.exponentialRampToValueAtTime(.001, t + .33);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + .36);
+    } catch {}
+  }
+  const twinkle = () => [1046.5, 1318.5, 1568].forEach((f, k) => tone(f, k * .07, .25, .09));
+  const fanfare = () => [0, 4, 7, 12, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .13, .5, .14));
+  // Each star rings one step higher up the scale.
+  const SCALE = [0, 2, 4, 5, 7, 9, 11];
+  const ring = n => {
+    const f = 392 * Math.pow(2, (SCALE[(n - 1) % 7] + 12 * Math.floor((n - 1) / 7)) / 12);
+    tone(f, 0, .6, .16); tone(f * 2, .03, .4, .06);
+  };
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  function say(text, rate = .85) {
+    if (!soundOn || !canSpeak) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = rate;
+      u.pitch = 1.2;
+      speechSynthesis.speak(u);
+    } catch {}
+  }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on && canSpeak) { try { speechSynthesis.cancel(); } catch {} }
+    try { localStorage.setItem('stars-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) twinkle(); });
+
+
+  // ---------- Where the stars go ----------
+  // Start with n stars evenly spaced along the outline, then slide them so that no two are close
+  // together (legs and tails bring far-apart parts of the outline near each other).
+  // Returns places in f.pts, in order.
+  function place(f, n) {
+    const P = f.pts, M = P.length, d = (a, b) => Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]);
+    let best = null;
+    for (let off = 0; off < M / n; off += 2) {
+      const at = Array.from({ length: n }, (_, i) => Math.round(off + i * M / n) % M);
+      const room = i => Math.min(...at.map((q, j) => j === i ? Infinity : d(at[i], q)));
+      for (let pass = 0; pass < 12; pass++) {
+        let moved = false;
+        for (let i = 0; i < n; i++) {
+          const now = at[i], from = at[(i + n - 1) % n], span = (at[(i + 1) % n] - from + M) % M;
+          let top = room(i), to = now;
+          for (let s = 3; s < span - 2; s++) {
+            at[i] = (from + s) % M;
+            const r = room(i);
+            if (r > top + .5) { top = r; to = at[i]; }
+          }
+          at[i] = to;
+          if (to !== now) moved = true;
+        }
+        if (!moved) break;
+      }
+      const gap = Math.min(...at.map((_, i) => room(i)));
+      if (!best || gap > best.gap) best = { at, gap };
+    }
+    // Number 1 is the star nearest the top of the outline.
+    const first = best.at.reduce((a, q, i) => P[q][1] < P[best.at[a]][1] ? i : a, 0);
+    return { at: best.at.slice(first).concat(best.at.slice(0, first)), gap: best.gap };
+  }
+
+  // ---------- A picture ----------
+  let f = null, stars = [], gap = 0;   // stars: { n, at, el, x, y } with x, y in pixels
+  let next = 0;                        // place in `stars` of the one to find now
+  let state = 'play';                  // play, joined (all connected), party (dancing)
+  let round = 0, level = 10, lastId = '', misses = 0, radius = 30, scale = 1;
+  let bag = [], timers = [];
+  const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+
+  function newPicture(id) {
+    timers.forEach(clearTimeout); timers = [];
+    drags.clear(); band.setAttribute('hidden', '');
+    field.classList.remove('found', 'party');
+    if (!bag.length) {
+      bag = shuffle(FRIENDS.slice());
+      if (bag[0].id === lastId) bag.push(bag.shift());
+    }
+    const asked = bag.findIndex(q => q.id === id);
+    f = bag.splice(Math.max(0, asked), 1)[0];
+    lastId = f.id;
+    const counts = LEVELS[level], n = counts[Math.min(round++, counts.length - 1)];
+    const spots = place(f, n);
+    gap = spots.gap; next = 0; misses = 0; state = 'play';
+
+    lines.textContent = starsEl.textContent = '';
+    friendEl.innerHTML = f.svg;
+    nameEl.textContent = f.label + '!';
+    stars = spots.at.map((at, i) => {
+      const el = svgEl('g', { class: 'star' + (i > 8 ? ' two' : ''), role: 'button', tabindex: 0, 'aria-label': 'Star ' + (i + 1), style: `--i:${i}` });
+      el.innerHTML = `<g><circle class="ring" r="50"/><g class="body"><path d="${STAR}"/><text y="21">${i + 1}</text></g></g>`;
+      return { n: i + 1, at, el, x: 0, y: 0 };
+    });
+    // Star 1 goes on last, so where two stars come close the earlier number is on top.
+    stars.slice().reverse().forEach(s => starsEl.appendChild(s.el));
+    layout();
+    if (round === 1) glow();
+    hintText.textContent = 'Who is hiding in the stars?';
+    live.textContent = `${n} stars. Find number 1.`;
+    say('Find number 1!');
+    idle();
+  }
+
+  // A chubby star, 50 units from middle to tip
+  const STAR = (() => {
+    let d = '';
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 ? 35 : 50, a = -Math.PI / 2 + i * Math.PI / 5;
+      d += (i ? 'L' : 'M') + (r * Math.cos(a)).toFixed(1) + ' ' + (r * Math.sin(a)).toFixed(1);
+    }
+    return d + 'z';
+  })();
+
+  // Fit the picture to the space, as big as it goes with room for the stars around the edge.
+  function layout() {
+    if (!f) return;
+    const w = field.clientWidth, h = field.clientHeight;
+    const xs = f.pts.map(p => p[0]), ys = f.pts.map(p => p[1]);
+    const x0 = Math.min(...xs), y0 = Math.min(...ys), pw = Math.max(...xs) - x0, ph = Math.max(...ys) - y0;
+    radius = Math.max(28, Math.min(44, Math.min(w, h) * .062));
+    const m = radius * 1.35;
+    scale = Math.min((w - m * 2) / pw, (h - m * 2) / ph);
+    radius = Math.min(radius, gap * scale * .56);
+    const tx = (w - pw * scale) / 2 - x0 * scale, ty = (h - ph * scale) / 2 - y0 * scale;
+    art.setAttribute('transform', `translate(${tx} ${ty}) scale(${scale})`);
+    nameEl.style.top = Math.min(h - nameEl.offsetHeight, ty + (y0 + ph) * scale + radius * .5) + 'px'; // just under the friend
+    art.style.setProperty('--w', Math.max(6, radius * .24) / scale + 'px');
+    stars.forEach(s => {
+      const [x, y] = f.pts[s.at];
+      s.x = x * scale + tx; s.y = y * scale + ty;
+      s.el.setAttribute('transform', `translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) scale(${(radius / 50).toFixed(3)})`);
+    });
+  }
+  addEventListener('resize', layout);
+  new ResizeObserver(layout).observe(field);
+
+  // The piece of outline from star a to star b
+  function join(a, b) {
+    const M = f.pts.length, steps = (b.at - a.at + M) % M || M;
+    let d = '';
+    for (let i = 0; i <= steps; i++) d += (i ? 'L' : 'M') + f.pts[(a.at + i) % M].join(' ');
+    ['halo', 'core'].forEach(c => svgEl('path', { class: 'seg ' + c, d, pathLength: 1 }, lines));
+  }
+
+  function glow() { if (state === 'play') stars[next].el.classList.add('next'); }
+
+  // The right star: it lights up, says its number, and the line runs to it.
+  function connect() {
+    if (state !== 'play') return;
+    const s = stars[next];
+    s.el.classList.remove('next', 'no');
+    s.el.classList.add('done');
+    if (next) join(stars[next - 1], s);
+    ring(s.n);
+    say(String(s.n));
+    live.textContent = String(s.n);
+    misses = 0;
+    next++;
+    if (next === stars.length) { finish(); return; }
+    if (round === 1) glow(); // the first picture shows the way
+    idle();
+  }
+
+  // Another star: it says its own number, and the right one starts to glow.
+  function wrong(s) {
+    s.el.classList.remove('no'); void s.el.getBoundingClientRect(); s.el.classList.add('no');
+    boing();
+    say(`That's ${s.n}. Find ${stars[next].n}!`);
+    if (++misses > 1) glow();
+    idle();
+  }
+
+  function finish() {
+    state = 'joined';
+    clearTimeout(idleT);
+    drags.clear(); drawBand();
+    later(() => { join(stars[stars.length - 1], stars[0]); twinkle(); }, 550);
+    later(() => { field.classList.add('found'); hintText.textContent = 'Look who it is!'; }, 1300);
+    later(() => {
+      state = 'party';
+      field.classList.add('party');
+      const a = /^[aeiou]/i.test(f.label) ? 'an' : 'a';
+      const text = `It's ${a} ${f.label.toLowerCase()}!`;
+      say(text + ' Hooray!');
+      live.textContent = text;
+      fanfare(); confetti();
+    }, 2300);
+    later(() => newPicture(), 8300);
+  }
+
+  // Tap the dancing friend: a hop and its name again.
+  function greet() {
+    dancer.classList.remove('hop'); void dancer.getBoundingClientRect(); dancer.classList.add('hop');
+    giggle(760 + Math.random() * 300);
+    say(f.label + '!');
+  }
+  dancer.addEventListener('animationend', e => { if (e.target === dancer) dancer.classList.remove('hop'); });
+
+  // ---------- Fingers ----------
+  // Tap the stars one by one, or slide from star to star. While sliding, only the right star
+  // counts, so crossing the others on the way is fine.
+  const drags = new Map(); // pointerId -> [x, y]
+  const spot = e => { const r = field.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const far = (s, p) => Math.hypot(s.x - p[0], s.y - p[1]);
+
+  field.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    e.preventDefault();
+    wake();
+    if (state === 'party') { greet(); return; }
+    if (state !== 'play') return;
+    const p = spot(e), reach = Math.max(40, radius * 1.4);
+    drags.set(e.pointerId, p);
+    const near = stars.slice(next).filter(s => far(s, p) < reach).sort((a, b) => far(a, p) - far(b, p))[0];
+    const old = stars.slice(0, next).some(s => far(s, p) < radius && (!near || far(s, p) < far(near, p)));
+    if (near && !old) near === stars[next] ? connect() : wrong(near);
+    drawBand();
+  });
+
+  addEventListener('pointermove', e => {
+    const a = drags.get(e.pointerId);
+    if (!a || state !== 'play') return;
+    const b = spot(e), dx = b[0] - a[0], dy = b[1] - a[1], len2 = dx * dx + dy * dy;
+    drags.set(e.pointerId, b);
+    // A quick finger jumps between events, so check the whole stretch it moved along.
+    let t0 = 0;
+    while (state === 'play') {
+      const s = stars[next];
+      const t = len2 ? Math.max(t0, Math.min(1, ((s.x - a[0]) * dx + (s.y - a[1]) * dy) / len2)) : 1;
+      if (far(s, [a[0] + dx * t, a[1] + dy * t]) > radius * 1.1) break;
+      t0 = t;
+      connect();
+    }
+    drawBand();
+  });
+  const lift = e => { if (drags.delete(e.pointerId)) drawBand(); };
+  addEventListener('pointerup', lift);
+  addEventListener('pointercancel', lift);
+  addEventListener('blur', () => { drags.clear(); drawBand(); });
+
+  // A dotted line from the last star to the finger
+  function drawBand() {
+    const p = [...drags.values()].pop();
+    if (!p || !next || state !== 'play') { band.setAttribute('hidden', ''); return; }
+    const s = stars[next - 1];
+    band.removeAttribute('hidden');
+    band.setAttribute('x1', s.x); band.setAttribute('y1', s.y);
+    band.setAttribute('x2', p[0]); band.setAttribute('y2', p[1]);
+  }
+
+  // ---------- A little help ----------
+  // After a quiet moment the right star glows and the voice asks for it.
+  let idleT = 0;
+  function idle() {
+    clearTimeout(idleT);
+    idleT = setTimeout(() => {
+      if (state !== 'play') return;
+      if (!document.hidden && !drags.size) {
+        glow(); twinkle();
+        say(`Where is ${stars[next].n}?`);
+      }
+      idle();
+    }, 8000);
+  }
+
+  // ---------- Keyboard: any key lights the next star ----------
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    const at = document.activeElement, enter = e.key === 'Enter' || e.key === ' ';
+    if (enter && at?.closest?.('button, a')) return;
+    if (['Tab', 'Shift', 'Escape'].includes(e.key) || /^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    wake();
+    if (state === 'party') { greet(); return; }
+    if (state !== 'play') return;
+    const mine = enter && stars.find(s => s.el === at);
+    if (mine && mine.n <= next) return;
+    if (mine && mine !== stars[next]) wrong(mine);
+    else connect();
+  });
+
+  // ---------- How many stars ----------
+  try { level = [5, 10, 15].find(n => n === +localStorage.getItem('stars-max')) || 10; } catch {}
+  function showLevel() {
+    $('maxNum').textContent = '1–' + level;
+    maxBtn.querySelector('span').textContent = 'Count to ' + level;
+    maxBtn.setAttribute('aria-label', 'Count to ' + level + '. Tap to change');
+  }
+  showLevel();
+  maxBtn.addEventListener('click', () => {
+    wake();
+    level = level === 5 ? 10 : level === 10 ? 15 : 5;
+    try { localStorage.setItem('stars-max', level); } catch {}
+    showLevel();
+    round = 99; // straight to the new number
+    newPicture();
+    say('Count to ' + level + '! Find number 1!');
+  });
+
+  // ---------- Confetti ----------
+  const cv = document.getElementById('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 120; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+
+  newPicture(location.hash.slice(1)); // /stars/#turtle starts with the turtle
+  window.__stars = { FRIENDS, place, stars: () => stars, state: () => state, gap: () => gap * scale, radius: () => radius };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
