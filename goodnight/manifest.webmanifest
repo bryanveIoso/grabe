@@ -1,0 +1,38 @@
+{
+  "name": "Goodnight Animals",
+  "short_name": "Goodnight",
+  "description": "Tuck Hue's animal friends in, turn off the light and hear a lullaby.",
+  "id": "/goodnight/",
+  "start_url": "/goodnight/",
+  "scope": "/goodnight/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#cdc6f5",
+  "theme_color": "#cdc6f5",
+  "icons": [
+    {
+      "src": "/goodnight/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/goodnight/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/goodnight/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/goodnight/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
