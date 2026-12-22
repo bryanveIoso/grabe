@@ -1,0 +1,38 @@
+{
+  "name": "Color Mixing",
+  "short_name": "Mixing",
+  "description": "Pour two paints into the bowl, stir, and see what color they make. Then watch the new color paint an animal.",
+  "id": "/mix/",
+  "start_url": "/mix/",
+  "scope": "/mix/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffc9e3",
+  "theme_color": "#ffc9e3",
+  "icons": [
+    {
+      "src": "/mix/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/mix/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/mix/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/mix/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
