@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- no-zoom: stops pinch, double-tap and ctrl/wheel zoom, iOS Safari included. Keep this block in every game page. -->
+<style>html{touch-action:pan-x pan-y}</style>
+<script>
+(function(){
+  function stop(e){ if (e.cancelable) e.preventDefault(); }
+  ['gesturestart','gesturechange','gestureend','dblclick'].forEach(function(t){ document.addEventListener(t, stop, {passive:false}); });
+  document.addEventListener('touchmove', function(e){ if (e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) stop(e); }, {passive:false});
+  document.addEventListener('wheel', function(e){ if (e.ctrlKey) stop(e); }, {passive:false});
+  document.addEventListener('keydown', function(e){ if ((e.ctrlKey || e.metaKey) && /^[=+\-_0]$/.test(e.key)) stop(e); });
+})();
+</script>
+<title>What's Inside? · Guess, then peek</title>
+<meta name="description" content="A first nature game for little ones: guess what is hiding in an egg, a seed, a chrysalis, a beehive and more, then tap to open it and find out.">
+<meta name="theme-color" content="#ffeec9">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%23c25ad6'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%238a33a0'%3E?%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/inside/apple-touch-icon.png">
+<link rel="manifest" href="/inside/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="What's Inside?">
+<meta name="application-name" content="What's Inside?">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/inside/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/inside/">
+<meta property="og:title" content="What's Inside? · Guess, then peek">
+<meta property="og:description" content="What's inside the egg? Make a guess, then tap, tap, tap to peek!">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* Something from nature is closed: an egg, a seed, a chrysalis, a beehive. Guess what is inside, then
+   tap, tap, tap to open it and find out. Every guess is a good guess: the thing always opens, and a
+   guess that was not right is just a surprise. After five things, everybody comes out for a look. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --rim: #c25ad6;
+  --rim-dark: #8a33a0;
+  --grass: #a5dc83;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--grass);
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: linear-gradient(#ffeec9, #fff8e8 50%); }
+.scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.stage {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px;
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 14px;
+}
+
+/* Top bar (same as the other games) */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: var(--ink); font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+}
+[hidden] { display: none !important; }
+
+/* Five pockets that fill up, the question, the thing itself, then the guesses */
+.field { min-height: 0; display: grid; gap: 8px; justify-items: center; grid-template-rows: auto auto minmax(0, 1.3fr) minmax(0, 1fr); transition: grid-template-rows .5s ease; }
+.field[data-phase="open"], .field[data-phase="show"] { grid-template-rows: auto auto minmax(0, 2.7fr) minmax(0, 1fr); }
+.field[data-phase="party"] { grid-template-rows: auto auto minmax(0, 0fr) minmax(0, 1fr); }
+.pockets { display: flex; justify-content: center; gap: 8px; }
+.pockets span {
+  width: clamp(34px, 6.4vmin, 54px); aspect-ratio: 1; border-radius: 50%; overflow: hidden;
+  background: color-mix(in srgb, var(--face) 65%, transparent); box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--rim) 45%, transparent);
+}
+.pockets .got { background: var(--face); box-shadow: inset 0 0 0 3px var(--rim); }
+.pockets .new { animation: pocket .6s cubic-bezier(.3, 1.7, .45, 1); }
+.pockets svg { display: block; width: 84%; height: 84%; margin: 8%; }
+@keyframes pocket { from { transform: scale(2.2) rotate(-40deg); } }
+
+.ask {
+  margin: 0; padding: .28em .8em .34em; border: 0; border-radius: 999px; background: var(--face); color: var(--ink);
+  box-shadow: 0 4px 0 rgba(45, 36, 64, .16); font: 700 clamp(20px, 4.6vmin, 40px)/1.15 var(--font-display);
+  text-align: center; text-wrap: balance; cursor: pointer;
+}
+
+.thing {
+  min-height: 0; min-width: 0; height: 100%; max-width: 100%; aspect-ratio: 400 / 410; padding: 0; border: 0;
+  background: none; color: inherit; cursor: pointer; border-radius: 30px; touch-action: manipulation;
+}
+.thing > svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.field[data-phase="party"] .thing { visibility: hidden; }
+.all { transform-origin: 200px 330px; animation: arrive .55s cubic-bezier(.3, 1.6, .5, 1); }
+.all.hang, .hang .wob { transform-origin: 200px 0; }
+.wob { transform-origin: 200px 330px; }
+.field[data-phase="open"] .wob { animation: nudge 1.5s ease-in-out infinite; }
+.wob.hit { animation: hit .32s ease-in-out !important; }
+@keyframes nudge { 0%, 60%, 100% { transform: none; } 70% { transform: rotate(-2.5deg); } 80% { transform: rotate(2.5deg); } 90% { transform: rotate(-1.5deg); } }
+@keyframes hit { 25% { transform: rotate(-5deg) scale(1.03, .97); } 70% { transform: rotate(5deg) scale(.98, 1.03); } }
+
+/* How a thing opens. .c1 and .c2 (cracks, eyes, sounds) show after tap one and two. A .piece moves by
+   its own --x --y --r --s and fades to --o when it opens. .in is what was inside. */
+.c1, .c2, [data-step="2"] .whole, [data-step="3"] .whole { opacity: 0; }
+[data-step="1"] .c1, [data-step="2"] .c1, [data-step="2"] .c2, [data-step="3"] .keep { opacity: 1; }
+.piece { transform-box: fill-box; transform-origin: var(--at, 50% 50%); transition: transform .7s cubic-bezier(.3, 1.4, .5, 1), opacity .5s ease; }
+[data-step="2"] .piece { transform: translate(calc(var(--x, 0px) * .05), calc(var(--y, 0px) * .05)); }
+[data-step="3"] .piece { transform: translate(var(--x, 0px), var(--y, 0px)) rotate(var(--r, 0deg)) scale(var(--s, 1)); opacity: var(--o, 1); }
+.in { opacity: 0; transform: translateY(var(--from, 60px)) scale(.6); transform-origin: 200px 240px; }
+[data-step="3"] .in { opacity: 1; transform: none; transition: transform .75s cubic-bezier(.3, 1.6, .5, 1) .12s, opacity .15s .12s; }
+.who { transform-box: fill-box; transform-origin: 50% 100%; }
+[data-step="3"] .who, .party .who { animation: breathe 2.2s ease-in-out infinite; animation-delay: calc(var(--k, 0) * -.5s); }
+.hop .who { animation: hop .5s ease-in-out !important; animation-delay: calc(var(--k, 0) * .07s) !important; }
+@keyframes breathe { 50% { transform: scale(1.025, .965); } }
+@keyframes hop { 35% { transform: translateY(-22px) scale(.96, 1.05); } 80% { transform: scale(1.05, .94); } }
+.flap { transform-box: fill-box; transform-origin: var(--at) 50%; animation: flap .7s ease-in-out infinite alternate; }
+@keyframes flap { to { transform: scaleX(.72); } }
+.zz { animation: zz 2.4s ease-in-out infinite; animation-delay: calc(var(--k, 0) * -.8s); }
+@keyframes zz { 50% { transform: translate(5px, -10px); } }
+
+/* The guesses */
+.picks { width: 100%; min-height: 0; display: grid; gap: 14px; justify-content: center; padding-bottom: 6px; grid-template-columns: repeat(var(--n), minmax(0, 220px)); grid-template-rows: minmax(0, 270px); align-content: center; }
+.pal {
+  position: relative; min-width: 0; min-height: 0; padding: 4%; border: 0; border-radius: 28px; overflow: hidden;
+  display: flex; flex-direction: column; color: var(--ink); cursor: pointer;
+  background: var(--face); box-shadow: inset 0 0 0 5px var(--rim), 0 6px 0 var(--rim-dark);
+  animation: arrive .5s cubic-bezier(.3, 1.6, .5, 1) backwards; animation-delay: calc(var(--i) * .1s);
+  touch-action: manipulation;
+}
+.pal svg { flex: 1; min-height: 0; width: 100%; display: block; }
+.pal b { flex: none; padding: .12em 0 .35em; font: 700 clamp(14px, 2.9vmin, 25px)/1 var(--font-display); }
+.pal:active { transform: translateY(3px); }
+@keyframes arrive { from { transform: scale(.3); opacity: 0; } }
+
+/* After the guess: "my guess" stays next to the thing, and the arrow goes on */
+.field[data-phase="open"] .picks, .field[data-phase="show"] .picks { display: flex; align-items: center; gap: clamp(18px, 5vmin, 48px); }
+.mine { height: 100%; max-height: 190px; aspect-ratio: 1; padding: 8px; cursor: default; }
+.mine.right { box-shadow: inset 0 0 0 6px #4ccb70, 0 6px 0 #24914a; }
+.mine small { font: 800 clamp(11px, 1.9vmin, 15px)/1.2 var(--font-ui); color: var(--ink-soft); }
+.next {
+  display: grid; place-items: center; height: 100%; max-height: 130px; min-height: 60px; aspect-ratio: 1.25; padding: 0; border: 0; border-radius: 999px;
+  background: #ff6b9a; box-shadow: 0 6px 0 #cf3f70; cursor: pointer; animation: arrive .5s cubic-bezier(.3, 1.6, .5, 1) 1.2s backwards; touch-action: manipulation;
+}
+.next svg { width: 54%; height: 54%; animation: go 1.1s ease-in-out infinite; }
+.next:active { transform: translateY(4px); }
+@keyframes go { 50% { transform: translateX(12%); } }
+
+/* Party: the five things that were found, and the arrow */
+.field[data-phase="party"] .picks { grid-template-columns: repeat(5, minmax(0, 210px)); grid-template-rows: minmax(0, 260px) minmax(60px, 110px); gap: 20px 14px; }
+.field[data-phase="party"] .next { grid-column: 1 / -1; justify-self: center; }
+
+@media (orientation: portrait) {
+  .picks { gap: 10px; grid-template-rows: minmax(0, 220px); }
+  .field[data-phase="party"] .picks { grid-template-columns: repeat(6, minmax(0, 90px)); grid-template-rows: repeat(2, minmax(0, 180px)) minmax(60px, 100px); }
+  .field[data-phase="party"] .pal { grid-column: span 2; }
+  .field[data-phase="party"] .pal:nth-child(4) { grid-column: 2 / span 2; }
+}
+/* A phone on its side: the thing on the left, the question and guesses on the right */
+@media (orientation: landscape) and (max-height: 500px) {
+  .stage { gap: 2px; padding-block: 8px; }
+  .field, .field[data-phase] { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.2fr); gap: 6px 14px; }
+  .thing { grid-area: 1 / 1 / 4 / 2; }
+  .pockets { grid-area: 1 / 2; }
+  .ask { grid-area: 2 / 2; }
+  .picks { grid-area: 3 / 2; }
+  .field[data-phase="party"] .pockets { display: none; }
+  .field[data-phase="party"] .ask { grid-area: 1 / 1 / 2 / 3; }
+  .field[data-phase="party"] .picks { grid-area: 2 / 1 / 4 / 3; grid-template-rows: minmax(0, 170px) minmax(50px, 70px); gap: 12px; }
+}
+
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+@media (prefers-reduced-motion: reduce) {
+  .all, .wob, .who, .flap, .zz, .pal, .next, .next svg, .pockets span { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="scene" aria-hidden="true">
+  <svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid slice">
+    <circle cx="130" cy="110" r="50" fill="#ffd76a"/>
+    <path d="M-20 330C140 250 270 270 400 320c140-60 320-70 620-10V620H-20z" fill="#d9efae"/>
+    <path d="M-20 400c220-40 380 6 560-10s320-20 480 4V620H-20z" fill="#bfe695"/>
+    <path d="M-20 490c200-20 400 14 560 0s320-10 480 0V620H-20z" fill="#a5dc83"/>
+    <g stroke="#2d2440" stroke-width="4" stroke-linejoin="round">
+      <path d="M64 470v-30h24v30q-12 8-24 0z" fill="#fff4dc"/><path d="M36 444q4-42 40-42t40 42q-40 12-80 0z" fill="#ff7d7d"/>
+      <path d="M936 440v-22h18v22q-9 6-18 0z" fill="#fff4dc"/><path d="M914 421q3-31 31-31t31 31q-31 9-62 0z" fill="#ffb04d"/>
+    </g>
+    <g fill="#fff"><circle cx="62" cy="426" r="6"/><circle cx="84" cy="416" r="5"/><circle cx="98" cy="432" r="5"/><circle cx="936" cy="408" r="4"/><circle cx="956" cy="412" r="4"/></g>
+    <g fill="none" stroke="#6fb356" stroke-width="6" stroke-linecap="round"><path d="M160 480q-2-16-12-24M160 480q2-18 14-26M850 500q-2-16-12-24M850 500q2-18 14-26M700 430q-2-12-9-18M700 430q2-13 10-19"/></g>
+  </svg>
+</div>
+
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">?</i><span class="say" id="hintText">Make a guess, then peek!</span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+  <main class="field" id="field" data-phase="guess">
+    <div class="pockets" id="pockets" role="img" aria-label="Found: 0 of 5"></div>
+    <button class="ask" id="ask" type="button"></button>
+    <button class="thing" id="thing" type="button"></button>
+    <div class="picks" id="picks" role="group" aria-label="Make a guess"></div>
+  </main>
+  <p class="sr" id="live" aria-live="polite"></p>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- Drawing helpers ----------
+  const INK = '#2d2440';
+  const el = (x, y, rx, ry, fill, more = '') => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}" ${more}/>`;
+  const p = (d, fill, more = '') => `<path d="${d}" fill="${fill}" ${more}/>`;
+  const line = (d, w = 6, c = INK) => p(d, 'none', `style="stroke:${c};stroke-width:${w}" stroke-linecap="round"`);
+  const plain = art => `<g stroke="none">${art}</g>`;
+  const mirror = art => art + `<g transform="translate(300 0) scale(-1 1)">${art}</g>`;
+  const eyes = (dx, y, r = 11, cx = 150) => [cx - dx, cx + dx].map(x =>
+    plain(el(x, y, r, r * 1.2, INK) + `<circle cx="${x + r * .35}" cy="${y - r * .45}" r="${r * .38}" fill="#fff"/>`)).join('');
+  const cheeks = (dx, y) => `<g stroke="none" opacity=".75">${el(150 - dx, y, 13, 8, '#ff9fb2')}${el(150 + dx, y, 13, 8, '#ff9fb2')}</g>`;
+  const smile = (y, w = 18) => line(`M${150 - w} ${y}q${w} ${w * .9} ${w * 2} 0`);
+
+  // ---------- Who and what can be inside ----------
+  // Drawn in a 300x300 box, bottom centre at 150,300: used on the guess cards and inside the things.
+  const ART = {
+    chick: () => el(150, 300, 88, 74, '#ffe14d') + mirror(p('M72 238C40 240 34 272 48 292c20 0 34-10 40-26z', '#ffd02e'))
+      + p('M136 62c-10-18-4-34 8-40 0 10 4 14 10 18 4-8 12-10 18-8-8 8-6 20-6 30z', '#ffe14d')
+      + el(150, 138, 84, 82, '#ffe14d') + eyes(38, 128, 12) + cheeks(60, 158) + p('M130 150q20-16 40 0l-20 26z', '#ff9f43'),
+    dino: () => el(150, 300, 92, 78, '#7fd68a') + plain(el(150, 310, 54, 56, '#e6f7c8'))
+      + p('M104 74 96 34l34 18 20-36 20 36 34-18-8 40z', '#ff9f6b')
+      + el(150, 134, 88, 78, '#7fd68a') + el(150, 172, 66, 40, '#a9e8a6') + eyes(42, 118, 13) + cheeks(66, 148)
+      + plain(el(134, 160, 5, 6, INK) + el(166, 160, 5, 6, INK)) + smile(178, 24)
+      + plain(el(92, 96, 8, 6, '#4fae66') + el(212, 100, 9, 7, '#4fae66') + el(104, 82, 5, 4, '#4fae66')),
+    turtle: () => p('M34 262C34 150 90 96 150 96s116 54 116 166z', '#b5763a') + line('M90 128l24 40-30 46M210 128l-24 40 30 46M114 168h72', 6, '#8f5a2c')
+      + mirror(p('M84 230C44 214 10 238 8 268c24 18 58 14 86-6z', '#6fcf86')) + el(150, 268, 78, 34, '#ffe9b0')
+      + el(150, 168, 66, 62, '#6fcf86') + eyes(28, 158, 12) + cheeks(44, 186) + smile(186, 16),
+    butterfly: () => { const w = `<g class="flap" style="--at:100%">${p('M146 148C130 60 60 24 28 52c-26 24 0 92 118 104z', '#ff9f43')}${p('M146 158C70 156 38 196 52 230c16 34 76 26 94-52z', '#ffc94d')}${plain(el(72, 90, 19, 17, '#fff') + el(110, 122, 10, 9, '#ff6b8b') + el(84, 206, 14, 13, '#ff6b8b'))}</g>`;
+      return mirror(w) + line('M144 96C140 70 124 58 110 58M156 96c4-26 20-38 34-38', 6) + p('M150 122c16 0 20 30 16 72-2 26-8 50-16 50s-14-24-16-50c-4-42 0-72 16-72z', '#6b5a92')
+        + el(150, 110, 27, 26, '#8b78b8') + eyes(11, 106, 6) + line('M142 119q8 7 16 0', 5); },
+    sprout: () => line('M150 290C150 230 146 190 150 130', 26) + line('M150 290C150 230 146 190 150 130', 13, '#6cc04a')
+      + p('M150 150C148 84 96 44 32 56c0 62 48 104 118 94z', '#7ed957') + p('M150 150c2-66 54-106 118-94 0 62-48 104-118 94z', '#7ed957')
+      + line('M126 128Q96 98 66 84M174 128q30-30 60-44', 5, '#3f9a3a')
+      + p('M84 296c4-34 34-56 66-56s62 22 66 56z', '#a9744a') + plain(el(130, 270, 6, 8, INK) + el(170, 270, 6, 8, INK)) + smile(278, 10),
+    peas: () => [[62, 178, -8], [150, 200, 0], [238, 178, 8]].map(([x, y, r]) => `<g transform="translate(${x - 150} ${y - 150}) rotate(${r} 150 150)">${el(150, 150, 54, 54, '#8fdc5a')}${plain(el(130, 124, 12, 8, '#d6f7b0'))}${eyes(17, 148, 7)}${smile(162, 10)}</g>`).join('')
+      + p('M10 196C60 288 240 288 290 196c-14 92-70 104-140 104S24 288 10 196z', '#4fb04a'),
+    seeds: () => star(150, 150, 1.12),
+    bees: () => p('M150 24 256 84v124l-106 62-106-62V84z', '#ffc33d') + p('M150 58 226 102v90l-76 44-76-44v-90z', '#ffdf7e', 'stroke-width="4"') + bee(150, 150, 1.25),
+    pearl: () => p('M20 210C40 270 90 294 150 294s110-24 130-84c-40-22-220-22-260 0z', '#ffb3c7') + p('M44 218c40-14 172-14 212 0-30 44-182 44-212 0z', '#ffe1ea')
+      + el(150, 154, 74, 74, '#fdf6ff') + plain(el(122, 118, 20, 14, '#fff')) + `<path d="M206 178a62 62 0 0 1-60 36" fill="none" stroke="#d9c4ee" stroke-width="12" stroke-linecap="round"/>` + eyes(24, 152, 9) + cheeks(44, 172) + smile(170, 13),
+    owl: () => el(150, 290, 96, 96, '#a9744a') + plain(el(150, 300, 58, 70, '#f0d9b5')) + line('M128 262q8 10 16 0M156 262q8 10 16 0M142 282q8 10 16 0', 5)
+      + p('M62 40q36 20 60 22h56q24-2 60-22c-2 26 4 44 6 78 4 60-34 100-94 100S52 178 56 118c2-34 8-52 6-78z', '#a9744a')
+      + mirror(el(110, 126, 44, 44, '#f0d9b5')) + eyes(38, 126, 20) + p('M134 156h32l-16 32z', '#ffb938'),
+    bunny: () => el(150, 300, 84, 72, '#e9dccb') + mirror(p('M112 96C84 70 76 6 100 2c28-2 44 50 42 90z', '#e9dccb') + plain(p('M116 82C100 58 92 24 104 20c14 0 24 34 24 62z', '#ffb9c6')))
+      + el(150, 156, 80, 72, '#e9dccb') + plain(el(150, 184, 38, 26, '#fff')) + eyes(36, 146, 12) + cheeks(56, 176) + p('M138 166h24l-12 12z', '#ff7a9c') + smile(182, 14),
+    bear: () => el(150, 300, 96, 78, '#a8703f') + mirror(el(82, 78, 32, 32, '#a8703f') + plain(el(82, 78, 16, 16, '#f0cfa2')))
+      + el(150, 146, 92, 84, '#a8703f') + plain(el(150, 178, 46, 36, '#f0cfa2')) + line('M94 134q16 14 32 0M174 134q16 14 32 0', 7) + cheeks(66, 164) + el(150, 162, 17, 12, INK) + smile(182, 14),
+    // Silly guesses
+    elephant: () => el(150, 300, 88, 74, '#b8c2d9') + mirror(p('M96 84C60 34 6 60 8 122c2 54 44 78 88 56z', '#b8c2d9') + plain(p('M88 104c-24-28-56-14-56 22 2 30 28 44 56 32z', '#ffc2d1')))
+      + el(150, 126, 76, 78, '#b8c2d9') + eyes(38, 112) + cheeks(50, 142) + p('M124 140h52c4 44-2 84 0 104 2 14 18 12 20 0 14 6 14 40-16 42-34 2-48-22-48-52-2-34-6-60-8-94z', '#b8c2d9') + line('M136 172h32M138 194h30M140 216h30', 5),
+    sock: () => p('M104 30h96v132c0 14 10 22 26 34 34 24 40 74-6 82-46 6-116-24-116-84z', '#5bb8f0') + p('M96 22h112v40H96z', '#fff') + p('M104 92h96v26h-96zM104 142h96l4 26H104z', '#ff7a9c') + p('M216 190c44 24 50 80 4 88-14 2-26 0-40-2 0-40 10-70 36-86z', '#ffd43b'),
+    teapot: () => p('M66 152C18 148 14 96 4 84c30-12 66 4 78 36z', '#8f7be8') + line('M228 130c60-26 72 76-6 88', 30) + line('M228 130c60-26 72 76-6 88', 16, '#8f7be8')
+      + p('M150 92c60 0 92 40 92 92 0 50-32 88-92 88s-92-38-92-88c0-52 32-92 92-92z', '#8f7be8') + p('M96 104c10-34 98-34 108 0-20 12-88 12-108 0z', '#ffd43b') + el(150, 64, 14, 14, '#ff7a9c') + eyes(30, 172, 10) + cheeks(52, 198) + smile(194, 16),
+    car: () => p('M72 146 100 84q6-12 20-12h70q12 0 20 10l42 64z', '#d9f5ff') + p('M22 146h238q22 0 22 24v44q0 14-14 14H26q-14 0-14-14v-52q0-16 10-16z', '#ff5f5f') + line('M156 74v70', 7)
+      + el(80, 228, 36, 36, '#5b5378') + el(80, 228, 14, 14, '#fff') + el(216, 228, 36, 36, '#5b5378') + el(216, 228, 14, 14, '#fff') + el(268, 172, 10, 13, '#ffd43b'),
+    pizza: () => p('M34 78C96 34 204 34 266 78L160 272q-10 14-20 0z', '#ffd45e') + p('M20 74C90 12 210 12 280 74c8 26-10 32-22 24-64-38-152-38-216 0-12 8-30 2-22-24z', '#d99a4e') + plain(el(118, 128, 22, 21, '#e8503a') + el(184, 132, 22, 21, '#e8503a') + el(150, 196, 20, 19, '#e8503a')) + line('M150 104l8 8M146 160l10-6', 7, '#3f9a3a'),
+  };
+  // The five little rooms of an apple make a star, with a seed in each.
+  function star(x, y, k) {
+    const room = a => `<g transform="rotate(${a})"><path d="M0-14C-26-34-24-70 0-92 24-70 26-34 0-14z" fill="#fff" stroke="#d9b56a" stroke-width="5"/><path d="M0-34c-12-8-10-26 0-36 10 10 12 28 0 36z" fill="#7a4526" stroke="${INK}" stroke-width="4"/></g>`;
+    return `<g transform="translate(${x} ${y}) scale(${k})"><circle r="112" fill="#ff5f5f"/><circle r="99" fill="#fff3cf" stroke="none"/>${[0, 72, 144, 216, 288].map(room).join('')}</g>`;
+  }
+  function bee(x, y, k) {
+    return `<g transform="translate(${x} ${y}) scale(${k})"><g>${el(-4, -38, 16, 24, '#e3f6ff', 'transform="rotate(-24 -4 -38)"')}${el(18, -38, 16, 24, '#e3f6ff', 'transform="rotate(18 18 -38)"')}</g>`
+      + p('M-48 4c-8-2-12-4-18-2 4 6 10 10 18 10z', INK) + el(0, 6, 48, 34, '#ffd43b') + p('M-24-24q-12 30 0 60l14 4q-12-34 0-68zM4-28q-10 34 0 68l14-3q-10-31 0-62z', INK, 'stroke="none"')
+      + plain(el(33, 0, 5, 6, INK)) + line('M28 14q6 6 12 0', 4) + line('M30-24q2-14 14-16', 4) + '</g>';
+  }
+  // Puts one of the drawings into a thing: middle x, bottom y, size
+  const put = (id, x, y, k, n = 0) => `<g transform="translate(${x - 150 * k} ${y - 300 * k}) scale(${k})"><g class="who" style="--k:${n}">${ART[id]()}</g></g>`;
+
+  // label = on the card and in "No ... in there", say = with a or an; kind: guesses from the same kind are not
+  // offered together (an owl in a burrow would be a good guess too).
+  const INSIDE = {
+    chick: ['chick', 'a chick'], dino: ['dinosaur', 'a baby dinosaur'], turtle: ['turtles', 'baby turtles'], butterfly: ['butterfly', 'a butterfly'],
+    sprout: ['baby plant', 'a baby plant'], peas: ['peas', 'peas'], seeds: ['seeds', 'little seeds'], bees: ['bees', 'bees and honey'],
+    pearl: ['pearl', 'a pearl'], owl: ['baby owl', 'a baby owl'], bunny: ['bunnies', 'bunnies'], bear: ['bear', 'a sleepy bear'],
+    elephant: ['elephant', 'an elephant'], sock: ['sock', 'a sock'], teapot: ['teapot', 'a teapot'], car: ['toy car', 'a toy car'], pizza: ['pizza', 'a pizza'],
+  };
+  const SILLY = ['elephant', 'sock', 'teapot', 'car', 'pizza'];
+  const card = id => `<svg viewBox="-8 -4 316 314" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><g class="who" stroke="${INK}" stroke-width="7" stroke-linejoin="round">${ART[id]()}</g></svg>`;
+
+  // ---------- The things to open ----------
+  // Drawn in a 400x410 box from 0,-50, standing on y=330. See the CSS above for c1, c2, whole, piece and in.
+  const piece = (art, vars) => `<g class="piece" style="${vars}">${art}</g>`;
+  const inner = (art, vars = '') => `<g class="in" style="${vars}">${art}</g>`;
+  const EGG = 'M200 56C262 56 306 150 306 220C306 290 262 332 200 332C138 332 94 290 94 220C94 150 138 56 200 56Z';
+  function egg(fill, spots, who) {
+    const zig = '80 206 112 190 136 214 162 188 188 214 214 188 240 214 266 190 290 212 320 200';
+    const shell = `<path d="${EGG}" fill="${fill}"/><g stroke="none">${spots}${el(152, 128, 15, 26, '#fff', 'opacity=".6" transform="rotate(24 152 128)"')}</g>`;
+    const half = (id, edge) => `<clipPath id="${id}"><path d="M${zig}V${edge}H80z"/></clipPath>`;
+    return half('eggT', -20) + half('eggB', 360) + `<clipPath id="eggA"><path d="${EGG}"/></clipPath>`
+      + inner(put(who, 200, 268, .82))
+      + `<g clip-path="url(#eggB)">${shell}<g clip-path="url(#eggA)">${line('M' + zig, 7)}</g></g>`
+      + piece(`<g clip-path="url(#eggT)">${shell}</g><g class="c2 keep" clip-path="url(#eggA)">${line('M' + zig, 7)}</g>`, '--y:-124px;--r:9deg;--s:.72')
+      + `<g class="whole">${shell}</g>`
+      + `<g class="c1">${line('M188 214 214 188 240 214 228 236M214 188 208 166', 6)}</g>`;
+  }
+  const spots = (c, list) => list.map(([x, y, r]) => el(x, y, r, r * .85, c)).join('');
+  const Z = (x, y, s, k) => `<g class="zz" style="--k:${k}"><path d="M${x} ${y}h${s}l${-s} ${s}h${s}" fill="none" stroke="#fff" stroke-width="${s * .28}" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+
+  const THINGS = [
+    { name: 'egg', inside: 'chick', kind: 'egg', open: 'crack', cry: 'peep', clue: 'Peep, peep! Something is moving!',
+      facts: ['It pecks its way out with a tiny bump on its beak.', 'A chick says peep, peep, even before it comes out!'],
+      art: () => egg('#fff6e6', spots('#f0d9b5', [[250, 150, 9], [130, 250, 11], [262, 262, 10], [176, 286, 8]]), 'chick') },
+    { name: 'chrysalis', inside: 'butterfly', kind: 'bug', hang: true, open: 'rustle', cry: 'flutter', clue: 'A caterpillar went in. What will come out?',
+      facts: ['A caterpillar went in, and a butterfly came out!', 'Its wings are wet at first. They have to dry before it can fly.'],
+      art: () => { const c = 'M200 28C252 40 270 100 262 152 254 210 226 262 200 288Z', d = 'M200 28C148 40 130 100 138 152 146 210 174 262 200 288Z';
+        return inner(put('butterfly', 200, 318, 1.02), '--from:-20px')
+          + piece(p(d, '#a6d95b') + line('M150 112q26 18 50 18M144 158q28 18 56 18M158 206q22 12 42 12', 6, '#74ab33') + plain(el(168, 72, 8, 8, '#ffd43b')), '--x:-70px;--y:20px;--r:24deg;--o:0;--at:100% 0')
+          + piece(p(c, '#8fcb45') + line('M250 112q-26 18-50 18M256 158q-28 18-56 18M242 206q-22 12-42 12', 6, '#74ab33') + plain(el(232, 72, 8, 8, '#ffd43b')), '--x:70px;--y:20px;--r:-24deg;--o:0;--at:0 0')
+          + `<g class="c1">${plain(p('M160 176C150 140 166 110 190 104c2 40-4 62-30 72zM240 176c10-36-6-66-30-72-2 40 4 62 30 72z', '#ff9f43', 'opacity=".75"'))}</g><g class="c2">${line('M200 60l-8 26 16 22-14 26 12 24', 7)}</g>`
+          + line('M200 4v26', 9) + p('M-10-24C90-44 280-34 410-14v28C290-6 100-8-10 8z', '#a9744a') + p('M300-14c6-36 44-46 74-40-6 30-40 48-74 40z', '#7ed957') + p('M92-20C70-52 36-50 16-40c12 24 46 36 76 20z', '#7ed957'); } },
+    { name: 'seed', inside: 'sprout', kind: 'plant', open: 'crack', cry: 'grow', clue: 'It is very small, but something is sleeping inside.',
+      facts: ['The baby plant was waiting for water and sunshine.', 'Roots grow down, and leaves grow up!'],
+      art: () => inner(`<g class="who">${line('M200 318C200 250 196 200 200 130', 28)}${line('M200 318C200 250 196 200 200 130', 14, '#6cc04a')}${p('M200 156C196 74 130 20 50 34c0 78 62 132 150 122z', '#7ed957')}${p('M200 156c4-82 70-136 150-122 0 78-62 132-150 122z', '#7ed957')}${line('M170 126Q130 90 92 70M230 126q40-36 78-56', 6, '#3f9a3a')}</g>${line('M200 318c-8 14-24 12-34 24M200 318v32M200 318c8 14 24 12 34 24', 8, '#e8d3a8')}`, '--from:120px')
+        + piece(p('M200 110C146 150 122 210 130 262c6 42 36 68 70 68z', '#6b5a72') + line('M178 156c-18 34-26 76-20 124M196 150v150', 9, '#f3ead8'), '--x:-46px;--y:8px;--r:-34deg;--at:100% 100%')
+        + piece(p('M200 110c54 40 78 100 70 152-6 42-36 68-70 68z', '#6b5a72') + line('M222 156c18 34 26 76 20 124M206 150v150', 9, '#f3ead8'), '--x:46px;--y:8px;--r:34deg;--at:0 100%')
+        + `<g class="c1">${line('M200 112l-7 24 13 20', 7)}</g><g class="c2">${line('M206 156l-14 30 16 30-12 30', 7)}${line('M196 330c-4 14-18 12-26 22M204 330c2 10 12 14 20 20', 7, '#e8d3a8')}</g>` },
+    { name: 'beehive', inside: 'bees', kind: 'bug', open: 'knock', cry: 'buzz', clue: 'Bzzz! Bzzz! Do you hear that?',
+      facts: ['Bees make honey from flowers.', 'Every little honey room has six sides!'],
+      art: () => { const dome = 'M200 50C262 50 290 96 300 146c26 20 34 60 26 96 8 34 2 64-26 88H100c-28-24-34-54-26-88-8-36 0-76 26-96C110 96 138 50 200 50z';
+        const hex = (x, y, f) => `<path d="M${x} ${y - 30}l26 15v30l-26 15-26-15v-30z" fill="${f}" stroke="#d98a12" stroke-width="5"/>`;
+        let cells = ''; for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) cells += hex(44 + c * 52 + (r % 2) * 26, 64 + r * 45, (r * 3 + c * 5) % 4 ? '#ffd766' : '#ffb52e');
+        const front = p(dome, '#ffc33d') + line('M104 142q96 26 192 0M76 240q124 30 248 0M92 192q108 26 216 0M128 92q72 18 144 0M84 288q116 24 232 0', 7, '#d98a12') + p('M164 330v-44q0-36 36-36t36 36v44z', '#5a3a2e');
+        return `<clipPath id="hv"><path d="${dome}"/></clipPath>${p(dome, '#5a3a2e')}<g class="in" style="--from:0px"><g clip-path="url(#hv)">${cells}</g>${p(dome, 'none')}<g class="who" style="--k:0">${bee(130, 130, .95)}</g><g class="who" style="--k:1">${bee(262, 192, 1.05)}</g><g class="who" style="--k:2">${bee(150, 270, 1.1)}</g></g>`
+          + `<clipPath id="hvl"><path d="M0-60h200v420H0z"/></clipPath><clipPath id="hvr"><path d="M200-60h200v420H200z"/></clipPath>`
+          + piece(`<g clip-path="url(#hvl)">${front}</g>`, '--x:-110px;--r:-14deg;--o:0;--at:0 100%') + piece(`<g clip-path="url(#hvr)">${front}</g>`, '--x:110px;--r:14deg;--o:0;--at:100% 100%')
+          + `<g class="c1">${bee(204, 300, .5)}</g><g class="c2">${bee(332, 110, .6)}${line('M54 130q-14-16 0-34M34 140q-24-26 0-54', 6)}</g>`; } },
+    { name: 'pea pod', inside: 'peas', kind: 'plant', open: 'rustle', cry: 'pops', clue: 'It is full of little round bumps.',
+      facts: ['One, two, three, four, five!', 'Peas are seeds. Plant one, and a new pea plant grows!'],
+      art: () => { const pea = (x, i) => `<g class="who" style="--k:${i}"><g transform="translate(${x} 196)">${el(0, 0, 33, 33, '#9be464')}${plain(el(-12, -16, 8, 5, '#dcf9ba'))}${eyes(11, -2, 5, 0)}${line('M-6 8q6 6 12 0', 4)}</g></g>`;
+        return `<g transform="translate(0 66) rotate(-6 200 200)">` + p('M14 200C60 110 340 110 386 200 340 286 60 286 14 200z', '#d3f2a4') + inner([72, 136, 200, 264, 328].map(pea).join(''), '--from:10px')
+          + p('M14 200C70 226 330 226 386 200 340 296 60 296 14 200z', '#5dbb4e') + line('M70 246q130 34 260 0', 6, '#3c8f38')
+          + piece(p('M14 200C60 104 340 104 386 200 330 228 70 228 14 200z', '#6fcb58') + line('M100 176q-6-26 12-34M176 166q-6-24 12-34M252 168q-6-24 12-32', 6, '#3c8f38') + p('M386 200c8-14 16-20 30-22l-4 24c-8 6-16 6-26-2z', '#3c8f38'), '--y:-112px;--r:-7deg;--s:.96')
+          + `<g class="c1">${line('M120 217q80 10 160 0', 8)}</g><g class="c2">${line('M50 210q150 24 300 0', 10)}</g></g>`; } },
+    { name: 'tree', inside: 'owl', kind: 'home', open: 'knock', cry: 'hoot', clue: 'Hoo, hoo! Is somebody home?',
+      facts: ['Owls make their nests in hollow trees.', 'Baby owls are fluffy, and they are called owlets.'],
+      art: () => p('M108 336c24-60 20-150 8-236h168c-12 86-16 176 8 236-26-14-40-8-52 2-22-14-54-14-80 0-12-10-26-16-52-2z', '#b07a4c') + line('M138 290q10-50 4-90M262 290q-10-50-4-90M178 324q4-20 2-34M222 324q-4-20-2-34', 6, '#7f5230')
+        + p('M200-44c34-10 66 6 72 32 40-6 74 20 66 56 20 34-10 72-52 64-30 22-66 14-86-4-20 18-56 26-86 4-42 8-72-30-52-64-8-36 26-62 66-56 6-26 38-42 72-32z', '#6fc460') + line('M110 60q14 14 30 4M250 30q14 14 30 4M184 6q12 12 26 2', 6, '#4a9a42')
+        + el(200, 204, 72, 82, '#d3a06c') + el(200, 204, 60, 70, '#4a2f38') + `<clipPath id="hole"><path d="M20-60h360v264H260a60 70 0 0 1-120 0H20z"/></clipPath><g clip-path="url(#hole)">${inner(put('owl', 200, 286, .53), '--from:70px')}</g>`
+        + p('M140 204a60 70 0 0 0 120 0', 'none')
+        + `<g class="c1">${plain(el(178, 200, 9, 4, '#ffe14d') + el(222, 200, 9, 4, '#ffe14d'))}</g><g class="c2">${plain(el(178, 198, 17, 19, '#ffe14d') + el(222, 198, 17, 19, '#ffe14d') + el(178, 198, 8, 10, INK) + el(222, 198, 8, 10, INK))}</g>` },
+    { name: 'dinosaur egg', inside: 'dino', kind: 'egg', open: 'crack', cry: 'roar', clue: 'Knock, knock! This egg is very old.',
+      facts: ['Dinosaurs came out of eggs, just like birds do.', 'Even the giant long-necks started out in an egg!'],
+      art: () => egg('#c9e6f7', spots('#6fb4dc', [[200, 92, 17], [252, 156, 15], [150, 170, 12], [130, 246, 18], [206, 284, 19], [270, 252, 15], [206, 146, 9]]), 'dino') },
+    { name: 'apple', inside: 'seeds', kind: 'plant', open: 'crunch', cry: 'twinkle', clue: 'Shake, shake! There is a star hiding in here.',
+      facts: ['Can you see the star?', 'Every little seed could grow into an apple tree!'],
+      art: () => { const a = p('M200 122C170 92 88 90 76 182c-8 76 46 150 90 150 14 0 22-6 34-6s20 6 34 6c44 0 98-74 90-150-12-92-94-90-124-60z', '#ff5f5f') + plain(el(120, 176, 13, 28, '#fff', 'opacity=".6" transform="rotate(16 120 176)"'));
+        return `<clipPath id="apT"><path d="M0-60h400v270H0z"/></clipPath><clipPath id="apB"><path d="M0 210h400v150H0z"/></clipPath>`
+          + piece(`<g clip-path="url(#apB)">${a}</g>`, '--y:20px;--o:0') + piece(`<g clip-path="url(#apT)">${a}</g>` + line('M200 126c0-30 6-46 18-60', 13) + p('M212 96c14-40 62-46 90-32-12 38-54 52-90 32z', '#7ed957'), '--y:-112px;--r:-7deg;--s:.7')
+          + inner(`<g class="who">${star(200, 214, 1.04)}</g>`, '--from:0px') + `<g class="c1">${line('M74 210h96', 7)}</g><g class="c2">${line('M74 210h252', 8)}</g>`; } },
+    { name: 'oyster shell', inside: 'pearl', kind: 'shell', open: 'knock', cry: 'twinkle', clue: 'Something round and shiny might be in there.',
+      facts: ['An oyster makes a pearl very slowly, layer by layer.', 'Most oysters have no pearl. What a lucky find!'],
+      art: () => { const top = 'M40 236C20 130 110 70 200 70s180 60 160 166c-60 26-260 26-320 0z';
+        return piece(p(top, '#c79ad0') + line('M200 80v156M140 90l-34 146M260 90l34 146M92 124 62 226M308 124l30 102', 7, '#9a6aa8'), '--y:-88px;--s:.92')
+          + `<g class="in" style="--from:0px">${p('M52 238C46 160 120 128 200 128s154 32 148 110z', '#ffe1ea')}</g>`
+          + `<g class="c2">${line('M46 240q154 32 308 0', 16)}</g>`
+          + p('M40 236c60 26 260 26 320 0-6 60-80 96-160 96S46 296 40 236z', '#b482c0') + line('M200 262v66M136 260l24 62M264 260l-24 62', 7, '#8a5a98')
+          + inner(p('M96 246c30-26 178-26 208 0-30 30-178 30-208 0z', '#ffb3c7') + `<g class="who"><g transform="translate(200 186) scale(.92) translate(-150 -154)">${el(150, 154, 74, 74, '#fdf6ff')}${plain(el(122, 118, 20, 14, '#fff'))}<path d="M206 178a62 62 0 0 1-60 36" fill="none" stroke="#d9c4ee" stroke-width="12" stroke-linecap="round"/>${eyes(24, 152, 9)}${cheeks(44, 172)}${smile(170, 13)}</g></g>`)
+          + `<g class="c1" fill="#d9f5ff" stroke-width="5"><circle cx="300" cy="50" r="16"/><circle cx="334" cy="10" r="10"/><circle cx="284" cy="6" r="8"/></g>`; } },
+    { name: 'burrow', inside: 'bunny', kind: 'home', open: 'dig', cry: 'hop', clue: 'It is a cozy hole in the ground. Who lives here?',
+      facts: ['A burrow keeps them warm and safe.', 'Rabbits dig long tunnels under the ground.'],
+      art: () => { const hill = 'M-6 332C20 190 110 116 200 116s180 74 206 216z';
+        return p(hill, '#a9744a') + line('M44 300q8-8 16 0M340 296q8-8 16 0M92 190q8-8 16 0M296 188q8-8 16 0', 6, '#7f5230')
+          + `<clipPath id="den"><path d="M-60-60h520v392H-60z"/></clipPath><g clip-path="url(#den)">${inner(p('M52 332C40 240 120 164 200 164s160 76 148 168z', '#ffe2b0') + put('bunny', 118, 332, .46, 1) + put('bunny', 284, 332, .46, 2) + put('bunny', 200, 334, .58), '--from:20px')}</g>`
+          + piece(p(hill, '#8fd370') + el(200, 278, 62, 54, '#4a2f38') + line('M70 262q-2-16-12-22M70 262q2-18 14-24M322 244q-2-16-12-22M322 244q2-18 14-24M200 158q-2-16-12-22M200 158q2-18 14-24', 6, '#4a9a42'), '--y:40px;--o:0')
+          + `<g class="c1">${p('M176 268C166 236 170 210 180 210c12 0 14 30 12 56zM208 266c-2-26 0-56 12-56 10 0 14 26 4 58z', '#e9dccb')}</g><g class="c2">${el(200, 288, 34, 30, '#e9dccb')}${eyes(15, 282, 6, 200)}${p('M194 294h12l-6 6z', '#ff7a9c')}</g>`; } },
+    { name: 'sandy nest', inside: 'turtle', kind: 'egg', open: 'dig', cry: 'hop', clue: 'The sand is wiggling! What is under there?',
+      facts: ['Baby sea turtles dig out of the sand together, then race to the sea.', 'A mama turtle can lay about a hundred eggs in one nest!'],
+      art: () => { const hill = 'M4 332C30 230 110 176 200 176s170 54 196 156z', shell = (x, y) => el(x, y, 20, 20, '#fff') ;
+        return p(hill, '#e0b065') + inner(p('M44 332c0-70 76-122 156-122s156 52 156 122z', '#ffefc4') + [[74, 308], [326, 308], [160, 306], [240, 306]].map(a => shell(...a)).join('') + put('turtle', 116, 330, .42, 1) + put('turtle', 284, 330, .42, 2) + put('turtle', 200, 330, .6), '--from:30px')
+          + piece(p(hill, '#f7d48c') + plain(spots('#dcae5c', [[90, 290, 6], [140, 230, 5], [250, 220, 6], [310, 286, 6], [190, 300, 5], [230, 270, 5]])) + p('M286 214l12-26 12 26 28 2-22 18 8 28-26-16-26 16 8-28-22-18z', '#ff9f6b'), '--y:40px;--o:0')
+          + `<g class="c1">${el(190, 216, 40, 15, '#c9974a')}</g><g class="c2">${p('M160 216c-14-30-2-56 14-58 14 6 18 34 12 58z', '#6fcf86')}${p('M204 216c0-24 10-44 24-42 10 8 6 30-4 42z', '#6fcf86')}</g>`; } },
+    { name: 'cave', inside: 'bear', kind: 'home', open: 'knock', cry: 'snore', clue: 'Zzz! Somebody is snoring!',
+      facts: ['Bears sleep in a den all winter long.', 'Shh! The bear is having a very long nap.'],
+      art: () => { const mouth = 'M84 332C74 200 120 124 200 124s126 76 116 208z';
+        return p('M-4 332C-6 250 30 226 44 160 60 90 120 100 142 58c30-40 96-36 120-2 50 10 76 40 84 96 20 60 54 90 58 180z', '#a7a3b8') + line('M60 210l22 14M320 130l-20 22M150 86l16 12M352 260l-18 6', 6, '#77728c')
+          + p(mouth, '#8a6a5a') + `<clipPath id="cv"><path d="${mouth}"/></clipPath><g clip-path="url(#cv)">${inner(put('bear', 200, 336, .68), '--from:40px')}${piece(p(mouth, '#3a2b45'), '--o:0')}</g>` + p(mouth, 'none')
+          + `<g class="c1 keep">${Z(236, 130, 26, 0)}</g><g class="c2 keep">${Z(272, 84, 36, 1)}</g><g class="c2">${line('M158 240q14 12 28 0M214 240q14 12 28 0', 7, '#ffe9c4')}</g>`; } },
+  ];
+
+  const $ = id => document.getElementById(id);
+  const field = $('field'), pockets = $('pockets'), ask = $('ask'), thing = $('thing'), picks = $('picks');
+  const live = $('live'), soundBtn = $('soundBtn'), fsBtn = $('fsBtn');
+  const TOTAL = 5;
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = a => a[Math.random() * a.length | 0];
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('inside-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine') {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  const twinkle = () => [1046.5, 1318.5, 1568].forEach((f, k) => tone(f, k * .07, .25, .09));
+  const fanfare = () => [0, 4, 7, 12, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .13, .5, .14));
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  function say(text, rate = .85) {
+    if (!soundOn || !canSpeak) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = rate;
+      u.pitch = 1.2;
+      speechSynthesis.speak(u);
+    } catch {}
+  }
+  // A short puff of noise: cracks, rustles and digging
+  let hiss = null;
+  function puff(freq, at = 0, dur = .12, vol = .3, q = 1) {
+    if (!soundOn || !actx) return;
+    try {
+      if (!hiss) { hiss = actx.createBuffer(1, actx.sampleRate / 2, actx.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+      const t = actx.currentTime + at, s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+      s.buffer = hiss; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      s.connect(f).connect(g).connect(actx.destination);
+      s.start(t, Math.random() * .2, dur + .02);
+    } catch {}
+  }
+  // A note that slides from one pitch to another
+  function slide(a, b, at = 0, dur = .2, vol = .14, type = 'sine') {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + dur);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + .03);
+    } catch {}
+  }
+  const OPEN = {
+    crack: () => { puff(2600, 0, .06, .7, 2); puff(1800, .05, .05, .5, 2); puff(3200, .1, .05, .35, 2); },
+    rustle: () => [0, .07, .15].forEach(t => puff(4200, t, .1, .22)),
+    knock: () => [0, .14].forEach(t => { slide(260, 150, t, .1, .3, 'triangle'); puff(700, t, .05, .3); }),
+    crunch: () => [0, .05, .11].forEach(t => puff(1500, t, .07, .6)),
+    dig: () => [0, .16].forEach(t => puff(1000, t, .16, .4, .7)),
+  };
+  const CRY = {
+    peep: () => [0, .2, .4].forEach(t => slide(2100, 3000, t, .12, .12)),
+    flutter: () => [0, .08, .16, .24, .32].forEach((t, i) => tone(880 + i * 130, t, .22, .08)),
+    grow: () => slide(300, 1200, 0, .7, .13, 'triangle'),
+    buzz: () => { slide(210, 250, 0, .5, .08, 'sawtooth'); slide(240, 200, .5, .5, .08, 'sawtooth'); },
+    pops: () => [0, .14, .28, .42, .56].forEach((t, i) => slide(400 + i * 90, 760 + i * 120, t, .1, .2)),
+    hoot: () => { slide(330, 385, 0, .22, .22); slide(385, 330, .32, .5, .22); },
+    roar: () => { slide(190, 300, 0, .25, .14, 'sawtooth'); slide(300, 150, .25, .5, .14, 'sawtooth'); puff(500, 0, .6, .25); },
+    twinkle: () => [1046.5, 1318.5, 1568, 2093].forEach((f, k) => tone(f, k * .09, .5, .1)),
+    hop: () => [0, .18, .36].forEach((t, i) => slide(300 + i * 60, 620 + i * 80, t, .14, .18)),
+    snore: () => { slide(90, 130, 0, .7, .16, 'sawtooth'); slide(520, 300, .85, .5, .05); },
+  };
+  function hush() { if (canSpeak) { try { speechSynthesis.cancel(); } catch {} } }
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on) hush();
+    try { localStorage.setItem('inside-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) say(ask.textContent); });
+
+  // ---------- A round: guess, open, show. After five: party ----------
+  let phase = 'guess';
+  let queue = [];     // every thing comes once before any comes back; the very first one is the egg
+  let now = null;     // the thing on the grass
+  let guess = null;   // what Hue thinks is inside
+  let step = 0;       // taps so far: the third one opens it
+  let found = [];
+  let fact = 0;
+  let since = 0;      // when this phase began: a tap meant for the last one does not count twice
+
+  let timers = [];
+  const later = (f, ms) => timers.push(setTimeout(f, ms));
+  const calm = () => { timers.forEach(clearTimeout); timers = []; };
+  function setPhase(name) { phase = name; field.dataset.phase = name; since = performance.now(); }
+  const settled = (ms = 450) => performance.now() - since > ms;
+  function tell(text) { ask.textContent = text; live.textContent = text; }
+  function again(el, cls) { if (!el) return; el.classList.remove(cls); el.getBoundingClientRect(); el.classList.add(cls); }
+  // Nobody tapped for a while: ask once more, then again after longer and longer waits.
+  function remind(text, ms = 11000) { later(() => { if (!document.hidden) say(text); remind(text, ms * 1.7); }, ms); }
+
+  function drawPockets(fresh) {
+    pockets.innerHTML = [...Array(TOTAL)].map((_, i) => found[i] ? `<span class="got${fresh && i === found.length - 1 ? ' new' : ''}">${card(found[i].inside)}</span>` : '<span></span>').join('');
+    pockets.setAttribute('aria-label', `Found: ${found.length} of ${TOTAL}`);
+  }
+  function button(cls, html, label, tap) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = cls; b.innerHTML = html;
+    if (label) b.setAttribute('aria-label', label);
+    b.addEventListener('click', () => { wake(); tap(b); });
+    picks.appendChild(b);
+    return b;
+  }
+  const face = id => card(id) + `<b>${INSIDE[id][0]}</b>`;
+  function nextButton(tap) {
+    button('next', '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M12.500 4.500 20 12l-7.500 7.500"/></svg>', 'Next', tap);
+  }
+
+  function newRound(speak = true) {
+    calm();
+    if (!queue.length) {
+      queue = shuffle(THINGS.filter(t => t !== now));
+      if (!now) queue = [THINGS[0], ...queue.filter(t => t !== THINGS[0])];
+    }
+    now = queue.shift();
+    guess = null; step = 0; fact = 0;
+    document.body.classList.remove('party');
+    thing.dataset.step = 0;
+    thing.innerHTML = `<svg viewBox="0 -50 400 410" aria-hidden="true"><g class="all${now.hang ? ' hang' : ''}"><g class="wob" stroke="${INK}" stroke-width="7" stroke-linejoin="round">${now.hang ? '' : el(200, 334, 150, 14, '#2d2440', 'stroke="none" opacity=".14"')}${now.art()}</g></g></svg>`;
+    thing.setAttribute('aria-label', now.name);
+    setPhase('guess');
+    drawPockets();
+
+    // One right, one from another kind of thing, one silly. The very first round has just two.
+    const others = THINGS.filter(t => t.kind !== now.kind).map(t => t.inside);
+    const ids = shuffle([now.inside, pick(SILLY), ...(found.length || seen ? [pick(others)] : [])]);
+    picks.textContent = '';
+    picks.style.setProperty('--n', ids.length);
+    ids.forEach((id, i) => button('pal', face(id), '', () => choose(id)).style.setProperty('--i', i));
+    const q = `What's inside the ${now.name}?`;
+    tell(q);
+    if (speak) later(() => say(q), 350);
+    remind(`${q} Make a guess!`);
+  }
+  let seen = 0; // how many times five things were opened
+
+  function choose(id) {
+    if (phase !== 'guess' || !settled()) return;
+    calm();
+    guess = id;
+    setPhase('open');
+    tone(659, 0, .2); tone(880, .1, .3);
+    picks.textContent = '';
+    const mine = button('pal mine', card(id) + '<small>My guess</small>', `My guess: ${INSIDE[id][0]}`, b => { again(b, 'hop'); if (phase === 'open') say(cap(INSIDE[id][1]) + '?'); });
+    mine.style.setProperty('--i', 0);
+    tell('Tap, tap, tap to open it!');
+    say(`Hmm, ${INSIDE[id][1]}? Let's peek! Tap, tap, tap!`);
+    remind('Tap it to open it!');
+  }
+  const cap = s => s[0].toUpperCase() + s.slice(1);
+
+  thing.addEventListener('click', () => { wake(); poke(); });
+  let lastPoke = 0;
+  function poke() {
+    const t = performance.now();
+    if (t - lastPoke < 260) return;
+    lastPoke = t;
+    const wob = thing.querySelector('.wob');
+    if (phase === 'guess') { // too early to open, but it gives a clue
+      again(wob, 'hit');
+      OPEN[now.open]();
+      calm();
+      say(`${now.clue} What do you think?`);
+      remind(`What's inside the ${now.name}? Make a guess!`);
+    } else if (phase === 'open') {
+      again(wob, 'hit');
+      step++;
+      thing.dataset.step = step;
+      OPEN[now.open]();
+      if (step === 3) reveal();
+      else { tone(440 + step * 110, .04, .2, .1); }
+    } else if (phase === 'show' && settled(900)) { // tap whoever came out: a hop, a sound and another fact
+      again(thing, 'hop');
+      CRY[now.cry]();
+      fact = (fact + 1) % now.facts.length;
+      calm();
+      tell(now.facts[fact]);
+      later(() => say(now.facts[fact]), 650);
+    }
+  }
+
+  function reveal() {
+    calm();
+    hush();
+    setPhase('show');
+    found.push(now);
+    const [, name] = INSIDE[now.inside], right = guess === now.inside;
+    twinkle();
+    later(CRY[now.cry], 420);
+    const mine = picks.querySelector('.mine');
+    if (mine) { mine.classList.toggle('right', right); mine.querySelector('small').textContent = right ? 'I guessed it!' : 'My guess'; }
+    tell(right ? `You guessed it! ${cap(name)}!` : `Surprise! ${cap(name)}!`);
+    live.textContent += ' ' + now.facts[0];
+    later(() => drawPockets(true), 900);
+    later(() => say((right ? `You guessed it! ${cap(name)}! ` : `Surprise! No ${INSIDE[guess][0]} in there. Look, ${name}! `) + now.facts[0]), 1250);
+    nextButton(() => { if (settled(900)) next(); });
+  }
+  function next() { hush(); if (found.length < TOTAL) newRound(); else party(); }
+
+  function party() {
+    calm();
+    setPhase('party');
+    document.body.classList.add('party');
+    picks.textContent = '';
+    drawPockets();
+    tell('Look what you found!');
+    found.forEach((t, i) => button('pal', face(t.inside), '', b => {
+      again(b, 'hop'); CRY[t.cry]();
+      calm();
+      later(() => say(`${cap(INSIDE[t.inside][1])}, from the ${t.name}!`), 600);
+    }).style.setProperty('--i', i));
+    nextButton(() => { if (!settled(900)) return; found = []; seen++; hush(); newRound(); });
+    fanfare();
+    confetti();
+    later(() => say('Hooray! Look what you found!'), 900);
+  }
+
+  ask.addEventListener('click', () => { wake(); say(ask.textContent); });
+
+  // ---------- Keyboard: 1-3 make a guess, any other key guesses, opens and goes on ----------
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('button, a')) return;
+    if (['Tab', 'Shift', 'Escape'].includes(e.key) || /^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    wake();
+    if (phase === 'guess') {
+      const cards = [...picks.querySelectorAll('.pal')];
+      (/^[1-9]$/.test(e.key) ? cards[e.key - 1] : pick(cards))?.click();
+    } else if (phase === 'open') poke();
+    else if (settled(5500)) picks.querySelector('.next')?.click(); // time to look at it first
+    else if (phase === 'show') { if (settled(900)) again(thing, 'hop'); }
+    else pick([...picks.querySelectorAll('.pal')]).click();
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); });
+
+  // ---------- Confetti ----------
+  const cv = document.getElementById('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 120; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+  newRound(false); // browsers stay silent until the first tap
+  window.__inside = { THINGS, INSIDE, now: () => now, phase: () => phase, only: name => { queue = [THINGS.find(t => t.name === name)]; newRound(); } };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
