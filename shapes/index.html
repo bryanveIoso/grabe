@@ -1,0 +1,1190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- no-zoom: stops pinch, double-tap and ctrl/wheel zoom, iOS Safari included. Keep this block in every game page. -->
+<style>html{touch-action:pan-x pan-y}</style>
+<script>
+(function(){
+  function stop(e){ if (e.cancelable) e.preventDefault(); }
+  ['gesturestart','gesturechange','gestureend','dblclick'].forEach(function(t){ document.addEventListener(t, stop, {passive:false}); });
+  document.addEventListener('touchmove', function(e){ if (e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) stop(e); }, {passive:false});
+  document.addEventListener('wheel', function(e){ if (e.ctrlKey) stop(e); }, {passive:false});
+  document.addEventListener('keydown', function(e){ if ((e.ctrlKey || e.metaKey) && /^[=+\-_0]$/.test(e.key)) stop(e); });
+})();
+</script>
+<title>Shape Shop · Put the shapes in, wake up the robot</title>
+<meta name="description" content="A shape game for little ones: drag circles, squares, triangles, stars and hearts into the matching holes, and the robot wakes up and dances. The voice says every shape and color.">
+<meta name="theme-color" content="#ffe7b0">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%237c8cff'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%234f5bd0'%3ES%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/shapes/apple-touch-icon.png">
+<link rel="manifest" href="/shapes/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Shape Shop">
+<meta name="application-name" content="Shape Shop">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/shapes/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/shapes/">
+<meta property="og:title" content="Shape Shop · Put the shapes in, wake up the robot">
+<meta property="og:description" content="Drag each shape into its hole, fling them across the shop, and wake up the robot. Beep boop!">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* A shape sorter robot in a toy shop. Drag each shape into the hole that matches it: the right
+   one clicks in, the wrong one gently bounces back out while the voice says which shape the hole
+   wants. Shapes can be flung across the shop and land with a bump. Fill all five holes and the
+   robot wakes up and dances, then the shapes jump out as new shapes for a new robot. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #ffe7b0;
+  --rim: #7c8cff;
+  --rim-dark: #4f5bd0;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#ffe7b0;
+  touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;
+  -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+body{position:fixed;inset:0;color:var(--ink);font-family:var(--font-ui)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+#sa{position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+
+/* Top bar (same as the other games), floating over the shop */
+.stage {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 3; pointer-events: none;
+  padding-top: max(12px, env(safe-area-inset-top, 0px));
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+}
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.top > * { pointer-events: auto; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: var(--ink); font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+}
+@media (max-height: 420px) { .hint .say { display: none; } }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="-1"></canvas>
+<div id="sa"></div>
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">★</i><span class="say" id="hintText">Put the shapes in the robot</span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+</div>
+<script>
+(function(){
+'use strict';
+
+/* ---------- helpers ---------- */
+var TAU = Math.PI * 2;
+function clamp(v, a, b){ return v < a ? a : v > b ? b : v; }
+function lerp(a, b, k){ return a + (b - a) * k; }
+function smooth(k){ k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }
+function backOut(k){ k = clamp(k, 0, 1); var c = 1.7; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); }
+function rnd(a, b){ return a + Math.random() * (b - a); }
+function pick(arr){ return arr[Math.floor(Math.random() * arr.length) % arr.length]; }
+function hash(i, j){ var h = (Math.imul(i, 374761393) + Math.imul(j, 668265263) + 12345) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function wrapA(a){ while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; }
+function shuffle(arr){ var a = arr.slice(); for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
+
+/* ---------- settings ---------- */
+var STORE = 'shapes-settings';
+var settings = {sound:true};
+try {
+  var saved = JSON.parse(localStorage.getItem(STORE) || 'null');
+  if (saved && typeof saved.sound === 'boolean') settings.sound = saved.sound;
+} catch (e) {}
+function save(){ try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch (e) {} }
+
+/* ---------- shapes, colors and robots ---------- */
+// sym: the turn that looks the same, so a shape settles flat on the floor and slides into its hole the short way
+var KINDS = {
+  circle:{sym:0, hit:1.0},
+  square:{sym:Math.PI / 2, hit:0.95},
+  triangle:{sym:TAU / 3, hit:0.85},
+  star:{sym:TAU / 5, hit:0.9},
+  heart:{sym:TAU, hit:0.9},
+  diamond:{sym:Math.PI, hit:0.8},
+  oval:{sym:Math.PI, hit:0.85},
+  moon:{sym:TAU, hit:0.85}
+};
+var CORE = ['circle', 'square', 'triangle', 'star', 'heart'];
+var EXTRA = ['diamond', 'oval', 'moon'];
+var COLORS = [
+  {name:'red', c:'#ff5a5f', d:'#cf3a42'},
+  {name:'orange', c:'#ff9a3c', d:'#d36f16'},
+  {name:'yellow', c:'#ffd23f', d:'#d1a414'},
+  {name:'green', c:'#46c96b', d:'#2a984a'},
+  {name:'blue', c:'#3d9bff', d:'#1f6fcc'},
+  {name:'purple', c:'#a070ff', d:'#7547d4'},
+  {name:'pink', c:'#ff78c4', d:'#d2509c'}
+];
+var ROBOTS = [
+  {name:'silver', c:'#bcc8d8', d:'#8494aa', l:'#e6edf5'},
+  {name:'blue', c:'#8ecbf6', d:'#5a9dd2', l:'#cde8fc'},
+  {name:'orange', c:'#ffc27e', d:'#d9924a', l:'#ffe2bf'},
+  {name:'green', c:'#a3dd9c', d:'#6aae63', l:'#d4f1d0'},
+  {name:'purple', c:'#c7acf3', d:'#957ad0', l:'#e6daf9'},
+  {name:'pink', c:'#ffb3d6', d:'#d982ab', l:'#ffdcec'}
+];
+// the five holes, in robot units: three in the tummy and one in each hand
+var SLOT_DEFS = [
+  {x:-1.45, y:-1.05}, {x:1.45, y:-1.05}, {x:0, y:1.35}, {hand:-1}, {hand:1}
+];
+var HAND_X = 4.7, HAND_Y = 0.9;
+
+/* ---------- canvas and layout ---------- */
+var cv = document.getElementById('c'), ctx = cv.getContext('2d');
+var saEl = document.getElementById('sa');
+var W = 0, H = 0, DPR = 1, U = 30, G = 2000, L = null;
+var SAFE = {l:0, r:0, t:0, b:0}, RAW_TOP = 0;
+var RW = 12.4, RH = 11.9; // the robot from hand to hand and from antenna to toes, in robot units
+
+function computeLayout(){
+  var top = SAFE.t + 6;
+  var portrait = H > W * 1.05;
+  var side = Math.max(Math.max(SAFE.l, SAFE.r) + 8, W * 0.03);
+  var floorY = H - Math.max(SAFE.b + 10, H * 0.04);
+  var o = {top:top, portrait:portrait, side:side, floorY:floorY}, u;
+  if (portrait){
+    // the robot stands on the shop shelf; the shapes wait on the floor below
+    var shelf = top + (floorY - top) * 0.64;
+    u = Math.min((W - side * 2) / RW, (shelf - top - 8) / RH, 64);
+    o.shelfY = shelf;
+    o.standY = shelf;
+    o.horizon = shelf + u * 1.2;
+  } else {
+    // the robot stands on a little stage in the middle; the shapes wait on either side
+    u = Math.min((W - side * 2) * 0.54 / RW, (floorY - top - 8) / (RH + 0.8), 64);
+    o.standY = floorY - u * 0.75;
+    o.horizon = floorY - Math.max(u * 2.6, (floorY - top) * 0.2);
+  }
+  u = Math.max(u, 14);
+  o.u = u;
+  o.s = u * 0.95;           // a shape's size
+  o.hole = u * 1.1;         // a hole's size, a little roomier
+  o.rx = W / 2;
+  o.ry = o.standY - 4.35 * u; // middle of the robot's tummy
+  o.robotL = o.rx - RW / 2 * u; o.robotR = o.rx + RW / 2 * u;
+  return o;
+}
+
+function resize(){
+  W = window.innerWidth || 800; H = window.innerHeight || 600;
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  try {
+    var cs = getComputedStyle(saEl);
+    SAFE.l = parseFloat(cs.paddingLeft) || 0; SAFE.r = parseFloat(cs.paddingRight) || 0;
+    SAFE.t = parseFloat(cs.paddingTop) || 0; SAFE.b = parseFloat(cs.paddingBottom) || 0;
+  } catch (e) {}
+  RAW_TOP = SAFE.t;
+  // keep the robot's antenna clear of the top bar
+  var bar = document.querySelector('.top');
+  if (bar){ var bb = bar.getBoundingClientRect().bottom; if (bb > 0) SAFE.t = Math.max(SAFE.t, bb - 2); }
+  var old = L, oldW = W;
+  L = computeLayout(); U = L.u;
+  G = clamp((L.floorY - L.top) * 3.0, 1300, 2600);
+  if (old && pieces){
+    pieces.forEach(function(p){
+      p.r = L.s * KINDS[p.kind].hit;
+      if (p.slot) return;
+      p.x = clamp(p.x / (old.rx * 2) * W, L.side + p.r, W - L.side - p.r);
+      p.y = Math.min(p.y / old.floorY * L.floorY, L.floorY - p.r);
+    });
+  }
+  oldW = W;
+}
+
+/* ---------- audio ---------- */
+var AC = null, master = null, sfxG = null, musG = null, noiseBuf = null, nextNote = 0, mstep = 0;
+var MUSIC_VOL = 0.15;
+function initAudio(){
+  if (AC){ if (AC.state !== 'running' && AC.resume) AC.resume(); return; }
+  var C = window.AudioContext || window.webkitAudioContext;
+  if (!C) return;
+  try { AC = new C(); } catch (e) { AC = null; return; }
+  master = AC.createGain(); master.gain.value = settings.sound ? 0.9 : 0; master.connect(AC.destination);
+  sfxG = AC.createGain(); sfxG.gain.value = 0.7; sfxG.connect(master);
+  musG = AC.createGain(); musG.gain.value = MUSIC_VOL; musG.connect(master);
+  var len = Math.floor(AC.sampleRate * 1.0);
+  noiseBuf = AC.createBuffer(1, len, AC.sampleRate);
+  var d = noiseBuf.getChannelData(0);
+  for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  // tiny silent blip unlocks iOS audio
+  var src = AC.createBufferSource(); src.buffer = AC.createBuffer(1, 1, AC.sampleRate); src.connect(AC.destination); src.start(0);
+  nextNote = AC.currentTime + 0.3;
+  if (AC.resume) AC.resume();
+}
+function canPlay(){ return AC && settings.sound && AC.state === 'running'; }
+function tone(f, dur, o){
+  if (!canPlay()) return;
+  o = o || {};
+  var t0 = AC.currentTime + (o.delay || 0);
+  if (o.when) t0 = o.when;
+  var osc = AC.createOscillator(), g = AC.createGain();
+  osc.type = o.type || 'sine';
+  osc.frequency.setValueAtTime(f, t0);
+  if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t0 + (o.slide || dur));
+  var v = o.vol || 0.3, att = o.att || 0.008;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(v, t0 + att);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(g); g.connect(o.dest || sfxG);
+  osc.start(t0); osc.stop(t0 + dur + 0.05);
+}
+function noise(dur, o){
+  if (!canPlay() || !noiseBuf) return;
+  o = o || {};
+  var t0 = AC.currentTime + (o.delay || 0);
+  var src = AC.createBufferSource(); src.buffer = noiseBuf;
+  var flt = AC.createBiquadFilter(); flt.type = o.ft || 'lowpass';
+  flt.frequency.setValueAtTime(o.f || 1000, t0);
+  if (o.fTo) flt.frequency.exponentialRampToValueAtTime(o.fTo, t0 + dur);
+  flt.Q.value = o.q || 1;
+  var g = AC.createGain(), v = o.vol || 0.3;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(v, t0 + (o.att || 0.01));
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(flt); flt.connect(g); g.connect(sfxG);
+  src.start(t0, Math.random() * 0.4); src.stop(t0 + dur + 0.05);
+}
+var PENTA = [0, 2, 4, 7, 9];
+function pentaFreq(k, base){ base = base || 523.25; var oct = Math.floor(k / 5), n = ((k % 5) + 5) % 5; return base * Math.pow(2, (12 * oct + PENTA[n]) / 12); }
+function chime(f, delay){
+  tone(f, 1.1, {vol:0.22, delay:delay || 0});
+  tone(f * 2, 0.7, {vol:0.07, delay:delay || 0});
+  tone(f * 3, 0.4, {vol:0.03, type:'triangle', delay:delay || 0});
+}
+var MELODY = [0, 2, 4, 2, 5, 4, 2, 0, 4, 5, 7, 5, 4, 2, 4, 0];
+var melodyIx = 0;
+var SFX = {
+  pop: function(){ noise(0.07, {f:2400, ft:'bandpass', q:0.9, vol:0.4}); tone(700, 0.09, {to:260, vol:0.14, type:'triangle'}); },
+  plip: function(){ tone(1500 + Math.random() * 400, 0.07, {to:900, vol:0.06}); },
+  boing: function(){ tone(170, 0.45, {to:560, slide:0.14, vol:0.18}); },
+  whoosh: function(){ noise(0.8, {f:350, fTo:2600, ft:'bandpass', q:1.2, vol:0.28}); },
+  giggle: function(){ for (var k = 0; k < 4; k++) tone(760 + k * 70, 0.09, {to:1050 + k * 70, vol:0.09, delay:0.12 + k * 0.09, type:'triangle'}); },
+  sparkle: function(){ for (var k = 0; k < 3; k++) tone(pentaFreq(5 + k * 2), 0.5, {vol:0.06, delay:k * 0.07}); },
+  thud: function(v){ tone(150 + Math.random() * 40, 0.16, {to:80, vol:Math.min(0.18, v / 3000), type:'triangle'}); },
+  bonk: function(){ tone(520, 0.1, {to:330, vol:0.1, type:'triangle'}); },
+  grab: function(){ tone(520, 0.1, {to:760, vol:0.08, type:'triangle'}); },
+  clunk: function(){ tone(190, 0.18, {to:95, vol:0.2, type:'triangle'}); noise(0.08, {f:900, ft:'bandpass', q:2, vol:0.25}); tone(1200, 0.06, {to:1800, vol:0.05, delay:0.05}); },
+  fit: function(n){ chime(pentaFreq(3 + n * 2), 0.08); chime(pentaFreq(5 + n * 2), 0.2); },
+  beep: function(){
+    tone(880, 0.12, {vol:0.07, type:'square'}); tone(660, 0.14, {vol:0.07, type:'square', delay:0.15});
+    tone(990, 0.16, {to:1320, vol:0.06, type:'square', delay:0.32});
+  },
+  snore: function(){ noise(0.7, {f:300, fTo:700, ft:'bandpass', q:3, vol:0.12, att:0.3}); tone(110, 0.6, {to:140, vol:0.06, att:0.2}); },
+  powerUp: function(){
+    tone(180, 0.9, {to:1400, slide:0.8, vol:0.1, type:'triangle'});
+    for (var k = 0; k < 6; k++) chime(pentaFreq(5 + k), 0.75 + k * 0.08);
+  },
+  jingle: function(){
+    var notes = [0, 2, 4, 5, 7, 5, 4, 7, 9, 10];
+    for (var k = 0; k < notes.length; k++){
+      tone(pentaFreq(notes[k] + 2), 0.24, {vol:0.1, type:'triangle', delay:1.5 + k * 0.16});
+      if (k % 2 === 0) tone(pentaFreq(notes[k] - 5, 261.63), 0.3, {vol:0.06, delay:1.5 + k * 0.16});
+    }
+  },
+  poof: function(){ noise(0.4, {f:3000, fTo:500, ft:'bandpass', q:0.8, vol:0.25}); },
+  note: function(){ chime(pentaFreq(MELODY[melodyIx % MELODY.length])); melodyIx++; }
+};
+var ROOTS = [0, 5, -3, 7];
+function musicTick(){
+  if (!AC || AC.state !== 'running') return;
+  if (!settings.sound){ nextNote = AC.currentTime + 0.1; return; }
+  var spb = 60 / (phase === 'alive' ? 112 : 84) / 2;
+  if (nextNote < AC.currentTime) nextNote = AC.currentTime + 0.05;
+  while (nextNote < AC.currentTime + 0.3){
+    var bar = Math.floor(mstep / 8) % 4, beat = mstep % 8, root = ROOTS[bar];
+    if (beat === 0) tone(130.81 * Math.pow(2, root / 12), 1.8, {vol:0.15, att:0.05, dest:musG, when:nextNote});
+    if (beat === 4) tone(130.81 * Math.pow(2, (root + 7) / 12), 1.2, {vol:0.08, att:0.05, dest:musG, when:nextNote});
+    var r = hash(mstep, 41);
+    if (beat % 2 === 0 ? r < 0.65 : r < 0.2){
+      var deg = Math.floor(r * 100) % 7 + (beat === 0 ? 0 : 1);
+      tone(pentaFreq(deg, 261.63 * Math.pow(2, root / 12)), 0.7, {vol:0.06, type:'triangle', att:0.02, dest:musG, when:nextNote});
+    }
+    nextNote += spb; mstep++;
+  }
+}
+function applyVolumes(){
+  if (!AC) return;
+  master.gain.setTargetAtTime(settings.sound ? 0.9 : 0, AC.currentTime, 0.05);
+}
+
+/* ---------- voice ---------- */
+var canSpeak = 'speechSynthesis' in window, voice = null, lastChat = -9, chatCd = {};
+function pickVoice(){
+  try {
+    var en = speechSynthesis.getVoices().filter(function(v){ return /^en([-_]|$)/i.test(v.lang); });
+    voice = en.find(function(v){ return /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name); })
+      || en.find(function(v){ return v.default; }) || en[0] || null;
+  } catch (e) {}
+}
+if (canSpeak){ pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+// say() always speaks (big moments); chat() is for little things and stays quiet if
+// something was just said, so the voice never talks over itself.
+function say(text, rate){
+  if (!settings.sound || !canSpeak) return;
+  try {
+    speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    if (voice){ u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+    u.rate = rate || 0.85;
+    u.pitch = 1.2;
+    speechSynthesis.speak(u);
+    lastChat = t;
+  } catch (e) {}
+}
+function chat(text, key, gap){
+  if (t - lastChat < 1.6) return;
+  if (key){ if (chatCd[key] > t) return; chatCd[key] = t + (gap || 6); }
+  say(text);
+}
+function hush(){ if (canSpeak){ try { speechSynthesis.cancel(); } catch (e) {} } }
+var hintEl = document.getElementById('hintText');
+function setHint(text){ if (hintEl && hintEl.textContent !== text) hintEl.textContent = text; }
+var HINTS = ['Put the shapes in the robot', 'Drag a shape to its hole', 'Tap a shape to hear it', 'Fling a shape'];
+
+/* ---------- wake lock ---------- */
+var wakeLock = null;
+function wake(){
+  if (wakeLock || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+  try {
+    navigator.wakeLock.request('screen').then(function(l){ wakeLock = l; l.addEventListener('release', function(){ wakeLock = null; }); }).catch(function(){});
+  } catch (e) {}
+}
+
+/* ---------- world state ---------- */
+var t = 0, last = performance.now(), started = false, idleT = 0, hintIx = 0, hintT = 0;
+var phase = 'build', phaseT = 0, round = 0, robotIx = 0, filled = 0;
+var slots = [], pieces = null, parts = [], grabs = new Map();
+var hint = null; // the shape that glows when she needs a little help
+var R = {x:0, y:0, tilt:0, bounce:0, awake:0, peek:0, wig:0, hop:0, hopV:0,
+  hl:{x:-HAND_X, y:HAND_Y}, hr:{x:HAND_X, y:HAND_Y}, blink:2, antenna:0, colorFlash:0};
+
+function slotPos(sl){
+  var lx, ly;
+  if (sl.hand){ var h = sl.hand < 0 ? R.hl : R.hr; lx = h.x; ly = h.y; } else { lx = sl.x; ly = sl.y; }
+  var c = Math.cos(R.tilt), s = Math.sin(R.tilt), u = L.u;
+  return {x:R.x + (lx * c - ly * s) * u, y:R.y + (lx * s + ly * c) * u, rot:R.tilt};
+}
+function toLocal(x, y){
+  var dx = (x - R.x) / L.u, dy = (y - R.y) / L.u, c = Math.cos(-R.tilt), s = Math.sin(-R.tilt);
+  return {x:dx * c - dy * s, y:dx * s + dy * c};
+}
+
+function roundKinds(){
+  if (round % 2 === 1) return shuffle(CORE);
+  var k = shuffle(CORE).slice(0, 4); k.push(pick(EXTRA));
+  return shuffle(k);
+}
+// spots on the floor where the shapes land: beside the robot when there's room, otherwise anywhere
+function floorSpots(n){
+  var s = L.s, xs = [], i;
+  var lo = L.side + s * 1.1, hi = W - L.side - s * 1.1;
+  var leftHi = L.robotL - s * 0.6, rightLo = L.robotR + s * 0.6;
+  if (!L.portrait && leftHi - lo > s * 2.4 && hi - rightLo > s * 2.4){
+    var nl = Math.ceil(n / 2), nr = n - nl;
+    for (i = 0; i < nl; i++) xs.push(lerp(lo, leftHi, nl === 1 ? 0.5 : i / (nl - 1)));
+    for (i = 0; i < nr; i++) xs.push(lerp(rightLo, hi, nr === 1 ? 0.5 : i / (nr - 1)));
+  } else {
+    for (i = 0; i < n; i++) xs.push(lerp(lo, hi, n === 1 ? 0.5 : i / (n - 1)));
+  }
+  return shuffle(xs);
+}
+function makePiece(kind, col){
+  return {kind:kind, col:col, x:0, y:0, vx:0, vy:0, rot:0, vr:0, r:L.s * KINDS[kind].hit, held:false, slot:null,
+    snapK:1, sx:0, sy:0, srot:0, sq:0, cd:0, wig:0, blink:rnd(1, 4), wait:0, rest:false, fresh:true};
+}
+function newRound(){
+  round++;
+  var kinds = roundKinds(), cols = shuffle(COLORS).slice(0, 5);
+  robotIx = (round - 1) % ROBOTS.length;
+  var order = shuffle([0, 1, 2, 3, 4]);
+  slots = SLOT_DEFS.map(function(d, i){ return {x:d.x, y:d.y, hand:d.hand || 0, kind:kinds[order[i]], piece:null, flash:0, glow:0}; });
+  filled = 0;
+  if (!pieces){
+    // first round: the shapes drop onto the floor one by one
+    var xs = floorSpots(5);
+    pieces = kinds.map(function(k, i){
+      var p = makePiece(k, cols[i]);
+      p.x = xs[i]; p.y = -L.s * 2; p.wait = 0.35 + i * 0.22; p.rot = rnd(-0.5, 0.5);
+      return p;
+    });
+  } else {
+    // later rounds: the shapes jump out of the robot, turn into new shapes and colors, and fly
+    pieces.forEach(function(p, i){
+      var sp = p.slot ? slotPos(p.slot) : {x:p.x, y:p.y};
+      p.slot = null; p.held = false; p.snapK = 1;
+      p.kind = kinds[i]; p.col = cols[i]; p.r = L.s * KINDS[p.kind].hit;
+      p.x = sp.x; p.y = sp.y;
+      var dx = sp.x - R.x, dir = Math.abs(dx) > 4 ? Math.sign(dx) : (i % 2 ? 1 : -1);
+      var room = dir < 0 ? sp.x - L.side : W - L.side - sp.x;
+      p.vx = dir * clamp(room * rnd(0.7, 1.3), 160, 700);
+      p.vy = -Math.sqrt(2 * G * Math.max(40, (sp.y - L.top) * rnd(0.35, 0.6)));
+      p.vr = rnd(-8, 8); p.rest = false; p.fresh = true;
+      sparks(sp.x, sp.y, 10, [p.col.c, '#ffffff', '#fff3a0'], 260);
+    });
+    SFX.poof(); SFX.whoosh();
+  }
+}
+
+/* ---------- particles ---------- */
+function sparks(x, y, n, cols, sp){
+  for (var i = 0; i < n; i++){
+    var a = rnd(0, TAU), v = rnd(0.3, 1) * (sp || 200);
+    parts.push({kind:'spark', x:x, y:y, vx:Math.cos(a) * v, vy:Math.sin(a) * v - 60, life:rnd(0.5, 0.9), max:0.9, col:pick(cols), s:rnd(0.08, 0.16) * L.u});
+  }
+}
+function confetti(n){
+  for (var i = 0; i < n; i++){
+    parts.push({kind:'conf', x:R.x + rnd(-2, 2) * L.u, y:R.y - 5 * L.u, vx:rnd(-1, 1) * L.u * 14, vy:-rnd(0.6, 1.2) * L.u * 22,
+      life:rnd(2.2, 3.4), max:3.4, col:pick(COLORS).c, s:rnd(0.18, 0.3) * L.u, rot:rnd(0, TAU), vr:rnd(-10, 10), shape:pick(CORE)});
+  }
+}
+function stepParts(dt){
+  for (var i = parts.length - 1; i >= 0; i--){
+    var q = parts[i];
+    q.life -= dt;
+    if (q.life <= 0){ parts.splice(i, 1); continue; }
+    if (q.kind === 'z'){ q.x += Math.sin(t * 2 + q.ph) * L.u * 0.3 * dt; q.y -= L.u * 0.7 * dt; continue; }
+    if (q.kind === 'conf'){ q.vy += G * 0.35 * dt; q.vx *= Math.exp(-1.5 * dt); q.vy *= Math.exp(-1.2 * dt); q.rot += q.vr * dt; }
+    else { q.vy += 300 * dt; q.vx *= Math.exp(-3 * dt); q.vy *= Math.exp(-3 * dt); }
+    q.x += q.vx * dt; q.y += q.vy * dt;
+  }
+}
+
+/* ---------- placing shapes ---------- */
+function snapIn(p, sl){
+  grabs.forEach(function(g, id){ if (g.p === p) grabs.delete(id); });
+  p.held = false; p.slot = sl; sl.piece = p;
+  p.snapK = 0; p.sx = p.x; p.sy = p.y;
+  var sym = KINDS[p.kind].sym, r = wrapA(p.rot);
+  p.srot = sym > 0 ? r - Math.round(r / sym) * sym : 0; // the short way round to sit straight
+  p.vx = p.vy = p.vr = 0;
+  filled++;
+  hint = null; idleT = 0;
+  R.wig = 1;
+  var sp = slotPos(sl);
+  sparks(sp.x, sp.y, 12, [p.col.c, '#ffffff', '#fff3a0'], 240);
+  SFX.clunk(); SFX.fit(filled);
+  if (filled >= slots.length){
+    phase = 'ready'; phaseT = 0;
+    say(cap(p.col.name) + ' ' + p.kind + '! That is the last one!');
+  } else {
+    say(cap(p.col.name) + ' ' + p.kind + '!' + pick(['', ' It fits!', ' Click!', ' In it goes!']));
+  }
+}
+function cap(s){ return s.charAt(0).toUpperCase() + s.slice(1); }
+function matchSlot(p){
+  for (var i = 0; i < slots.length; i++) if (!slots[i].piece && slots[i].kind === p.kind) return slots[i];
+  return null;
+}
+function slotNear(x, y, rad){
+  var best = null, bd = rad;
+  for (var i = 0; i < slots.length; i++){ var sp = slotPos(slots[i]), d = Math.hypot(x - sp.x, y - sp.y); if (d < bd){ bd = d; best = slots[i]; } }
+  return best;
+}
+// the wrong shape: it gently bounces back out, and the voice says which shape the hole wants
+function bounceOut(p, sl){
+  var sp = slotPos(sl), dx = p.x - sp.x, dir = Math.abs(dx) > 3 ? Math.sign(dx) : (sp.x < R.x ? -1 : 1);
+  p.vx = dir * rnd(260, 420); p.vy = -Math.sqrt(2 * G * L.u * 2.2); p.vr = dir * rnd(4, 8);
+  p.wig = 1; sl.flash = 1;
+  SFX.boing();
+  var want = sl.piece ? null : sl.kind;
+  if (want) chat(pick(['Boing! That hole is a ' + want + '.', 'Oops! That one is a ' + want + ' hole.', 'Boing! Find the ' + want + '!']), 'wrong', 2.5);
+  else chat(pick(['Boing! That one is full.', 'Boing! Try another hole.']), 'wrong', 2.5);
+  if (want){ var m = pieces.find(function(q){ return q.kind === want && !q.slot; }); if (m){ hint = {p:m, sl:sl, t:2.2}; } }
+}
+
+/* ---------- physics ---------- */
+function restAngle(p){
+  var sym = KINDS[p.kind].sym;
+  if (!sym) return p.rot;
+  return Math.round(p.rot / sym) * sym;
+}
+function stepPiece(p, dt){
+  if (p.held || p.slot) return;
+  if (p.wait > 0){ p.wait -= dt; if (p.wait <= 0) SFX.plip(); return; }
+  p.vy += G * dt;
+  p.vx *= Math.exp(-0.12 * dt); p.vy *= Math.exp(-0.08 * dt);
+  p.x += p.vx * dt; p.y += p.vy * dt;
+  var fy = L.floorY - p.r, onFloor = false;
+  if (p.y >= fy){
+    p.y = fy; onFloor = true; p.fresh = false;
+    if (p.vy > 0){
+      if (p.vy > 260){ SFX.thud(p.vy); p.sq = Math.min(1, p.vy / 1400); }
+      p.vy = -p.vy * 0.36; if (Math.abs(p.vy) < 70) p.vy = 0;
+    }
+    if (p.kind === 'circle'){ p.vx *= Math.exp(-0.9 * dt); p.vr = p.vx / p.r; }
+    else p.vx *= Math.exp(-5 * dt);
+  }
+  var lo = L.side * 0.5 + p.r, hi = W - L.side * 0.5 - p.r;
+  if (p.x < lo){ p.x = lo; if (p.vx < 0){ if (p.vx < -300) SFX.bonk(); p.vx = -p.vx * 0.5; } }
+  if (p.x > hi){ p.x = hi; if (p.vx > 0){ if (p.vx > 300) SFX.bonk(); p.vx = -p.vx * 0.5; } }
+  if (p.y < p.r){ p.y = p.r; if (p.vy < 0){ p.vy = -p.vy * 0.5; if (p.vy > 300) SFX.boing(); } }
+  // settle flat on the floor; spin a little in the air
+  if (onFloor && p.kind !== 'circle'){
+    var target = restAngle(p);
+    p.vr += (-(p.rot - target) * 32 - p.vr * 7) * dt;
+  } else if (!onFloor) p.vr *= Math.exp(-0.5 * dt);
+  p.rot += p.vr * dt;
+  p.rest = onFloor && Math.abs(p.vx) < 20;
+  // a shape thrown right into its own hole drops in (not while it is still falling in at the start)
+  if (!onFloor && !p.fresh && phase === 'build'){
+    var sl = matchSlot(p);
+    if (sl){ var sp = slotPos(sl); if (Math.hypot(p.x - sp.x, p.y - sp.y) < L.u * 0.95){ snapIn(p, sl); chat('Great throw!', 'catch', 4); } }
+  }
+}
+function collide(){
+  for (var i = 0; i < pieces.length; i++){
+    for (var j = i + 1; j < pieces.length; j++){
+      var a = pieces[i], b = pieces[j];
+      if (a.slot || b.slot || a.wait > 0 || b.wait > 0) continue;
+      if (a.held && b.held) continue;
+      var dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = (a.r + b.r) * 0.95;
+      if (d >= min || d < 0.001) continue;
+      var nx = dx / d, ny = dy / d, over = min - d;
+      var ma = a.held ? 0 : 1, mb = b.held ? 0 : 1, sum = ma + mb;
+      a.x -= nx * over * ma / sum; a.y -= ny * over * ma / sum;
+      b.x += nx * over * mb / sum; b.y += ny * over * mb / sum;
+      var rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+      if (rel < 0){
+        var jj = -(1 + 0.4) * rel / sum;
+        a.vx -= jj * ma * nx; a.vy -= jj * ma * ny;
+        b.vx += jj * mb * nx; b.vy += jj * mb * ny;
+        if (-rel > 380 && a.cd <= 0 && b.cd <= 0){ SFX.bonk(); a.sq = b.sq = 0.6; a.cd = b.cd = 0.25; }
+      }
+    }
+  }
+}
+
+/* ---------- grabbing and throwing ---------- */
+function startGrab(e, p, x, y){
+  p.held = true; p.vx = 0; p.vy = 0; p.vr = 0; p.rest = false; p.fresh = false;
+  grabs.set(e.pointerId, {p:p, sx:x, sy:y, x:x, y:y, dx:p.x - x, dy:p.y - y, moved:false, t0:t, hist:[]});
+  try { cv.setPointerCapture(e.pointerId); } catch (er) {}
+  pieces.splice(pieces.indexOf(p), 1); pieces.push(p); // what a finger holds draws on top
+  SFX.grab();
+}
+function endGrab(id){
+  var g = grabs.get(id);
+  if (!g) return;
+  grabs.delete(id);
+  var p = g.p;
+  if (p.slot) return;
+  p.held = false;
+  if (!g.moved && t - g.t0 < 0.4){ tapPiece(p); return; }
+  // throw with the speed the finger had over the last moment, so a flick flies and a push drifts
+  var h = g.hist, now = h.length ? h[h.length - 1] : null, then = null;
+  for (var i = h.length - 1; i >= 0; i--){ then = h[i]; if (now.t - h[i].t >= 0.08) break; }
+  var vx = 0, vy = 0;
+  if (now && then && now.t - then.t > 0.004){ vx = (now.x - then.x) / (now.t - then.t); vy = (now.y - then.y) / (now.t - then.t); }
+  if (now && t - now.t > 0.12){ vx = 0; vy = 0; } // finger had stopped before letting go
+  var sp = Math.hypot(vx, vy), capV = G * 1.4;
+  if (sp > capV){ vx *= capV / sp; vy *= capV / sp; sp = capV; }
+  // let go over a hole: in it goes if it fits, out it bounces if it doesn't
+  if (phase === 'build' && sp < 900){
+    var sl = slotNear(p.x, p.y, L.u * 1.25);
+    if (sl && !sl.piece && sl.kind === p.kind){ snapIn(p, sl); return; }
+    if (sl){ bounceOut(p, sl); return; }
+  }
+  p.vx = vx; p.vy = vy; p.vr = clamp(vx * 0.006, -14, 14) + rnd(-1, 1);
+  if (sp > G * 0.5){ SFX.whoosh(); chat(pick(['Wheee!', 'Whoosh!', 'Up it goes!', 'Fly, fly!']), 'throw', 3); }
+  else if (sp > 250) tone(420, 0.18, {to:300, vol:0.07, type:'triangle'});
+}
+function dropGrabs(){ grabs.forEach(function(g, id){ endGrab(id); }); }
+function holdStep(dt){
+  grabs.forEach(function(g){
+    var p = g.p;
+    if (p.slot) return;
+    var tx = clamp(g.x + g.dx, p.r * 0.6, W - p.r * 0.6), ty = clamp(g.y + g.dy, p.r * 0.6, L.floorY - p.r);
+    var nvx = (tx - p.x) / dt, nvy = (ty - p.y) / dt;
+    p.vx = lerp(p.vx, nvx, 0.5); p.vy = lerp(p.vy, nvy, 0.5);
+    p.x = tx; p.y = ty;
+    g.hist.push({t:t, x:tx, y:ty}); if (g.hist.length > 12) g.hist.shift();
+    p.rot *= Math.exp(-5 * dt); p.vr = 0;
+    // close to its own hole, the shape is pulled in like a magnet
+    if (phase === 'build'){
+      var sl = matchSlot(p);
+      if (sl){ var sp = slotPos(sl); if (Math.hypot(p.x - sp.x, p.y - sp.y) < L.u * 0.55) snapIn(p, sl); }
+    }
+  });
+}
+
+/* ---------- taps ---------- */
+function tapPiece(p){
+  p.wig = 1; p.sq = 0.5;
+  SFX.note();
+  chat(pick(['A ' + p.col.name + ' ' + p.kind + '!', cap(p.col.name) + ' ' + p.kind + '!', 'It is a ' + p.kind + '!']), null);
+  if (!p.slot){
+    var sl = matchSlot(p);
+    if (sl) sl.glow = 1.2;
+  }
+}
+function tapRobot(){
+  R.wig = 1;
+  if (phase === 'alive'){
+    R.hopV = -L.u * 9; SFX.beep(); SFX.giggle();
+    chat(pick(['Beep boop!', 'Hee hee!', 'Hello, friend!', 'Wheee!', 'Thank you!', 'Beep beep!']), null);
+    sparks(R.x, R.y - 7 * L.u, 8, ['#fff3a0', '#ffffff', ROBOTS[robotIx].l], 200);
+  } else {
+    R.peek = 1.2; SFX.snore();
+    chat(pick(['Zzz. Help me find my shapes!', 'Beep? Put my shapes in!', 'Yawn! I need my shapes!']), 'robot', 3);
+  }
+}
+function hitRobot(x, y){
+  var q = toLocal(x, y);
+  if (Math.abs(q.x) < 3.1 && q.y > -2.8 && q.y < 2.8) return true;       // tummy
+  if (Math.abs(q.x) < 2.4 && q.y > -6.3 && q.y < -2.6) return true;      // head
+  if (Math.abs(q.x) < 0.6 && q.y > -7.6 && q.y < -6.2) return true;      // antenna
+  if (Math.abs(q.x) < 2.7 && q.y > 2.6 && q.y < 4.5) return true;        // legs
+  var hs = [R.hl, R.hr];
+  for (var i = 0; i < 2; i++) if (Math.abs(q.x - hs[i].x) < 1.45 && Math.abs(q.y - hs[i].y) < 1.45) return true;
+  return false;
+}
+function findPiece(x, y){
+  var best = null, bd = 1e9;
+  for (var i = pieces.length - 1; i >= 0; i--){
+    var p = pieces[i];
+    if (p.slot || p.wait > 0) continue;
+    var d = Math.hypot(x - p.x, y - p.y);
+    if (d < Math.max(p.r * 1.25, 28) && d < bd){ best = p; bd = d; }
+  }
+  return best;
+}
+function findSlotPiece(x, y){
+  for (var i = 0; i < slots.length; i++){
+    var sl = slots[i]; if (!sl.piece) continue;
+    var sp = slotPos(sl); if (Math.hypot(x - sp.x, y - sp.y) < L.s) return sl.piece;
+  }
+  return null;
+}
+
+cv.addEventListener('pointerdown', function(e){
+  if (e.cancelable) e.preventDefault();
+  initAudio(); wake();
+  var x = e.clientX, y = e.clientY;
+  idleT = 0;
+  if (!started){ started = true; say("Shape Shop! Let's build a robot!"); }
+  var p = findPiece(x, y);
+  if (p){ startGrab(e, p, x, y); return; }
+  var sp = findSlotPiece(x, y);
+  if (sp){ tapPiece(sp); return; }
+  if (hitRobot(x, y)){ tapRobot(); return; }
+  sparks(x, y, 6, ['#fff3a0', '#ffffff', pick(COLORS).c], 150);
+  SFX.plip();
+}, {passive:false});
+cv.addEventListener('pointermove', function(e){
+  var g = grabs.get(e.pointerId);
+  if (g){
+    g.x = e.clientX; g.y = e.clientY;
+    if (!g.moved && Math.hypot(g.x - g.sx, g.y - g.sy) > 10) g.moved = true;
+  }
+}, {passive:true});
+function endPointer(e){ if (grabs.has(e.pointerId)) endGrab(e.pointerId); }
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+cv.addEventListener('lostpointercapture', endPointer);
+cv.addEventListener('touchstart', function(e){ if (e.cancelable) e.preventDefault(); }, {passive:false});
+document.addEventListener('touchmove', function(e){ if (e.cancelable) e.preventDefault(); }, {passive:false});
+['gesturestart','gesturechange','gestureend','dblclick','contextmenu'].forEach(function(ev){
+  document.addEventListener(ev, function(e){ if (e.cancelable) e.preventDefault(); }, {passive:false});
+});
+document.addEventListener('visibilitychange', function(){
+  if (document.visibilityState === 'visible'){ if (AC && AC.resume) AC.resume(); wake(); last = performance.now(); }
+  else { if (AC && AC.suspend) AC.suspend(); }
+});
+window.addEventListener('blur', function(){ dropGrabs(); });
+
+/* ---------- top bar ---------- */
+var soundBtn = document.getElementById('soundBtn'), fsBtn = document.getElementById('fsBtn');
+function setSound(on){
+  settings.sound = on; save(); if (AC) applyVolumes();
+  soundBtn.setAttribute('aria-pressed', String(on));
+  soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+  if (!on) hush();
+}
+setSound(settings.sound);
+soundBtn.addEventListener('click', function(){ initAudio(); wake(); setSound(!settings.sound); if (settings.sound){ SFX.sparkle(); say('Sound on!'); } });
+// ---------- Full screen ----------
+var fsOk = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+if (!fsOk) fsBtn.hidden = true;
+fsBtn.addEventListener('click', function(){
+  initAudio(); wake();
+  var el = document.documentElement;
+  try {
+    if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else if (el.requestFullscreen) el.requestFullscreen().catch(function(){});
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+  } catch (e) {}
+});
+['fullscreenchange', 'webkitfullscreenchange'].forEach(function(ev){
+  document.addEventListener(ev, function(){
+    var on = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+    setTimeout(resize, 120);
+  });
+});
+
+/* ---------- update ---------- */
+var zT = 1;
+function update(dt){
+  t += dt; idleT += dt; hintT += dt; phaseT += dt;
+  musicTick();
+
+  // the robot: asleep while it waits, dancing once it's built
+  var alive = phase === 'alive';
+  R.awake += ((alive ? 1 : 0) - R.awake) * Math.min(1, dt * 6);
+  if (R.peek > 0) R.peek -= dt;
+  R.wig *= Math.exp(-5 * dt);
+  R.colorFlash *= Math.exp(-3 * dt);
+  R.blink -= dt; if (R.blink < -0.13) R.blink = rnd(2, 4.5);
+  R.hopV += G * dt; R.hop += R.hopV * dt; if (R.hop > 0){ R.hop = 0; R.hopV = 0; }
+  var dance = R.awake, wob = Math.sin(t * 24) * R.wig * 0.05;
+  R.bounce = -Math.abs(Math.sin(phaseT * 5.6)) * 0.45 * dance + Math.sin(t * 1.6) * 0.06 * (1 - dance);
+  R.tilt = Math.sin(phaseT * 2.8) * 0.07 * dance + wob;
+  var wave = 0.5 + 0.5 * Math.sin(phaseT * 7);
+  R.hl.x = -HAND_X - 0.25 * dance; R.hr.x = HAND_X + 0.25 * dance;
+  R.hl.y = HAND_Y - 1.7 * wave * dance + Math.sin(t * 1.6 + 1) * 0.06;
+  R.hr.y = HAND_Y - 1.7 * (1 - wave) * dance + Math.sin(t * 1.6 + 2) * 0.06;
+  R.x = L.rx; R.y = L.ry + R.bounce * L.u + R.hop;
+  R.antenna += dt * (alive ? 6 : 0.8);
+  if (!alive && phase !== 'ready'){
+    zT -= dt;
+    if (zT <= 0){ zT = rnd(1.4, 2.2); parts.push({kind:'z', x:R.x + L.u * 2.6, y:R.y - L.u * 5.4, life:2.4, max:2.4, ph:rnd(0, 6), s:L.u * rnd(0.5, 0.75)}); }
+  }
+
+  if (phase === 'ready' && phaseT > 1.7){
+    phase = 'alive'; phaseT = 0;
+    SFX.powerUp(); SFX.jingle(); confetti(40);
+    say('Beep boop! I am awake! Hello!');
+    parts = parts.filter(function(q){ return q.kind !== 'z'; });
+  }
+  if (alive){
+    if (phaseT > 3.4 && phaseT - dt <= 3.4) chat(pick(['Thank you for building me!', 'I love my shapes!', 'Look at me dance!']), null);
+    if (phaseT > 5.6 && phaseT - dt <= 5.6) confetti(16);
+    if (phaseT > 7.6 && phaseT - dt <= 7.6) say("Let's build a new robot!");
+    if (phaseT > 9.0){
+      phase = 'build'; phaseT = 0;
+      newRound();
+      R.colorFlash = 1;
+      sparks(R.x, R.y - L.u, 24, [ROBOTS[robotIx].c, ROBOTS[robotIx].l, '#ffffff'], 380);
+      setTimeout(function(){ chat('A new ' + ROBOTS[robotIx].name + ' robot! Find the shapes!', 'newbot', 5); }, 900);
+    }
+  }
+
+  // shapes
+  holdStep(dt);
+  var steps = 2, h = dt / steps, i, p;
+  for (var s = 0; s < steps; s++){
+    for (i = 0; i < pieces.length; i++){ p = pieces[i]; if (p.cd > 0) p.cd -= h; stepPiece(p, h); }
+    collide();
+  }
+  for (i = 0; i < pieces.length; i++){
+    p = pieces[i];
+    p.sq *= Math.exp(-7 * dt); p.wig *= Math.exp(-4 * dt);
+    p.blink -= dt; if (p.blink < -0.12) p.blink = rnd(2, 5);
+    if (p.slot && p.snapK < 1){
+      p.snapK = Math.min(1, p.snapK + dt / 0.24);
+      if (p.snapK >= 1) p.sq = 0.7;
+    }
+  }
+  slots.forEach(function(sl){ sl.flash *= Math.exp(-3 * dt); if (sl.glow > 0) sl.glow -= dt; });
+  stepParts(dt);
+
+  // a little help when she has been still for a while
+  if (phase === 'build' && started && idleT > 8 && !hint){
+    var need = slots.filter(function(sl){ return !sl.piece; });
+    var free = pieces.filter(function(q){ return !q.slot && !q.held && q.wait <= 0; });
+    if (need.length && free.length){
+      var m = free.find(function(q){ return need.some(function(sl){ return sl.kind === q.kind; }); });
+      if (m){
+        hint = {p:m, sl:matchSlot(m), t:3};
+        chat('Where does the ' + m.col.name + ' ' + m.kind + ' go?', 'idle', 14);
+      }
+    }
+    idleT = 0;
+  }
+  if (hint){ hint.t -= dt; if (hint.t <= 0 || hint.p.slot) hint = null; }
+
+  if (phase === 'alive') setHint('Tap the robot');
+  else {
+    if (hintT > 10){ hintT = 0; hintIx++; }
+    setHint(HINTS[hintIx % HINTS.length]);
+  }
+}
+
+/* ---------- drawing helpers ---------- */
+function circ(x, y, r){ ctx.beginPath(); ctx.arc(x, y, Math.max(0.01, r), 0, TAU); ctx.fill(); }
+function ell(x, y, rx, ry, rot){ ctx.beginPath(); ctx.ellipse(x, y, Math.max(0.01, rx), Math.max(0.01, ry), rot || 0, 0, TAU); ctx.fill(); }
+function rrect(x, y, w, h, r){ r = Math.max(0, Math.min(r, w / 2, h / 2)); ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function poly(pts, s){ ctx.beginPath(); for (var i = 0; i < pts.length; i += 2){ if (i) ctx.lineTo(pts[i] * s, pts[i + 1] * s); else ctx.moveTo(pts[i] * s, pts[i + 1] * s); } ctx.closePath(); }
+var STAR = (function(){ var a = []; for (var i = 0; i < 10; i++){ var r = i % 2 ? 0.46 : 1.04, an = -Math.PI / 2 + i * Math.PI / 5; a.push(Math.cos(an) * r, Math.sin(an) * r + 0.06); } return a; })();
+var TRI = [0, -0.92, 0.98, 0.74, -0.98, 0.74];
+var DIAMOND = [0, -1.0, 0.72, 0, 0, 1.0, -0.72, 0];
+// the crescent: the outside of one circle and the inside of another
+var MOON = (function(){
+  var c1x = -0.08, c1y = 0, r1 = 1.0, c2x = 0.56, c2y = -0.26, r2 = 0.74;
+  var dx = c2x - c1x, dy = c2y - c1y, d = Math.hypot(dx, dy);
+  var a = (r1 * r1 - r2 * r2 + d * d) / (2 * d), hh = Math.sqrt(Math.max(0, r1 * r1 - a * a));
+  var mx = c1x + dx * a / d, my = c1y + dy * a / d;
+  var p1x = mx + hh * dy / d, p1y = my - hh * dx / d, p2x = mx - hh * dy / d, p2y = my + hh * dx / d;
+  return {c1x:c1x, c1y:c1y, r1:r1, c2x:c2x, c2y:c2y, r2:r2,
+    a1:Math.atan2(p1y - c1y, p1x - c1x), a2:Math.atan2(p2y - c1y, p2x - c1x),
+    b1:Math.atan2(p2y - c2y, p2x - c2x), b2:Math.atan2(p1y - c2y, p1x - c2x)};
+})();
+// rounded corners for the pointy shapes come from a thick stroke in the same color
+var ROUNDED = {triangle:0.2, star:0.14, diamond:0.14};
+function shapePath(kind, s){
+  switch (kind){
+    case 'circle': ctx.beginPath(); ctx.arc(0, 0, s, 0, TAU); break;
+    case 'square': rrect(-0.86 * s, -0.86 * s, 1.72 * s, 1.72 * s, 0.24 * s); break;
+    case 'triangle': poly(TRI, s * 0.92); break;
+    case 'star': poly(STAR, s * 0.95); break;
+    case 'diamond': poly(DIAMOND, s * 0.94); break;
+    case 'oval': ctx.beginPath(); ctx.ellipse(0, 0, s * 1.04, s * 0.7, 0, 0, TAU); break;
+    case 'moon':
+      ctx.beginPath();
+      ctx.arc(MOON.c1x * s, MOON.c1y * s, MOON.r1 * s, MOON.a1, MOON.a2, true);   // round the far side of the big circle
+      ctx.arc(MOON.c2x * s, MOON.c2y * s, MOON.r2 * s, MOON.b1, MOON.b2, false);  // back along the bite
+      ctx.closePath(); break;
+    case 'heart':
+      ctx.beginPath();
+      ctx.moveTo(0, 0.92 * s);
+      ctx.bezierCurveTo(-0.55 * s, 0.55 * s, -1.05 * s, 0.15 * s, -1.05 * s, -0.32 * s);
+      ctx.bezierCurveTo(-1.05 * s, -0.78 * s, -0.7 * s, -0.98 * s, -0.5 * s, -0.98 * s);
+      ctx.bezierCurveTo(-0.22 * s, -0.98 * s, -0.05 * s, -0.8 * s, 0, -0.6 * s);
+      ctx.bezierCurveTo(0.05 * s, -0.8 * s, 0.22 * s, -0.98 * s, 0.5 * s, -0.98 * s);
+      ctx.bezierCurveTo(0.7 * s, -0.98 * s, 1.05 * s, -0.78 * s, 1.05 * s, -0.32 * s);
+      ctx.bezierCurveTo(1.05 * s, 0.15 * s, 0.55 * s, 0.55 * s, 0, 0.92 * s);
+      ctx.closePath(); break;
+  }
+}
+function fillShape(kind, s, col){
+  shapePath(kind, s); ctx.fillStyle = col; ctx.fill();
+  if (ROUNDED[kind]){ ctx.strokeStyle = col; ctx.lineJoin = 'round'; ctx.lineWidth = s * ROUNDED[kind]; ctx.stroke(); }
+}
+// where a shape's face sits, so it looks friendly inside its own outline
+var FACE = {circle:[0, 0.02], square:[0, 0.02], triangle:[0, 0.28], star:[0, 0.12], heart:[0, -0.12], diamond:[0, 0.02], oval:[0, 0.02], moon:[-0.6, 0.12]};
+function drawPiece(p, x, y, rot, glow){
+  var s = L.s;
+  ctx.save(); ctx.translate(x, y);
+  if (glow > 0){
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.3 + 0.25 * Math.sin(t * 8)) * Math.min(1, glow) + ')';
+    circ(0, 0, s * 1.45);
+  }
+  ctx.rotate(rot + Math.sin(t * 22) * p.wig * 0.18);
+  var sq = p.sq * 0.14, big = p.held ? 1.1 : 1 + (glow > 0 ? Math.sin(t * 8) * 0.05 : 0);
+  ctx.scale((1 + sq) * big, (1 - sq) * big);
+  // a darker edge below makes it look like a chunky wooden toy
+  ctx.save(); ctx.translate(0, s * 0.1); fillShape(p.kind, s, p.col.d); ctx.restore();
+  fillShape(p.kind, s, p.col.c);
+  ctx.save(); shapePath(p.kind, s); ctx.clip();
+  ctx.fillStyle = 'rgba(255,255,255,0.38)'; ell(-s * 0.36, -s * 0.48, s * 0.34, s * 0.18, -0.5);
+  ctx.restore();
+  // a little face
+  var f = FACE[p.kind], fx = f[0] * s, fy = f[1] * s, es = s * 0.085, shut = p.blink < 0 || (p.slot && p.snapK >= 1 && Math.sin(t * 0.9 + x) > 0.75);
+  if (p.held){
+    ctx.fillStyle = '#2b1d16'; ell(fx - s * 0.24, fy - s * 0.06, es * 1.1, es * 1.3); ell(fx + s * 0.24, fy - s * 0.06, es * 1.1, es * 1.3);
+    ell(fx, fy + s * 0.2, es * 0.9, es * 1.0);
+  } else {
+    eye(fx - s * 0.24, fy - s * 0.06, es, shut); eye(fx + s * 0.24, fy - s * 0.06, es, shut);
+    smile(fx, fy + s * 0.14, s * 0.15, s * 0.06);
+  }
+  ctx.fillStyle = 'rgba(255,120,140,0.45)'; ell(fx - s * 0.42, fy + s * 0.12, s * 0.09, s * 0.055); ell(fx + s * 0.42, fy + s * 0.12, s * 0.09, s * 0.055);
+  ctx.restore();
+}
+function eye(x, y, s, shut){
+  if (shut){ ctx.strokeStyle = '#2b1d16'; ctx.lineWidth = s * 0.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - s, y); ctx.quadraticCurveTo(x, y + s * 0.6, x + s, y); ctx.stroke(); return; }
+  ctx.fillStyle = '#2b1d16'; ell(x, y, s, s * 1.15); ctx.fillStyle = '#fff'; circ(x + s * 0.35, y - s * 0.4, s * 0.38);
+}
+function smile(x, y, w, lw){ ctx.strokeStyle = '#2b1d16'; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x, y + w * 0.9, x + w, y); ctx.stroke(); }
+
+/* ---------- the shop ---------- */
+function drawShop(){
+  var g = ctx.createLinearGradient(0, 0, 0, L.horizon);
+  g.addColorStop(0, '#fff6dc'); g.addColorStop(1, '#ffe7b0');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, L.horizon);
+  // wallpaper of tiny faint shapes
+  var step = Math.max(46, L.u * 2.6), i, j, k = 0;
+  ctx.globalAlpha = 0.13;
+  for (j = 0; j * step < L.horizon + step; j++){
+    for (i = -1; i * step < W + step; i++){
+      var hx = hash(i, j), kind = CORE[Math.floor(hx * 5) % 5];
+      ctx.save(); ctx.translate(i * step + (j % 2) * step / 2, j * step + step * 0.3); ctx.rotate(hx * TAU);
+      fillShape(kind, step * 0.12, COLORS[Math.floor(hash(j, i) * 7) % 7].c);
+      ctx.restore(); k++;
+    }
+  }
+  ctx.globalAlpha = 1;
+  // a string of shape flags across the wall
+  var by = Math.max(RAW_TOP, 0) + Math.min(H * 0.1, 70), n = Math.max(6, Math.round(W / 70));
+  ctx.strokeStyle = '#c98a4b'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-10, by - 10);
+  ctx.quadraticCurveTo(W / 2, by + 30, W + 10, by - 10); ctx.stroke();
+  for (i = 0; i <= n; i++){
+    var fx = W * i / n, fyy = (by - 10) + (1 - Math.pow(2 * i / n - 1, 2)) * 20, sw = Math.sin(t * 1.4 + i) * 0.06;
+    ctx.save(); ctx.translate(fx, fyy); ctx.rotate(sw);
+    ctx.fillStyle = COLORS[i % 7].c;
+    ctx.beginPath(); ctx.moveTo(-13, 0); ctx.lineTo(13, 0); ctx.lineTo(0, 26); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  // floor
+  var fg = ctx.createLinearGradient(0, L.horizon, 0, H);
+  fg.addColorStop(0, '#e9b47a'); fg.addColorStop(1, '#d49a5c');
+  ctx.fillStyle = fg; ctx.fillRect(0, L.horizon, W, H - L.horizon);
+  ctx.fillStyle = 'rgba(120,70,30,0.18)'; ctx.fillRect(0, L.horizon, W, 4);
+  ctx.strokeStyle = 'rgba(140,85,40,0.16)'; ctx.lineWidth = 2;
+  var rows = 4;
+  for (i = 1; i < rows; i++){
+    var yy = L.horizon + (H - L.horizon) * Math.pow(i / rows, 1.2);
+    ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(W, yy); ctx.stroke();
+  }
+  // the robot's stand
+  var u = L.u, cx = L.rx;
+  if (L.portrait){
+    // a long shop shelf across the wall
+    ctx.fillStyle = 'rgba(90,50,20,0.15)'; ctx.fillRect(0, L.shelfY + u * 0.55, W, u * 0.35);
+    ctx.fillStyle = '#b97a43'; rrect(-10, L.shelfY, W + 20, u * 0.55, 4); ctx.fill();
+    ctx.fillStyle = '#d6995d'; ctx.fillRect(-10, L.shelfY, W + 20, u * 0.16);
+    ctx.fillStyle = '#9a6233';
+    [0.12, 0.88].forEach(function(k){ ctx.beginPath(); ctx.moveTo(W * k - u * 0.3, L.shelfY + u * 0.5); ctx.lineTo(W * k + u * 0.3, L.shelfY + u * 0.5); ctx.lineTo(W * k, L.shelfY + u * 1.4); ctx.closePath(); ctx.fill(); });
+  } else {
+    // a round little stage
+    ctx.fillStyle = 'rgba(90,50,20,0.18)'; ell(cx, L.floorY, u * 4.6, u * 0.55);
+    ctx.fillStyle = '#7c8cff'; rrect(cx - u * 4.2, L.standY, u * 8.4, L.floorY - L.standY, u * 0.3); ctx.fill();
+    ctx.fillStyle = '#a3afff'; ell(cx, L.standY + 1, u * 4.2, u * 0.32);
+    ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.85;
+    for (i = 0; i < 5; i++){ ctx.save(); ctx.translate(cx + (i - 2) * u * 1.5, L.standY + (L.floorY - L.standY) * 0.6); fillShape(CORE[i], u * 0.18, '#ffffff'); ctx.restore(); }
+    ctx.globalAlpha = 1;
+  }
+}
+
+/* ---------- the robot ---------- */
+function drawHole(sl, rc){
+  var sp = slotPos(sl), want = false, g;
+  for (var id of grabs.keys()){ g = grabs.get(id); if (g.p.kind === sl.kind && !sl.piece) want = true; }
+  if (hint && hint.sl === sl) want = true;
+  if (sl.glow > 0) want = true;
+  ctx.save(); ctx.translate(sp.x, sp.y); ctx.rotate(sp.rot);
+  var hs = L.hole;
+  if (want){
+    ctx.save(); shapePath(sl.kind, hs * 1.18);
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.55 + 0.35 * Math.sin(t * 9)) + ')'; ctx.lineWidth = L.u * 0.22; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.restore();
+  }
+  if (sl.flash > 0.02){ ctx.translate(Math.sin(t * 50) * sl.flash * L.u * 0.12, 0); }
+  // the dark hole with a soft shadow inside
+  fillShape(sl.kind, hs, rc.d);
+  ctx.save(); shapePath(sl.kind, hs); ctx.clip();
+  ctx.translate(0, hs * 0.16); fillShape(sl.kind, hs, 'rgba(40,30,70,0.55)');
+  ctx.restore();
+  ctx.save(); ctx.translate(0, -hs * 0.04); shapePath(sl.kind, hs * 1.02); ctx.strokeStyle = rc.l; ctx.lineWidth = L.u * 0.07; ctx.lineJoin = 'round'; ctx.globalAlpha = 0.8; ctx.stroke(); ctx.restore();
+  ctx.restore();
+}
+function drawRobot(){
+  var rc = ROBOTS[robotIx], u = L.u;
+  ctx.save();
+  ctx.translate(R.x, R.y); ctx.rotate(R.tilt);
+  var ink = 'rgba(45,36,64,0.85)', lw = u * 0.12;
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  // shadow
+  ctx.fillStyle = 'rgba(70,40,20,0.15)'; ell(0, 4.4 * u - R.bounce * u - R.hop, 3.2 * u * (1 + R.bounce * 0.3), 0.4 * u);
+  // legs and feet
+  ctx.fillStyle = rc.d;
+  rrect(-2.0 * u, 2.4 * u, 0.95 * u, 1.4 * u, 0.3 * u); ctx.fill();
+  rrect(1.05 * u, 2.4 * u, 0.95 * u, 1.4 * u, 0.3 * u); ctx.fill();
+  ctx.fillStyle = rc.c;
+  rrect(-2.65 * u, 3.55 * u, 2.1 * u, 0.82 * u, 0.4 * u); ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = lw; ctx.stroke();
+  rrect(0.55 * u, 3.55 * u, 2.1 * u, 0.82 * u, 0.4 * u); ctx.fill(); ctx.stroke();
+  // arms, bendy tubes out to the hands
+  [[-1, R.hl], [1, R.hr]].forEach(function(a){
+    var d = a[0], h = a[1];
+    ctx.strokeStyle = ink; ctx.lineWidth = u * 0.78;
+    ctx.beginPath(); ctx.moveTo(d * 2.8 * u, -1.5 * u); ctx.quadraticCurveTo(d * 4.4 * u, -1.6 * u, h.x * u, h.y * u); ctx.stroke();
+    ctx.strokeStyle = rc.d; ctx.lineWidth = u * 0.55; ctx.stroke();
+  });
+  // tummy
+  ctx.fillStyle = rc.c; rrect(-3 * u, -2.7 * u, 6 * u, 5.4 * u, 0.95 * u); ctx.fill();
+  ctx.strokeStyle = ink; ctx.lineWidth = lw; ctx.stroke();
+  ctx.fillStyle = rc.l; ctx.globalAlpha = 0.7; rrect(-2.6 * u, -2.45 * u, 2.2 * u, 0.36 * u, 0.18 * u); ctx.fill(); ctx.globalAlpha = 1;
+  ctx.fillStyle = rc.d; [[-2.55, 2.25], [2.55, 2.25], [2.55, -2.25]].forEach(function(b){ circ(b[0] * u, b[1] * u, u * 0.13); });
+  // neck and head
+  ctx.fillStyle = rc.d; rrect(-0.7 * u, -3.4 * u, 1.4 * u, 0.9 * u, 0.2 * u); ctx.fill();
+  ctx.fillStyle = rc.c; rrect(-2.3 * u, -6.2 * u, 4.6 * u, 2.9 * u, 1.0 * u); ctx.fill();
+  ctx.strokeStyle = ink; ctx.lineWidth = lw; ctx.stroke();
+  // ear bolts
+  ctx.fillStyle = rc.d;
+  rrect(-2.75 * u, -5.2 * u, 0.55 * u, 1.0 * u, 0.2 * u); ctx.fill(); ctx.stroke();
+  rrect(2.2 * u, -5.2 * u, 0.55 * u, 1.0 * u, 0.2 * u); ctx.fill(); ctx.stroke();
+  // antenna
+  ctx.strokeStyle = ink; ctx.lineWidth = u * 0.16;
+  var aw = Math.sin(t * 3) * 0.15 + Math.sin(t * 20) * R.wig * 0.3;
+  ctx.beginPath(); ctx.moveTo(0, -6.2 * u); ctx.lineTo(aw * u, -6.95 * u); ctx.stroke();
+  var lamp = R.awake > 0.5 ? COLORS[Math.floor(R.antenna) % COLORS.length].c : (Math.sin(t * 2) > 0 ? '#ffd0d0' : '#ffb0b0');
+  if (R.awake > 0.5){ ctx.fillStyle = 'rgba(255,255,200,0.45)'; circ(aw * u, -7.2 * u, u * 0.65); }
+  ctx.fillStyle = lamp; circ(aw * u, -7.2 * u, u * 0.36); ctx.strokeStyle = ink; ctx.lineWidth = lw * 0.8; ctx.stroke();
+  // face: asleep, peeking, or wide awake
+  var ey = -4.95 * u, ex = 1.0 * u;
+  ctx.fillStyle = '#2d2a3e'; ctx.globalAlpha = 0.12; rrect(-1.9 * u, -5.85 * u, 3.8 * u, 2.2 * u, 0.7 * u); ctx.fill(); ctx.globalAlpha = 1;
+  if (R.awake > 0.5 || R.peek > 0){
+    var open = R.awake > 0.5 ? (R.blink < 0 ? 0.1 : 1) : 0.45;
+    [-1, 1].forEach(function(d){
+      ctx.fillStyle = '#ffffff'; ell(d * ex, ey, u * 0.55, u * 0.6 * open);
+      ctx.strokeStyle = ink; ctx.lineWidth = lw * 0.8; ctx.stroke();
+      if (open > 0.3){ ctx.fillStyle = '#2d2a3e'; circ(d * ex + u * 0.08, ey + u * 0.05, u * 0.28 * Math.min(1, open * 1.4)); ctx.fillStyle = '#ffffff'; circ(d * ex + u * 0.18, ey - u * 0.08, u * 0.1); }
+    });
+  } else {
+    ctx.strokeStyle = '#2d2a3e'; ctx.lineWidth = u * 0.14;
+    [-1, 1].forEach(function(d){ ctx.beginPath(); ctx.moveTo(d * ex - u * 0.42, ey); ctx.quadraticCurveTo(d * ex, ey + u * 0.32, d * ex + u * 0.42, ey); ctx.stroke(); });
+  }
+  ctx.fillStyle = 'rgba(255,120,150,0.5)'; ell(-1.7 * u, -4.35 * u, u * 0.32, u * 0.2); ell(1.7 * u, -4.35 * u, u * 0.32, u * 0.2);
+  ctx.strokeStyle = '#2d2a3e'; ctx.lineWidth = u * 0.14;
+  if (R.awake > 0.5){
+    ctx.fillStyle = '#7a2f3f'; ctx.beginPath(); ctx.moveTo(-0.75 * u, -4.2 * u); ctx.quadraticCurveTo(0, -3.35 * u, 0.75 * u, -4.2 * u); ctx.closePath(); ctx.fill(); ctx.stroke();
+  } else { ctx.beginPath(); ctx.arc(0, -4.05 * u, u * 0.2, 0, TAU); ctx.stroke(); }
+  // hands
+  [R.hl, R.hr].forEach(function(h){
+    ctx.fillStyle = rc.c; rrect((h.x - 1.35) * u, (h.y - 1.35) * u, 2.7 * u, 2.7 * u, 0.7 * u); ctx.fill();
+    ctx.strokeStyle = ink; ctx.lineWidth = lw; ctx.stroke();
+  });
+  if (R.colorFlash > 0.02){ ctx.fillStyle = 'rgba(255,255,255,' + R.colorFlash * 0.8 + ')'; rrect(-3 * u, -6.2 * u, 6 * u, 8.9 * u, u); ctx.fill(); }
+  ctx.restore();
+  slots.forEach(function(sl){ drawHole(sl, rc); });
+}
+
+function drawParts(){
+  for (var i = 0; i < parts.length; i++){
+    var q = parts[i], a = clamp(q.life / q.max * 1.6, 0, 1);
+    ctx.globalAlpha = a;
+    if (q.kind === 'z'){
+      ctx.fillStyle = '#6b6a8c'; ctx.font = '700 ' + Math.round(q.s) + 'px ' + 'Fredoka, "Arial Rounded MT Bold", sans-serif';
+      ctx.textAlign = 'center'; ctx.fillText('z', q.x, q.y);
+    } else if (q.kind === 'conf'){
+      ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot); fillShape(q.shape, q.s, q.col); ctx.restore();
+    } else {
+      ctx.fillStyle = q.col; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(t * 3 + i); fillShape('star', q.s, q.col); ctx.restore();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ---------- render ---------- */
+// a square turned a quarter looks just the same, so draw it the way that keeps its face the right way up
+function faceUp(p){ var sym = KINDS[p.kind].sym; return sym ? p.rot - Math.round(p.rot / sym) * sym : p.rot; }
+function render(){
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawShop();
+  drawRobot();
+  var i, p;
+  // soft shadows under the shapes on the floor
+  ctx.fillStyle = 'rgba(80,45,20,0.16)';
+  for (i = 0; i < pieces.length; i++){
+    p = pieces[i]; if (p.slot || p.wait > 0) continue;
+    var hgt = clamp((L.floorY - p.y - p.r) / (L.u * 8), 0, 1);
+    ell(p.x, L.floorY - 2, p.r * (1 - hgt * 0.5), p.r * 0.22 * (1 - hgt * 0.5));
+  }
+  for (i = 0; i < pieces.length; i++){
+    p = pieces[i];
+    if (!p.slot) continue;
+    var sp = slotPos(p.slot), k = backOut(p.snapK), kk = smooth(p.snapK);
+    drawPiece(p, lerp(p.sx, sp.x, k), lerp(p.sy, sp.y, kk), lerp(p.srot, 0, kk) + sp.rot, 0);
+  }
+  for (i = 0; i < pieces.length; i++){
+    p = pieces[i];
+    if (p.slot || p.wait > 0 || p.held) continue;
+    drawPiece(p, p.x, p.y, faceUp(p), hint && hint.p === p ? hint.t : 0);
+  }
+  drawParts();
+  for (i = 0; i < pieces.length; i++){ p = pieces[i]; if (p.held && !p.slot) drawPiece(p, p.x, p.y, faceUp(p), 0); }
+}
+
+/* ---------- loop ---------- */
+window.addEventListener('resize', resize);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(resize);
+window.addEventListener('orientationchange', function(){ setTimeout(resize, 200); });
+resize();
+newRound();
+function frame(now){
+  var dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+  if (dt > 0) update(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// exposed for automated checks only
+window.__shapes = {get pieces(){ return pieces; }, get slots(){ return slots; }, get phase(){ return phase; }, get round(){ return round; },
+  get L(){ return L; }, get filled(){ return filled; }, R:R, update:update, render:render, snapIn:snapIn, slotPos:slotPos,
+  bounceOut:bounceOut, tapRobot:tapRobot, matchSlot:matchSlot, endGrab:endGrab, grabs:grabs, startGrab:startGrab, holdStep:holdStep};
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
