@@ -1,0 +1,38 @@
+{
+  "name": "Duck Math",
+  "short_name": "Duck Math",
+  "description": "Add and take away with ducklings in a pond.",
+  "id": "/math/",
+  "start_url": "/math/",
+  "scope": "/math/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#bfeaff",
+  "theme_color": "#bfeaff",
+  "icons": [
+    {
+      "src": "/math/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/math/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/math/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/math/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
