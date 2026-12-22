@@ -1,0 +1,38 @@
+{
+  "name": "Weather Dress-Up",
+  "short_name": "Dress-Up",
+  "description": "Help the bear get dressed for the sun, the rain or the snow, then go out to play.",
+  "id": "/weather/",
+  "start_url": "/weather/",
+  "scope": "/weather/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#a9c3d8",
+  "theme_color": "#a9c3d8",
+  "icons": [
+    {
+      "src": "/weather/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/weather/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/weather/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/weather/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
