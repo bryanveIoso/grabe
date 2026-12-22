@@ -35,7 +35,9 @@
 /* Home screen: one big picture button per game, in each game's own colours.
    Tap one and it bounces, says its name, then opens the game.
    A small script (fit, below) picks the number of columns that makes the buttons as big as
-   they can be with every game on screen, so adding a game needs no layout changes. */
+   they can be with every game on screen, so adding a game needs no layout changes.
+   When that would make them too small for little fingers (phones), the buttons stay big and
+   the page scrolls instead, by finger or with the big arrow button. */
 :root {
   --ink: #2d2440;
   --face: #fffdf8;
@@ -79,6 +81,43 @@ body {
   gap: clamp(16px, 4vmin, 44px);
   height: 100%;
   padding: 16px;
+}
+
+/* Too many games for one small screen: scroll, with room kept clear for the arrow button */
+.scrolls .stage {
+  justify-content: flex-start;
+  height: calc(100% - 76px);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.scrolls .stage::-webkit-scrollbar { display: none; }
+.scrolls .game, .scrolls h1 { flex: none; }
+#more { display: none; }
+.scrolls #more {
+  position: absolute;
+  left: 50%;
+  bottom: 9px;
+  display: grid;
+  place-items: center;
+  width: 132px;
+  height: 58px;
+  margin-left: -66px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #ff6b9a;
+  box-shadow: 0 5px 0 #cf3f70;
+  cursor: pointer;
+}
+#more svg { width: 38px; height: 38px; animation: nudge 1.1s ease-in-out infinite; }
+#more.up svg { rotate: 180deg; }
+#more:active { transform: translateY(3px); }
+#more:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
+@keyframes nudge { 50% { transform: translateY(14%); } }
+@media (orientation: landscape) {
+  .scrolls .stage { height: 100%; width: calc(100% - 76px); }
+  .scrolls #more { left: auto; right: 9px; bottom: 50%; width: 58px; height: 132px; margin: 0 0 -66px; }
 }
 
 h1 {
@@ -193,7 +232,7 @@ h1 span:nth-child(3) { animation-delay: .3s; }
   .games { --card: min(15.5vw, 38vh, 250px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .game, .pic, h1 span, .game.go .pic { animation: none !important; }
+  .game, .pic, h1 span, .game.go .pic, #more svg { animation: none !important; }
 }
 </style>
 </head>
@@ -300,8 +339,14 @@ h1 span:nth-child(3) { animation-delay: .3s; }
       <span class="name">Spin a Dino</span>
     </a>
 
+    <a class="game" href="dig/" style="--i:21; --rim:#c98a3d; --rim-dark:#935c1c; --tint:#f7e3bd" aria-keyshortcuts="Q" data-say="Dino dig!">
+      <span class="pic" aria-hidden="true">🦴</span>
+      <span class="name">Dino Dig</span>
+    </a>
+
   </nav>
 </main>
+<button id="more" type="button" aria-label="More games"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.500l8 8 8-8"/></svg></button>
 <script>
 (() => {
   'use strict';
@@ -367,8 +412,12 @@ h1 span:nth-child(3) { animation-delay: .3s; }
 
   // Fit every game on one screen: try each number of columns and keep the one with the biggest buttons.
   // When width is what limits them (phones held upright), the buttons grow taller to use the spare height.
+  // Below SMALL pixels wide they would be hard for a toddler to hit: then use bigger buttons and scroll.
+  const SMALL = 96, COMFY = 104;
+  const more = document.getElementById('more');
   const stage = document.querySelector('.stage'), nav = document.querySelector('.games'), title = document.querySelector('h1');
   function fit() {
+    document.body.classList.remove('scrolls');
     const pad = parseFloat(getComputedStyle(stage).paddingLeft) * 2;
     const w = stage.clientWidth - pad;
     const head = title.offsetHeight ? title.offsetHeight + parseFloat(getComputedStyle(stage).rowGap) : 0;
@@ -381,14 +430,37 @@ h1 span:nth-child(3) { animation-delay: .3s; }
       const card = Math.min(cw, ch / 1.08, 250);
       if (!best || card > best.card + .5) best = { cols, card, tall: card < 250 ? Math.max(1.08, Math.min(1.32, ch / card)) : 1.08 };
     }
+    if (best.card < SMALL) {
+      document.body.classList.add('scrolls');
+      const sw = stage.clientWidth - pad, cols = Math.max(3, Math.floor((sw + gap) / (COMFY + gap)));
+      best = { cols, card: Math.min(250, (sw - gap * (cols - 1)) / cols), tall: 1.08 };
+    }
     const set = (k, v) => nav.style.setProperty(k, v);
     set('--g', gap + 'px');
     set('--card', Math.floor(best.card) + 'px');
     set('--card-h', Math.floor(best.card * best.tall) + 'px');
     set('--pic', (.5 + (best.tall - 1.08) * .5).toFixed(3));
     nav.style.maxWidth = Math.floor(best.card) * best.cols + gap * (best.cols - 1) + 1 + 'px';
+    arrow();
   }
+  // The arrow goes down a screenful at a time, and back to the top from the bottom.
+  function arrow() {
+    const end = stage.scrollTop + stage.clientHeight >= stage.scrollHeight - 8;
+    more.classList.toggle('up', end);
+    more.setAttribute('aria-label', end ? 'Back to the first games' : 'More games');
+  }
+  more.addEventListener('click', () => {
+    const top = more.classList.contains('up') ? 0 : stage.scrollTop + stage.clientHeight * .8;
+    stage.scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    chime(top ? 4 : 0);
+  });
+  stage.addEventListener('scroll', () => {
+    arrow();
+    try { sessionStorage.setItem('home-scroll', stage.scrollTop); } catch {}
+  }, { passive: true });
   fit();
+  // Back from a game: show the same buttons she was looking at.
+  try { stage.scrollTop = +sessionStorage.getItem('home-scroll') || 0; } catch {}
   addEventListener('resize', fit);
   document.fonts?.ready.then(fit);
 
