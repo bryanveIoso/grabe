@@ -1,0 +1,38 @@
+{
+  "name": "Find the Baby Turtles",
+  "short_name": "Baby Turtles",
+  "description": "Find the hiding baby turtles on a 3D beach island.",
+  "id": "/turtles/",
+  "start_url": "/turtles/",
+  "scope": "/turtles/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#8ee9e6",
+  "theme_color": "#8ee9e6",
+  "icons": [
+    {
+      "src": "/turtles/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/turtles/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/turtles/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/turtles/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
