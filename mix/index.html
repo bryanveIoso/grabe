@@ -1,0 +1,882 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Color Mixing · Two paints make a new color</title>
+<meta name="description" content="Pour two paints into the bowl, stir, and see what color they make. Then watch the new color paint an animal.">
+<meta name="theme-color" content="#ffc9e3">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%23d1499b'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%239c2c70'%3EM%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/mix/apple-touch-icon.png">
+<link rel="manifest" href="/mix/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Color Mixing">
+<meta name="application-name" content="Color Mixing">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/mix/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/mix/">
+<meta property="og:title" content="Color Mixing · Two paints make a new color">
+<meta property="og:description" content="Pour two paints into the bowl, stir, and see what color they make. Then watch the new color paint an animal.">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* Color Mixing: pour two paints into the bowl, stir, and a new color appears and paints the
+   animal that was waiting for it. All six new colors make a party, then the animals ask for
+   colors by name. Taps, drags and any key all work, and no choice is wrong. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #ffc9e3;
+  --rim: #d1499b;
+  --rim-dark: #9c2c70;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: #f6cd9c;
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.stage {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 6px;
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 10px;
+}
+
+/* Top bar (same as the other games) */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+/* A dot per new color, filled in once it is made */
+.found { display: flex; gap: 6px; }
+.found b {
+  width: 24px; height: 24px; border-radius: 50%; background: #fff;
+  box-shadow: inset 0 0 0 2.5px color-mix(in srgb, var(--rim) 45%, transparent);
+}
+.found b.got { box-shadow: inset 0 0 0 2.5px var(--ink); animation: got .5s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes got { from { transform: scale(.3); } }
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+}
+.hint .say { white-space: nowrap; }
+@media (max-width: 480px) {
+  .hint { gap: 7px; }
+  .found { gap: 4px; }
+  .found b { width: 18px; height: 18px; }
+}
+[hidden] { display: none !important; }
+
+/* The whole studio is one SVG that fills the screen; the script lays it out for any shape of screen. */
+#world { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#world .tap { cursor: pointer; }
+#world text { font-family: var(--font-display); font-weight: 700; }
+.jig { animation: jig .5s ease; }
+@keyframes jig { 25% { transform: rotate(-6deg) scale(1.06); } 60% { transform: rotate(5deg); } }
+/* Papers hang from their pegs, so they swing from the top */
+.swing { animation: swing 3.6s ease-in-out infinite alternate; }
+@keyframes swing { from { transform: rotate(-1.2deg); } to { transform: rotate(1.2deg); } }
+.asked .swing { animation: asked .7s ease-in-out infinite alternate; }
+@keyframes asked { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+.done .animal { animation: hop .6s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes hop { 40% { transform: translateY(-10px) scale(1.08); } }
+.party .animal { animation: dance .6s ease-in-out infinite alternate; }
+@keyframes dance { from { transform: rotate(-7deg); } to { transform: rotate(7deg) translateY(-7px); } }
+#hand { pointer-events: none; opacity: 0; transition: opacity .3s; }
+#hand.on { opacity: 1; }
+#hand g { animation: point .8s ease-in-out infinite alternate; }
+@keyframes point { to { transform: translateY(14px); } }
+
+.stage { position: relative; pointer-events: none; }
+.stage .controls { pointer-events: auto; }
+
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+@media (prefers-reduced-motion: reduce) {
+  .swing, .asked .swing, .party .animal, .found b { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<svg id="world" role="img" aria-label="Four paint pots around a mixing bowl, and six animals waiting to be painted">
+  <defs><linearGradient id="wallfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc9e3"/><stop offset="1" stop-color="#ffe9f4"/></linearGradient></defs>
+  <rect id="wall" fill="url(#wallfill)"/>
+  <g id="splats"></g>
+  <g id="table"><rect id="top1" fill="#e9b27c"/><rect id="top2" fill="#f6cd9c"/><path id="edge" stroke="#2d2440" stroke-width="5"/></g>
+  <g id="lineL"></g><g id="papersL"></g><g id="bowlL"></g><g id="potsL"></g><g id="flyL"></g>
+  <g id="hand" aria-hidden="true"><g><text font-size="74" text-anchor="middle" y="60" style="font-family:var(--font-emoji)">👆</text></g></g>
+</svg>
+
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true"><svg width="20" height="20" viewBox="-12 -12 24 24"><path d="M0-10C6-2 8 1 8 4A8 7 0 0 1-8 4C-8 1-6-2 0-10z" fill="#fff"/></svg></i><span class="say" id="hintText">Mix two paints</span><span class="found" id="found" aria-hidden="true"></span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- The friends ----------
+  // Six of the Coloring animals. `main` is the color in each drawing that turns into the new paint.
+  const FRIENDS = [
+    {"id": "turtle", "label": "Baby turtle", "vb": "171 290 511 256", "main": "#5fd3b0", "svg": "<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#5fd3b0\" d=\"M240 452 196 448q-8 4 0 10l46 16z\"/><path fill=\"#46b996\" d=\"M268 462c-34 4-66 24-84 46-8 12 4 22 18 16 30-12 62-28 86-46z\"/><path fill=\"#46b996\" d=\"M500 460c30-4 62 6 88 26 10 8 2 20-10 16-30-8-58-18-82-30z\"/><path fill=\"#5fd3b0\" d=\"M478 456c14-24 32-46 48-60-10-50 24-98 76-96 52 2 78 52 68 92-8 34-40 56-74 58-22 2-40-4-56-14-14 10-30 20-44 30z\"/><path fill=\"#ffe28a\" d=\"M222 446q153 52 306 0q14 22-6 32q-147 46-294 0q-20-10-6-32z\"/><path fill=\"#ff9f43\" d=\"M222 446c0-140 306-140 306 0q-153 40-306 0z\"/><path fill=\"#ffd43b\" d=\"M338 340h76l32 46-28 46h-84l-28-46z\"/><path fill=\"#ffd43b\" d=\"M296 356 324 386 300 434q-28-2-56-10c2-30 22-56 52-68z\"/><path fill=\"#ffd43b\" d=\"M454 356 426 386 450 434q28-2 56-10c-2-30-22-56-52-68z\"/><path fill=\"#5fd3b0\" d=\"M452 466c40-10 96 14 126 50 10 12-2 24-16 18-36-12-76-24-108-40z\"/><ellipse fill=\"#ff8fab\" cx=\"600\" cy=\"398\" rx=\"17\" ry=\"10\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"626\" cy=\"362\" rx=\"14\" ry=\"17\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"631\" cy=\"355\" r=\"5.5\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"622\" cy=\"370\" r=\"2.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M636 398q14 12 28-2\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"664\" cy=\"368\" r=\"2.6\"/></g>"},
+    {"id": "triceratops", "label": "Triceratops", "vb": "79 209 589 349", "main": "#ffab4c", "svg": "<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e88f2e\" d=\"M286 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#e88f2e\" d=\"M466 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M252 398c-70 12-120 40-160 70-8 8 2 18 12 12 46-16 106-26 166-36z\"/><ellipse fill=\"#ffab4c\" cx=\"372\" cy=\"402\" rx=\"146\" ry=\"88\"/><path fill=\"#b48cf2\" d=\"M620 330A21 21 0 0 1 609 373A21 21 0 0 1 580 406A21 21 0 0 1 539 421A21 21 0 0 1 495 416A21 21 0 0 1 459 391A21 21 0 0 1 439 352A21 21 0 0 1 439 308A21 21 0 0 1 459 269A21 21 0 0 1 495 244A21 21 0 0 1 539 239A21 21 0 0 1 580 254A21 21 0 0 1 609 287A21 21 0 0 1 620 330z\"/><circle fill=\"#ffd84d\" cx=\"464\" cy=\"320\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"480\" cy=\"284\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"512\" cy=\"264\" r=\"11\"/><path fill=\"#fff6dc\" d=\"M506 318c4-30 18-56 42-78-2 30-6 56-14 82z\"/><path fill=\"#fff6dc\" d=\"M538 322c10-32 28-60 54-82-4 30-12 60-24 88z\"/><path fill=\"#ffab4c\" d=\"M480 330c20-30 80-30 110 0 25 20 50 45 65 70 10 20-5 40-30 38-35-2-85-8-115-28-25-18-40-55-30-80z\"/><path fill=\"#fff6dc\" d=\"M620 372c4-18 12-30 26-40 0 18-2 32-8 46z\"/><path fill=\"#ffab4c\" d=\"M304 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M464 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M318 548v-10M330 548v-10M342 548v-10M478 548v-10M490 548v-10M502 548v-10\"/><circle fill=\"#e07b12\" cx=\"330\" cy=\"356\" r=\"16\"/><circle fill=\"#e07b12\" cx=\"384\" cy=\"342\" r=\"11\"/><circle fill=\"#e07b12\" cx=\"280\" cy=\"392\" r=\"12\"/><circle fill=\"#e07b12\" cx=\"400\" cy=\"384\" r=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"574\" cy=\"398\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"362\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"357\" r=\"4.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M600 412q14 9 28 0\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"644\" cy=\"398\" r=\"2.6\"/></g>"},
+    {"id": "dolphin", "label": "Dolphin", "vb": "216 86 502 370", "main": "#7fc4f5", "svg": "<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#5aa9e6\" d=\"M378 198c7-33 22-53 50-64 0 21 4 38 18 50z\"/><path fill=\"#7fc4f5\" d=\"M296 366c-36 2-60 18-70 40 24-10 46-10 62-16-2 20 2 40 14 56 8-24 10-48 4-76z\"/><path fill=\"#7fc4f5\" d=\"M640 236c-14-8-32-10-50-10-10-8-20-14-30-16-20-40-90-50-140-30-70 30-120 100-140 180l20 10c20-60 70-100 130-108 50-6 90-4 130-10 30-2 60-4 80-16z\"/><path fill=\"#e6f6ff\" d=\"M290 366C318 292 370 238 434 228c54-8 110 2 162 4l4 15c-40 5-120 9-170 15-60 8-110 48-130 108z\"/><path fill=\"#5aa9e6\" d=\"M432 260c8 27 0 47-18 60 36-6 54-28 54-62z\"/><ellipse fill=\"#ff8fab\" cx=\"528\" cy=\"222\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"550\" cy=\"200\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"554\" cy=\"195\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M570 234q30 8 62 2\"/><circle fill=\"#ff6b6b\" cx=\"664\" cy=\"140\" r=\"44\"/><path fill=\"#fff\" d=\"M664 96q-28 44 0 88q28-44 0-88z\"/></g><g transform=\"translate(26 -14)\"><path fill=\"#bfeaff\" d=\"M176 472c4-26 16-30 22-14 4-30 22-34 26-6 8-30 28-30 32 0 8-22 26-18 26 8 10-12 24-6 22 12z\"/><circle fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" cx=\"170\" cy=\"430\" r=\"5\"/><circle fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" cx=\"300\" cy=\"426\" r=\"6\"/><circle fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" cx=\"212\" cy=\"410\" r=\"4\"/></g>"},
+    {"id": "bear", "label": "Bear", "vb": "233 120 333 450", "main": "#c48a5a", "svg": "<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><ellipse fill=\"#c48a5a\" cx=\"400\" cy=\"430\" rx=\"112\" ry=\"106\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"450\" rx=\"66\" ry=\"66\"/><ellipse fill=\"#c48a5a\" cx=\"298\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(24 298 420)\"/><ellipse fill=\"#c48a5a\" cx=\"502\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(-24 502 420)\"/><path fill=\"#ffb938\" d=\"M352 444c0-16 96-16 96 0 18 20 20 70-6 92-24 14-60 14-84 0-26-22-24-72-6-92z\"/><path fill=\"#ffd84d\" d=\"M352 444c0-16 96-16 96 0l-2 14c-8 6-12 2-14 14-4 10-14 8-14-2-2-8-12-8-16 0-4 14-16 14-18 2-2-10-10-12-18-6-8 4-12-6-14-22z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M372 508h56\"/><ellipse fill=\"#c48a5a\" cx=\"326\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#c48a5a\" cx=\"474\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#f3d2a8\" cx=\"326\" cy=\"532\" rx=\"22\" ry=\"15\"/><ellipse fill=\"#f3d2a8\" cx=\"474\" cy=\"532\" rx=\"22\" ry=\"15\"/><circle fill=\"#c48a5a\" cx=\"318\" cy=\"168\" r=\"38\"/><circle fill=\"#c48a5a\" cx=\"482\" cy=\"168\" r=\"38\"/><circle fill=\"#f3d2a8\" cx=\"318\" cy=\"168\" r=\"19\"/><circle fill=\"#f3d2a8\" cx=\"482\" cy=\"168\" r=\"19\"/><circle fill=\"#c48a5a\" cx=\"400\" cy=\"240\" r=\"100\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"282\" rx=\"50\" ry=\"38\"/><ellipse fill=\"#2d2440\" cx=\"400\" cy=\"266\" rx=\"18\" ry=\"12\"/><ellipse fill=\"#ff8fab\" cx=\"334\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"466\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"362\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"366\" cy=\"221\" r=\"4\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"438\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"442\" cy=\"221\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M400 278v12M380 296q20 16 40 0\"/></g>"},
+    {"id": "parasaurolophus", "label": "Parasaurolophus", "vb": "45 166 605 384", "main": "#ffd166", "svg": "<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e8b84d\" d=\"M300 430h40v96q0 12-12 12h-18q-12 0-10-12z\"/><path fill=\"#e8b84d\" d=\"M476 420c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z\"/><path fill=\"#ffd166\" d=\"M250 380c-70 0-130 20-190 60-10 8-2 20 10 16 60-16 130-26 190-26z\"/><path fill=\"#ffd166\" d=\"M440 380c30-40 50-80 60-110l50 10c-10 50-30 100-60 140z\"/><path fill=\"#ff7a9c\" d=\"M504 238c-30-36-70-56-112-62-16-2-20 18-6 22 44 4 84 26 112 62z\"/><path fill=\"#ffd166\" d=\"M490 270c-5-35 25-55 55-50 25 5 45 20 65 30 30 10 40 32 22 42-22 8-62 8-92 6-30-2-48-8-50-28z\"/><ellipse fill=\"#ffd166\" cx=\"360\" cy=\"400\" rx=\"136\" ry=\"82\"/><path fill=\"#f4a23c\" d=\"M300 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#f4a23c\" d=\"M360 318c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#f4a23c\" d=\"M420 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#ffd166\" d=\"M276 430h72v98q0 12-12 12h-48q-12 0-12-12z\"/><path fill=\"#ffd166\" d=\"M456 436c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M294 540v-10M312 540v-10M330 540v-10\"/><ellipse fill=\"#ff8fab\" cx=\"568\" cy=\"276\" rx=\"12\" ry=\"7\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"560\" cy=\"246\" rx=\"9\" ry=\"11\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"563\" cy=\"242\" r=\"3.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M596 284q16 6 30-4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"632\" cy=\"268\" r=\"2.6\"/></g>"},
+    {"id": "elephant", "label": "Elephant", "vb": "162 202 528 356", "main": "#b8c2d9", "svg": "<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#9aa6c2\" d=\"M240 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#9aa6c2\" d=\"M420 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M214 360c-20 10-30 30-34 56l8 2c4-20 12-36 28-46z\"/><path fill=\"#b8c2d9\" d=\"M176 410c-6 8-6 20 2 26 8-4 12-14 10-24z\"/><ellipse fill=\"#b8c2d9\" cx=\"350\" cy=\"380\" rx=\"148\" ry=\"104\"/><path fill=\"#b8c2d9\" d=\"M262 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M402 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M276 548v-10M290 548v-10M304 548v-10M416 548v-10M430 548v-10M444 548v-10\"/><path fill=\"#b8c2d9\" d=\"M600 320c26 30 34 70 32 110 0 22 22 30 34 14l14 10c-14 34-70 32-72-18-2-36-8-60-36-84z\"/><circle fill=\"#b8c2d9\" cx=\"540\" cy=\"296\" r=\"84\"/><path fill=\"#fffaf0\" d=\"M584 352c14 16 32 18 46 10-18-2-30-10-38-20z\"/><path fill=\"#b8c2d9\" d=\"M490 230c-50-20-100 10-100 70s50 100 100 80c30-12 40-50 36-80-4-34-10-60-36-70z\"/><path fill=\"#ffc4d0\" d=\"M488 256c-30-10-64 10-64 46s32 62 62 50c18-8 24-32 22-50-2-22-4-40-20-46z\"/><ellipse fill=\"#ff8fab\" cx=\"576\" cy=\"320\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"282\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"277\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M556 340q12 10 26 4\"/></g>"},
+  ];
+
+  // ---------- Paints ----------
+  const PAINTS = {
+    red: { hex: '#f0443e', key: 'r', note: 392 },
+    yellow: { hex: '#ffd21f', key: 'y', note: 440 },
+    blue: { hex: '#2f7de0', key: 'b', note: 523.25 },
+    white: { hex: '#fffefa', key: 'w', note: 587.33 },
+  };
+  // What two paints make, and which animal is waiting for that color.
+  const MIXES = [
+    { from: ['red', 'yellow'], name: 'orange', hex: '#ff8f1f', animal: 'triceratops' },
+    { from: ['yellow', 'blue'], name: 'green', hex: '#3fbf4c', animal: 'turtle' },
+    { from: ['red', 'blue'], name: 'purple', hex: '#9254d8', animal: 'parasaurolophus' },
+    { from: ['red', 'white'], name: 'pink', hex: '#ff9cc2', animal: 'elephant' },
+    { from: ['blue', 'white'], name: 'light blue', hex: '#8fd0ff', animal: 'dolphin' },
+    { from: ['yellow', 'white'], name: 'light yellow', hex: '#fff08f', animal: 'bear' },
+  ];
+  const mixOf = (a, b) => MIXES.find(m => m.from.includes(a) && m.from.includes(b) && a !== b);
+
+  // ---------- Drawing helpers ----------
+  const INK = '#2d2440';
+  const S = `stroke="${INK}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"`;
+  const face = (x, y, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})"><circle cx="-9" r="3.6" fill="${INK}"/><circle cx="9" r="3.6" fill="${INK}"/><circle cx="-7.8" cy="-1.3" r="1.2" fill="#fff"/><circle cx="10.2" cy="-1.3" r="1.2" fill="#fff"/><ellipse cx="-16" cy="6" rx="4" ry="2.6" fill="#ff8fab" opacity=".8"/><ellipse cx="16" cy="6" rx="4" ry="2.6" fill="#ff8fab" opacity=".8"/><path d="M-5 5q5 5 10 0" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/></g>`;
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const blend = (a, b, t) => { const p = rgb(a), q = rgb(b); return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+  // Repaint an animal: its main color becomes `hex`, lighter and darker parts become lighter and
+  // darker versions of it. Ink, white shines and rosy cheeks stay as they are.
+  const KEEP = [INK, '#fff', '#ff8fab'];
+  function paintAnimal(f, hex) {
+    const light = h => { const [r, g, b] = rgb(h); return (r * .3 + g * .59 + b * .11) / 255; };
+    const base = light(f.main);
+    return f.svg.replace(/fill="(#[0-9a-f]{3,6})"/g, (all, c) => {
+      if (KEEP.includes(c)) return all;
+      if (!hex) return 'fill="#fffefa"';
+      const d = light(c) - base;
+      return `fill="${Math.abs(d) < .02 ? hex : d > 0 ? blend(hex, '#ffffff', Math.min(.72, .25 + d * 1.4)) : blend(hex, INK, Math.min(.3, .06 - d * .9))}"`;
+    });
+  }
+  const SPLAT = 'M0-30C8-30 8-18 16-20 26-24 34-14 26-6 20 0 34 4 32 14 28 24 16 16 10 20 6 24 8 34-2 34-12 32-6 20-14 18-22 16-30 24-35 14-38 4-22 6-22-2-22-10-36-12-30-22-24-30-16-18-10-20-4-22-8-30 0-30z';
+
+  const $ = id => document.getElementById(id);
+  const svg = $('world'), foundEl = $('found'), hintText = $('hintText'), soundBtn = $('soundBtn'), fsBtn = $('fsBtn');
+  const layer = id => $(id + 'L'); // the svg groups things are drawn into
+  const pick = a => a[Math.random() * a.length | 0];
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rejig = el => { el.classList.remove('jig'); void el.getBoundingClientRect(); el.classList.add('jig'); };
+
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('mix-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine') {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  // "Hee-hee-hee": quick wobbly notes stepping down.
+  function giggle(base = 880) {
+    if (!soundOn || !actx) return;
+    try {
+      [0, .13, .26, .39].forEach((at, k) => {
+        const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+        const lfo = actx.createOscillator(), lg = actx.createGain();
+        o.type = 'triangle';
+        const f = base * Math.pow(.92, k);
+        o.frequency.setValueAtTime(f * 1.12, t);
+        o.frequency.exponentialRampToValueAtTime(f, t + .09);
+        lfo.frequency.value = 28; lg.gain.value = f * .04;
+        lfo.connect(lg).connect(o.frequency);
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(.16, t + .012);
+        g.gain.exponentialRampToValueAtTime(.001, t + .11);
+        o.connect(g).connect(actx.destination);
+        o.start(t); o.stop(t + .13); lfo.start(t); lfo.stop(t + .13);
+      });
+    } catch {}
+  }
+  const twinkle = () => [1046.5, 1318.5, 1568].forEach((f, k) => tone(f, k * .07, .25, .09));
+  const fanfare = () => [0, 4, 7, 12, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .13, .5, .14));
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  function say(text, rate = .85) {
+    if (!soundOn || !canSpeak) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = rate;
+      u.pitch = 1.2;
+      speechSynthesis.speak(u);
+    } catch {}
+  }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on && canSpeak) { try { speechSynthesis.cancel(); } catch {} }
+    try { localStorage.setItem('mix-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) twinkle(); });
+
+  // Paint going in, stirring, and a rising "pop".
+  function slide(a, b, dur, vol = .14, type = 'sine') {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(a, t);
+      o.frequency.exponentialRampToValueAtTime(b, t + dur);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(.001, t + dur + .06);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .08);
+    } catch {}
+  }
+  const popUp = () => slide(260, 900, .14, .2);
+  const glug = () => slide(190 + Math.random() * 60, 420 + Math.random() * 120, .09, .16);
+  const splosh = () => { slide(900, 160, .22, .2); slide(300, 700, .1, .1, 'triangle'); };
+
+  // ---------- The studio ----------
+  let W = 1000, H = 600, BS = 1, PP = 1;
+  // state: 'pour' (waiting for paint), 'pouring', 'stir', 'reveal', 'party'
+  let state = 'pour', inBowl = [], waiting = null, round = 0, ask = null, drag = null;
+  let level = 0, levelTo = 0, turn = 0, blended = 0, spin = 0, lastStir = 0, stirSound = 0;
+  let papers = [], pots = [], bowl, hand, drops = [], tweens = new Set(), stream = null;
+  const timers = new Set();
+  const later = (f, ms) => { const t = setTimeout(() => { timers.delete(t); f(); }, ms); timers.add(t); };
+  const tween = (ms, step, done) => tweens.add({ t0: performance.now(), ms, step, done });
+
+  // A thing in the studio with a place, a turn and a size.
+  function node(parent, html, x = 0, y = 0, s = 1) {
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.innerHTML = html;
+    parent.appendChild(g);
+    const n = { g, x, y, s, r: 0, tw: null, set() { g.setAttribute('transform', `translate(${n.x.toFixed(1)} ${n.y.toFixed(1)}) rotate(${n.r.toFixed(1)}) scale(${n.s.toFixed(3)})`); return n; } };
+    return n.set();
+  }
+  const easeIO = t => t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
+  // Glide a thing somewhere. lift: how high it hops on the way.
+  function glide(n, to, ms, done, lift = 0) {
+    const from = { x: n.x, y: n.y, r: n.r, s: n.s }, me = n.tw = {};
+    tween(ms, k => {
+      if (n.tw !== me) return;
+      const e = easeIO(k);
+      for (const a in to) n[a] = from[a] + (to[a] - from[a]) * e;
+      const y = n.y;
+      n.y = y - Math.sin(k * Math.PI) * lift;
+      n.set();
+      n.y = y;
+    }, () => { if (n.tw !== me) return; n.tw = null; if (done) done(); });
+  }
+
+  function makePot(id) {
+    const c = PAINTS[id].hex, dark = blend(c, INK, .16);
+    const n = node(layer('pots'), `<g class="tap"><g>
+      <ellipse cx="0" cy="62" rx="58" ry="9" fill="${INK}" opacity=".14" class="shade"/>
+      <path ${S} fill="#fffdf8" d="M-46-40V44q0 18 18 18h56q18 0 18-18V-40z"/>
+      <path fill="${c}" d="M-43.5-16C-30-4-24-20-12-12-4-6-6 10 2 10S8-12 18-14 34-2 43.5-14V44q0 15.5-15.5 15.500h-56q-15.5 0-15.5-15.500z"/>
+      <path d="M-34 0v34" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".55"/>
+      <ellipse ${S} fill="#fffdf8" cy="-42" rx="52" ry="17"/><ellipse ${S} stroke-width="4" fill="${c}" cy="-42" rx="40" ry="10.5"/>
+      <path d="M-26-44q12-5 26-5" fill="none" stroke="${id === 'white' ? '#e6dfee' : '#fff'}" stroke-width="3.5" stroke-linecap="round" opacity=".7"/>
+      ${face(2, 30, 1.35)}
+      <text y="88" text-anchor="middle" font-size="21" fill="${INK}">${id}</text>
+      <rect x="-64" y="-66" width="128" height="164" fill="transparent"/></g></g>`);
+    n.id = id; n.dark = dark;
+    n.g.firstChild.addEventListener('pointerdown', e => grab(e, n));
+    return n;
+  }
+
+  const RX = 150, RY = 56; // the bowl's opening
+  function makeBowl() {
+    const n = node(layer('bowl'), `
+      <ellipse cy="164" rx="112" ry="15" fill="${INK}" opacity=".16"/>
+      <path ${S} fill="#d1499b" d="M-62 144H62l10 18q-72 10-144 0z"/>
+      <ellipse ${S} fill="#d58ab8" rx="${RX + 14}" ry="${RY + 9}"/>
+      <clipPath id="open"><ellipse rx="${RX}" ry="${RY}"/></clipPath>
+      <ellipse rx="${RX}" ry="${RY}" fill="#f3c6de"/>
+      <g clip-path="url(#open)"><g id="paint"><circle id="pa" r="1"/><path id="pb"/><path id="shine" d="M-.72-.3Q-.5-.72 0-.8" fill="none" stroke="#fff" stroke-width=".07" stroke-linecap="round" opacity=".6"/></g><ellipse id="paintEdge" fill="none" stroke="${INK}" stroke-width="3" stroke-opacity=".35"/></g>
+      <ellipse fill="none" stroke="${INK}" stroke-width="4" rx="${RX}" ry="${RY}"/>
+      <g id="spoon" style="display:none"><path d="M0 0 54-172" stroke="${INK}" stroke-width="21" stroke-linecap="round"/><path d="M0 0 54-172" stroke="#e0a45c" stroke-width="11" stroke-linecap="round"/><ellipse id="dip" rx="21" ry="9" stroke="${INK}" stroke-width="3" stroke-opacity=".35"/></g>
+      <path ${S} fill="#fff" d="M-164 3C-160 92-104 150 0 150S160 92 164 3C150 44 84 65 0 65S-150 44-164 3z"/>
+      <path fill="#ff8cc6" d="M-157 32C-142 70-80 91 0 91S142 70 157 32Q153 50 146 64C120 98 66 114 0 114S-120 98-146 64Q-153 50-157 32z"/>
+      ${face(0, 126, 1.6)}
+      <path class="tap" fill="transparent" d="M-172-70H172V20C166 100 100 160 0 160S-166 100-172 20z"/>`);
+    n.g.lastElementChild.addEventListener('pointerdown', touchBowl);
+    return n;
+  }
+
+  function makePaper(m, i) {
+    const f = FRIENDS.find(q => q.id === m.animal), [x, y, w, h] = f.vb.split(' ').map(Number), k = Math.min(116 / w, 82 / h);
+    const place = `scale(${k.toFixed(4)}) translate(${-x - w / 2} ${-y - h / 2})`;
+    const dot = (id, cx) => `<circle cx="${cx}" cy="118" r="9.5" fill="${PAINTS[id].hex}" stroke="${INK}" stroke-width="3"/>`;
+    const n = node(layer('papers'), `<g class="tap"><g class="swing" style="animation-delay:${-i * .7}s">
+      <path fill="${INK}" opacity=".1" d="M-64 8H72V170H-64z"/>
+      <path ${S} stroke-width="4.5" fill="#fffefa" d="M-68 0H68V162H-68z"/>
+      <g transform="translate(0 56)"><g class="animal"><g transform="${place}">${paintAnimal(f)}</g></g></g>
+      <clipPath id="wet${i}"><circle cy="56" r="0"/></clipPath>
+      <g clip-path="url(#wet${i})"><g transform="translate(0 56)"><path d="${SPLAT}" transform="scale(1.95 1.35)" fill="${blend(m.hex, '#ffffff', .62)}"/><g class="animal"><g transform="${place}">${paintAnimal(f, m.hex)}</g></g></g></g>
+      <g class="blank"><text y="136" text-anchor="middle" font-size="30" fill="#c9b8d6">?</text></g>
+      <g class="want" style="display:none"><path d="${SPLAT}" transform="translate(0 119) scale(.42)" fill="${m.hex}" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/></g>
+      <g class="recipe" style="display:none">${dot(m.from[0], -22)}<path d="M-5 118H5M0 113V123" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>${dot(m.from[1], 22)}</g>
+      <text class="word" y="152" text-anchor="middle" font-size="18.5" fill="${INK}" style="display:none">${m.name}</text>
+      <g transform="translate(0 -2)"><rect x="-37" y="-15" width="13" height="30" rx="4" fill="#ffc94d" stroke="${INK}" stroke-width="3.5"/><rect x="24" y="-15" width="13" height="30" rx="4" fill="#ffc94d" stroke="${INK}" stroke-width="3.5"/></g>
+    </g></g>`);
+    Object.assign(n, { m, i, friend: f, done: false });
+    n.q = s => n.g.querySelector(s);
+    n.g.firstChild.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); wake(); idle(true); tapPaper(n); });
+    return n;
+  }
+
+  function layout() {
+    const vw = innerWidth, vh = innerHeight, tall = vh > vw;
+    const k = tall ? Math.min(vw / 560, vh / 980) : Math.min(vw / 1000, vh / 600);
+    W = vw / k; H = vh / k;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const cs = getComputedStyle(document.documentElement);
+    const top = (62 + parseFloat(cs.paddingTop || 0)) / k, foot = parseFloat(cs.paddingBottom || 0) / k;
+    const cx = W / 2, per = tall ? 3 : 6;
+    // Papers on their lines
+    PP = tall ? clamp((H - top) / 900, 1, 1.18) : clamp((H - top) / 560, .92, 1.25);
+    const gap = Math.min(tall ? 200 : 185, (W - 30) / per), lineY = r => top + 24 + r * 192 * PP;
+    papers.forEach((p, i) => {
+      const r = i / per | 0, c = i % per - (per - 1) / 2;
+      p.hx = cx + c * gap; p.hy = lineY(r) + (tall ? 8 : 12) * (1 - (c / (per / 2)) ** 2); p.s = PP;
+      if (!p.tw) { p.x = p.hx; p.y = p.hy; p.set(); }
+    });
+    layer('line').innerHTML = Array.from({ length: 6 / per }, (_, r) => `<path d="M-10 ${lineY(r) - 8}Q${cx} ${lineY(r) + (tall ? 24 : 32)} ${W + 10} ${lineY(r) - 8}" fill="none" stroke="${INK}" stroke-width="4"/>`).join('');
+    const papersEnd = lineY(6 / per - 1) + 172 * PP;
+    // Pots: two on each side of the bowl, or all four in front of it on tall screens
+    const potY = H - foot - (tall ? 118 : 112);
+    const potS = tall ? Math.min(W / 4 / 128, 1.25) : 1.08;
+    pots.forEach((p, i) => {
+      p.hx = tall ? cx + (i - 1.5) * Math.min(W / 4 - 4, 165) : cx + [-1, -1, 1, 1][i] * [Math.min(W * .43, 480), Math.min(W * .29, 320)][+(i === 1 || i === 2)];
+      p.hy = potY; p.hs = potS;
+      if (!p.tw && !p.held && !p.busy) { p.x = p.hx; p.y = p.hy; p.s = potS; p.set(); }
+    });
+    const room = (tall ? potY - 80 * potS : H - foot - 14) - papersEnd;
+    BS = clamp(room / 262, .88, tall ? 1.5 : 1.35);
+    bowl.x = cx; bowl.s = BS;
+    bowl.y = tall ? papersEnd + room / 2 - 40 * BS : H - foot - 14 - 172 * BS;
+    bowl.set();
+    // Wall and table
+    const edge = tall ? bowl.y + 84 * BS : potY - 14;
+    for (const id of ['wall', 'top1', 'top2']) { $(id).setAttribute('width', W); $(id).setAttribute('height', H); }
+    $('top1').setAttribute('y', edge); $('top2').setAttribute('y', edge + 20);
+    $('edge').setAttribute('d', `M-5 ${edge}H${W + 5}`);
+    const spots = [[.07, .62, 1.3, '#ffb3d6'], [.93, .6, 1.5, '#ffd9a8'], [.24, .55, .8, '#cfe6ff'], [.76, .57, .9, '#d6f3cf'], [.5, .5, 1, '#e6d6ff']];
+    $('splats').innerHTML = spots.map(([x, y, s, c], i) => `<path d="${SPLAT}" fill="${c}" transform="translate(${W * x} ${papersEnd + (edge - papersEnd) * (.35 + (i % 2) * .25)}) scale(${s}) rotate(${i * 70})"/>`).join('');
+  }
+
+  function newPapers() {
+    timers.forEach(clearTimeout); timers.clear();
+    layer('papers').innerHTML = '';
+    papers = shuffle(MIXES.slice()).map(makePaper);
+    state = 'pour'; inBowl = []; waiting = null; levelTo = 0; ask = null;
+    foundEl.querySelectorAll('b').forEach(b => { b.className = ''; b.style.background = ''; });
+    layout();
+    papers.forEach((p, i) => { p.y = -240 * PP; p.set(); glide(p, { y: p.hy }, 600 + i * 90); });
+    hintText.textContent = 'Mix two paints';
+    // The first time she finds the colors by herself. After that the animals ask for one.
+    if (round) later(() => askFor(pick(papers)), 1200);
+    round++;
+    idle();
+  }
+
+  function askFor(p) {
+    if (ask) { ask.g.classList.remove('asked'); ask.q('.want').style.display = 'none'; if (!ask.done) ask.q('.blank').style.display = ''; }
+    ask = p;
+    if (!p) return;
+    p.g.classList.add('asked');
+    p.q('.blank').style.display = 'none'; p.q('.want').style.display = '';
+    p.q('.word').style.display = '';
+    hintText.textContent = `Make ${p.m.name}`;
+    say(`Can you make ${p.m.name} for the ${p.friend.label.toLowerCase()}?`);
+  }
+
+  function tapPaper(p) {
+    rejig(p.g.firstChild);
+    popUp();
+    if (state === 'party') { giggle(900); return; }
+    if (p.done) say(`${p.m.name}! ${p.m.from[0]} and ${p.m.from[1]} make ${p.m.name}.`);
+    else if (state !== 'reveal') askFor(p);
+  }
+
+  // ---------- Pouring ----------
+  function choose(n) {
+    if (state === 'party' || n.busy) return;
+    if (state !== 'pour') { waiting = n; if (!n.tw && !n.held) rejig(n.g.firstChild.firstChild); return; }
+    pour(n);
+  }
+  const home = n => glide(n, { x: n.hx, y: n.hy, r: 0, s: n.hs }, 380, () => { n.busy = false; });
+  function pour(n) {
+    state = 'pouring';
+    n.busy = true;
+    layer('pots').appendChild(n.g);
+    const side = n.hx < W / 2 ? -1 : 1, s = Math.min(n.hs, BS), color = PAINTS[n.id].hex;
+    n.g.querySelector('.shade').style.display = 'none';
+    const again = inBowl[0] === n.id, first = !inBowl.length;
+    say(first ? `${n.id}!` : again ? `More ${n.id}!` : `${inBowl[0]} and ${n.id}!`);
+    tone(PAINTS[n.id].note, 0, .3, .14, 'triangle');
+    const px = bowl.x + side * 96 * BS, py = bowl.y - 138 * BS;
+    glide(n, { x: px, y: py, r: -side * 108, s }, 520, () => {
+      const a = n.r * Math.PI / 180, lx = -side * 40 * s, ly = -42 * s;
+      stream = { x: px + lx * Math.cos(a) - ly * Math.sin(a), y: py + lx * Math.sin(a) + ly * Math.cos(a) + 2, color, t0: performance.now(), end: 0 };
+      [0, 130, 260, 390, 520].forEach(t => later(glug, t));
+      later(() => {
+        if (first) inBowl.push(n.id);
+        else if (!again) { inBowl.push(n.id); turn = 0; blended = 0; }
+        levelTo = inBowl.length === 2 ? 1 : .72;
+        splash(bowl.x, bowl.y, color, 7);
+      }, 200);
+      later(() => { stream.end = performance.now(); }, 700);
+      later(() => {
+        home(n);
+        n.g.querySelector('.shade').style.display = '';
+        if (inBowl.length === 2) startStir();
+        else {
+          state = 'pour';
+          hintText.textContent = ask ? `Make ${ask.m.name}` : 'Now add another';
+          if (again) later(() => { if (state === 'pour') say('Now try a different color!'); }, 700);
+          takeWaiting();
+        }
+      }, 860);
+    }, 40);
+    idle();
+  }
+  function takeWaiting() { const w = waiting; waiting = null; if (w) choose(w); }
+
+  // ---------- Stirring ----------
+  function startStir() {
+    state = 'stir'; spin = 0; lastStir = performance.now();
+    $('spoon').style.display = '';
+    hintText.textContent = 'Stir, stir, stir';
+    say('Stir, stir, stir!');
+    idle();
+  }
+  function stirBy(a) { // a: how far around the paint turns
+    turn += a;
+    blended = Math.min(1, blended + a / 11);
+    const now = performance.now();
+    if (now - stirSound > 170) { stirSound = now; slide(240 + blended * 260 + Math.random() * 40, 330 + blended * 300, .12, .07); }
+    if (blended >= 1 && state === 'stir') reveal();
+  }
+  function touchBowl(e) {
+    if (e.button || drag) return;
+    e.preventDefault(); wake(); idle(true);
+    const m = at(e);
+    if (state === 'stir') {
+      drag = { type: 'stir', id: e.pointerId, x: m.x, y: m.y };
+      spin = Math.max(spin, 7); lastStir = performance.now();
+    } else if (state === 'pour') {
+      glug();
+      if (!inBowl.length) { pots.forEach(p => rejig(p.g.firstChild.firstChild)); say('Pick a paint!'); }
+      else { splash(bowl.x, bowl.y, PAINTS[inBowl[0]].hex, 4); say(`${inBowl[0]}! Pick another paint!`); }
+    }
+  }
+
+  function reveal() {
+    state = 'reveal';
+    if (drag && drag.type === 'stir') drag = null;
+    const m = mixOf(...inBowl), p = papers.find(q => q.m === m), again = p.done;
+    $('spoon').style.display = 'none';
+    hintText.textContent = `${m.name[0].toUpperCase() + m.name.slice(1)}!`;
+    say(again ? `${m.name} again!` : `${inBowl[0]} and ${inBowl[1]} make ${m.name}!`);
+    [0, 4, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .09, .4, .14));
+    splash(bowl.x, bowl.y, m.hex, 16);
+    later(() => {
+      // A blob of the new color jumps out of the bowl onto its animal.
+      splosh();
+      const b = node(layer('fly'), `<path d="${SPLAT}" fill="${m.hex}" stroke="${INK}" stroke-width="4.5" stroke-linejoin="round"/>${face(-2, 0, .9)}`, bowl.x, bowl.y, .5 * BS);
+      glide(b, { x: p.hx, y: p.hy + 60 * PP, s: 1.3 * PP, r: 360 }, 800, () => {
+        b.g.remove();
+        splosh();
+        splash(p.hx, p.hy + 60 * PP, m.hex, 10);
+        levelTo = 0;
+        paintPaper(p);
+        later(() => {
+          inBowl = [];
+          if (papers.every(q => q.done)) return party();
+          state = 'pour';
+          hintText.textContent = 'Mix two paints';
+          if (waiting) takeWaiting();
+          else if (!again && round > 1 && (!ask || ask.done)) later(() => { if (state === 'pour' && !inBowl.length && (!ask || ask.done)) askFor(pick(papers.filter(q => !q.done))); }, 900);
+          else if (ask && !ask.done) askFor(ask);
+          idle();
+        }, 750);
+      }, 70);
+    }, 1250);
+  }
+
+  function paintPaper(p) {
+    const first = !p.done;
+    p.done = true;
+    if (ask === p) { p.g.classList.remove('asked'); ask = null; }
+    p.q('.want').style.display = p.q('.blank').style.display = 'none';
+    p.q('.recipe').style.display = p.q('.word').style.display = '';
+    p.g.classList.remove('done'); void p.g.getBoundingClientRect(); p.g.classList.add('done');
+    twinkle();
+    if (!first) return;
+    const c = p.q('clipPath circle');
+    tween(650, k => c.setAttribute('r', easeIO(k) * 125));
+    const b = foundEl.children[papers.filter(q => q.done).length - 1];
+    b.style.background = p.m.hex; b.className = 'got';
+  }
+
+  function party() {
+    state = 'party'; waiting = null;
+    hand.classList.remove('on');
+    hintText.textContent = 'You made every color!';
+    papers.forEach(p => p.g.classList.add('party'));
+    fanfare(); confetti();
+    say('Hooray! You made every color!');
+    papers.forEach((p, i) => later(() => {
+      rejig(p.g.firstChild); splash(p.hx, p.hy + 60 * PP, p.m.hex, 8);
+      tone(523.25 * Math.pow(2, [0, 2, 4, 5, 7, 12][i] / 12), 0, .5, .16, 'triangle');
+      say(p.m.name, 1);
+    }, 3000 + i * 1100));
+    later(() => giggle(900), 9900);
+    later(() => { papers.forEach((p, i) => glide(p, { y: -260 * PP }, 450 + i * 60)); }, 11200);
+    later(newPapers, 12200);
+  }
+
+  // ---------- Touch: tap or drag, both work ----------
+  const at = e => { const r = svg.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; };
+  function grab(e, n) {
+    if (e.button) return;
+    e.preventDefault();
+    wake(); idle(true);
+    if (drag || n.busy) return;
+    if (state !== 'pour') { choose(n); return; }
+    const m = at(e);
+    n.tw = null; n.held = true;
+    layer('pots').appendChild(n.g);
+    drag = { type: 'pot', n, id: e.pointerId, sx: m.x, sy: m.y, dx: n.x - m.x, dy: n.y - m.y, moved: false };
+  }
+  addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const m = at(e);
+    if (drag.type === 'stir') {
+      // Any scribble in the bowl stirs, whatever its direction.
+      const d = Math.hypot(m.x - drag.x, m.y - drag.y);
+      drag.x = m.x; drag.y = m.y; lastStir = performance.now(); spin = 0;
+      if (state === 'stir') stirBy(Math.min(.6, d / (110 * BS)));
+      return;
+    }
+    if (Math.hypot(m.x - drag.sx, m.y - drag.sy) > 16) drag.moved = true;
+    drag.n.x = m.x + drag.dx; drag.n.y = m.y + drag.dy; drag.n.set();
+  });
+  function release(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    idle();
+    if (d.type === 'stir') { spin = Math.max(spin, 5); return; }
+    d.n.held = false;
+    // A tap pours. A drag pours when it lets go near the bowl, and goes home otherwise.
+    const near = Math.abs(d.n.x - bowl.x) < 230 * BS && d.n.y > bowl.y - 260 * BS && d.n.y < bowl.y + 170 * BS;
+    if (e.type === 'pointerup' && state === 'pour' && (!d.moved || near)) pour(d.n);
+    else home(d.n);
+  }
+  addEventListener('pointerup', release);
+  addEventListener('pointercancel', release);
+
+  // ---------- Drops ----------
+  function splash(x, y, color, n) {
+    for (let i = 0; i < n; i++) {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      el.setAttribute('r', 5 + Math.random() * 8); el.setAttribute('fill', color);
+      el.setAttribute('stroke', INK); el.setAttribute('stroke-width', 3);
+      layer('fly').appendChild(el);
+      drops.push({ el, x: x + (Math.random() - .5) * 90, y, vx: (Math.random() - .5) * 420, vy: -240 - Math.random() * 260, floor: y + 30 });
+    }
+  }
+
+  // The second paint as two curling arms. The more it is stirred, the tighter they curl.
+  function arms(twist) {
+    let d = '';
+    for (const off of [0, Math.PI]) {
+      const pts = [], N = 22;
+      const p = (r, a) => pts.push(`${(r * Math.cos(a)).toFixed(3)} ${(r * Math.sin(a)).toFixed(3)}`);
+      const bend = r => off + twist * .35 + twist * .75 * (1 - r) + Math.sin(r * 9) * .16;
+      for (let i = 0; i <= N; i++) p(i / N, bend(i / N));
+      for (let i = 1; i <= 10; i++) p(1, bend(1) + i / 10 * 1.57);
+      for (let i = N; i >= 0; i--) p(i / N, bend(i / N) + 1.57);
+      d += `M${pts.join('L')}z`;
+    }
+    return d;
+  }
+  function drawPaint() {
+    const p = $('paint'), e = $('paintEdge');
+    const show = level > .02;
+    p.style.display = e.style.display = show ? '' : 'none';
+    if (!show) return;
+    const rx = RX * (.55 + .43 * level), ry = RY * (.55 + .43 * level), y = (1 - level) * 34;
+    p.setAttribute('transform', `translate(0 ${y.toFixed(1)}) scale(${rx.toFixed(1)} ${ry.toFixed(1)})`);
+    e.setAttribute('rx', rx); e.setAttribute('ry', ry); e.setAttribute('cy', y);
+    if (!inBowl.length) return;
+    const two = inBowl.length === 2, k = two ? blended ** 1.6 : 0, to = two ? mixOf(...inBowl).hex : '';
+    const a = PAINTS[inBowl[0]].hex, ca = two ? blend(a, to, k) : a;
+    $('pa').setAttribute('fill', ca);
+    $('pb').style.display = two && blended < 1 ? '' : 'none';
+    if (two) {
+      const cb = blend(PAINTS[inBowl[1]].hex, to, k);
+      $('pb').setAttribute('fill', cb);
+      $('pb').setAttribute('d', arms(turn));
+      $('dip').setAttribute('fill', blend(ca, cb, .5));
+    }
+  }
+
+  let lastT = performance.now(), streamEl = null;
+  function frame(t) {
+    const dt = Math.min(.05, (t - lastT) / 1000);
+    lastT = t;
+    for (const w of [...tweens]) {
+      const k = clamp((t - w.t0) / w.ms, 0, 1);
+      w.step(k);
+      if (k === 1) { tweens.delete(w); if (w.done) w.done(); }
+    }
+    if (state === 'stir') {
+      // Nobody stirring? The spoon starts by itself, so the game never gets stuck.
+      if (t - lastStir > 2600 && !(drag && drag.type === 'stir')) spin = Math.max(spin, 3.2);
+      if (spin > .05) { stirBy(spin * dt); spin *= Math.pow(.32, dt); }
+      let sx = Math.cos(turn) * RX * .5, sy = Math.sin(turn) * RY * .5;
+      if (drag && drag.type === 'stir') {
+        sx = (drag.x - bowl.x) / BS; sy = (drag.y - bowl.y) / BS;
+        const r = Math.hypot(sx / (RX * .72), sy / (RY * .66));
+        if (r > 1) { sx /= r; sy /= r; }
+      }
+      $('spoon').setAttribute('transform', `translate(${sx.toFixed(1)} ${sy.toFixed(1)})`);
+    }
+    level += (levelTo - level) * Math.min(1, dt * 6);
+    drawPaint();
+    if (stream) {
+      if (!streamEl) { streamEl = document.createElementNS('http://www.w3.org/2000/svg', 'g'); layer('fly').appendChild(streamEl); }
+      const y1 = bowl.y + 12, fall = y1 - stream.y;
+      const a = stream.y + fall * (stream.end ? clamp((t - stream.end) / 160, 0, 1) : 0), b = stream.y + fall * clamp((t - stream.t0) / 180, 0, 1);
+      const line = (w, c) => `<path d="M${stream.x} ${a}V${b}" stroke="${c}" stroke-width="${w * BS}" stroke-linecap="round"/>`;
+      streamEl.innerHTML = line(27, INK) + line(18, stream.color);
+      if (stream.end && t - stream.end > 160) { stream = null; streamEl.remove(); streamEl = null; }
+    }
+    drops = drops.filter(d => {
+      d.vy += 1100 * dt; d.x += d.vx * dt; d.y += d.vy * dt;
+      if (d.y > d.floor && d.vy > 0) { d.el.remove(); return false; }
+      d.el.setAttribute('transform', `translate(${d.x.toFixed(1)} ${d.y.toFixed(1)})`);
+      return true;
+    });
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- A little help ----------
+  // The next useful paint: for the color an animal asked for, or for one that isn't made yet.
+  function nextPot() {
+    const left = papers.filter(p => !p.done), goal = ask && !ask.done ? [ask] : left;
+    const fits = p => !inBowl.length || p.m.from.includes(inBowl[0]);
+    const p = goal.find(fits) || left.find(fits);
+    const id = p ? p.m.from.find(c => c !== inBowl[0]) : Object.keys(PAINTS).find(c => c !== inBowl[0]);
+    return pots.find(q => q.id === id);
+  }
+  // If nobody plays for a while, a hand points at what to do next. The voice helps twice, then rests.
+  let idleT = 0, nags = 0;
+  function idle(touched) {
+    if (touched) nags = 0;
+    clearTimeout(idleT);
+    hand.classList.remove('on');
+    idleT = setTimeout(() => {
+      if (state === 'pour' && !drag && !document.hidden) {
+        const n = nextPot();
+        rejig(n.g.firstChild.firstChild);
+        hand.setAttribute('transform', `translate(${n.hx} ${n.hy + 14})`); hand.classList.add('on');
+        if (nags++ < 2) say(ask ? `Can you make ${ask.m.name}? Try ${n.id}!` : inBowl.length ? `Now add ${n.id}!` : 'Pick a paint!');
+      }
+      idleT = setTimeout(idle, 5000);
+    }, 7000);
+  }
+
+  // ---------- Keyboard: R, Y, B and W pick a paint, any other key does the next job ----------
+  let keyT = 0;
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('button, a')) return;
+    if (e.key === 'Tab' || e.key === 'Escape' || /^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    wake(); idle(true);
+    const now = performance.now();
+    if (drag || now - keyT < 180) return;
+    keyT = now;
+    if (state === 'stir') { spin = Math.min(12, spin + 6); lastStir = now; return; }
+    const n = pots.find(p => PAINTS[p.id].key === e.key.toLowerCase());
+    if (n) choose(n);
+    else if (state === 'pour') choose(nextPot());
+  });
+
+  // ---------- Confetti ----------
+  const cv = document.getElementById('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 120; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+  foundEl.innerHTML = MIXES.map(() => '<b></b>').join('');
+  hand = $('hand');
+  bowl = makeBowl();
+  pots = Object.keys(PAINTS).map(makePot);
+  newPapers();
+  addEventListener('resize', layout);
+  requestAnimationFrame(frame);
+  window.__mix = { MIXES, get: () => ({ state, inBowl, papers, pots, bowl, ask, blended, W, H }) };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>

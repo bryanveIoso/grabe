@@ -1,0 +1,790 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Block Tower · Stack them up, knock them down</title>
+<meta name="description" content="A stacking game for little ones: pile the blocks from biggest to littlest, then roll the ball and knock the tower down!">
+<meta name="theme-color" content="#ffefd2">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg stroke='%232d2440' stroke-width='3'%3E%3Crect x='4' y='41' width='56' height='19' rx='4' fill='%23ff6b70'/%3E%3Crect x='12' y='23' width='40' height='18' rx='4' fill='%23ffd43b'/%3E%3Crect x='21' y='6' width='22' height='17' rx='4' fill='%2356a8f2'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/blocks/apple-touch-icon.png">
+<link rel="manifest" href="/blocks/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Block Tower">
+<meta name="application-name" content="Block Tower">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/blocks/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/blocks/">
+<meta property="og:title" content="Block Tower · Stack them up, knock them down">
+<meta property="og:description" content="A stacking game for little ones: pile the blocks from biggest to littlest, then roll the ball and knock the tower down!">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&display=swap">
+<style>
+/* Drag the blocks onto the pile from biggest to littlest. The dotted outline shows the size that
+   comes next. When the tower is done an animal climbs on top; then roll the ball and knock it down.
+   Everything in the room is one SVG drawn in screen pixels, placed by layout() and moved by frame(). */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --rim: #c98b52;
+  --rim-dark: #96602c;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  background: linear-gradient(#ffe9c7 50%, #e9bd86 50%);
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+[hidden] { display: none !important; }
+
+.top {
+  position: absolute; z-index: 6; inset: 0 0 auto;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px;
+  padding: max(12px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px));
+  pointer-events: none;
+}
+.top > * { pointer-events: auto; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 16px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+}
+
+/* ---------- The playroom ---------- */
+#room { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.block, .ball { cursor: grab; }
+.held { cursor: grabbing; }
+.block .glad, .whee .open { display: none; }
+.whee .glad { display: inline; }
+.blink { transform-box: fill-box; transform-origin: center; animation: blink 4.2s infinite; animation-delay: var(--d, 0s); }
+@keyframes blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(.1); } }
+#ghost rect { animation: glow 1.5s ease-in-out infinite; }
+@keyframes glow { 50% { fill-opacity: .8; } }
+
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+.sr { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .blink, #ghost rect { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <p class="hint"><i aria-hidden="true">B</i><span id="hintText">Big ones first!</span></p>
+  <div class="controls">
+    <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+      <span>All games</span>
+    </a>
+    <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+        <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+      </svg>
+      <span>Sound on</span>
+    </button>
+    <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+        <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+      </svg>
+      <span>Full screen</span>
+    </button>
+  </div>
+</header>
+
+<main aria-label="Block tower">
+  <svg id="room" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Blocks to stack from biggest to littlest">
+    <g id="back"></g><g id="ghost"></g><g id="pile"></g><g id="balls"></g><g id="loose"></g><g id="pal"></g>
+  </svg>
+</main>
+<canvas id="confetti" aria-hidden="true"></canvas>
+<p class="sr" id="live" aria-live="polite"></p>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const hintText = $('hintText'), live = $('live'), soundBtn = $('soundBtn'), fsBtn = $('fsBtn');
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = a => a[Math.random() * a.length | 0];
+  const cap = s => s[0].toUpperCase() + s.slice(1);
+
+  // ---------- The animals ----------
+  // Drawn like the Coloring pictures.
+  const FRIENDS = [
+    {"id":"turtle","name":"turtle","vb":"171 290 511 256","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#5fd3b0\" d=\"M240 452 196 448q-8 4 0 10l46 16z\"/><path fill=\"#46b996\" d=\"M268 462c-34 4-66 24-84 46-8 12 4 22 18 16 30-12 62-28 86-46z\"/><path fill=\"#46b996\" d=\"M500 460c30-4 62 6 88 26 10 8 2 20-10 16-30-8-58-18-82-30z\"/><path fill=\"#5fd3b0\" d=\"M478 456c14-24 32-46 48-60-10-50 24-98 76-96 52 2 78 52 68 92-8 34-40 56-74 58-22 2-40-4-56-14-14 10-30 20-44 30z\"/><path fill=\"#ffe28a\" d=\"M222 446q153 52 306 0q14 22-6 32q-147 46-294 0q-20-10-6-32z\"/><path fill=\"#ff9f43\" d=\"M222 446c0-140 306-140 306 0q-153 40-306 0z\"/><path fill=\"#ffd43b\" d=\"M338 340h76l32 46-28 46h-84l-28-46z\"/><path fill=\"#ffd43b\" d=\"M296 356 324 386 300 434q-28-2-56-10c2-30 22-56 52-68z\"/><path fill=\"#ffd43b\" d=\"M454 356 426 386 450 434q28-2 56-10c-2-30-22-56-52-68z\"/><path fill=\"#5fd3b0\" d=\"M452 466c40-10 96 14 126 50 10 12-2 24-16 18-36-12-76-24-108-40z\"/><ellipse fill=\"#ff8fab\" cx=\"600\" cy=\"398\" rx=\"17\" ry=\"10\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"626\" cy=\"362\" rx=\"14\" ry=\"17\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"631\" cy=\"355\" r=\"5.5\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"622\" cy=\"370\" r=\"2.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M636 398q14 12 28-2\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"664\" cy=\"368\" r=\"2.6\"/></g>"},
+    {"id":"brachiosaurus","name":"brachiosaurus","vb":"55 90 618 468","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#58b86a\" d=\"M282 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#58b86a\" d=\"M452 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M436 372c34-60 66-136 80-206h58c-6 86-36 172-80 252z\"/><path fill=\"#7ed957\" d=\"M505 160c-5-40 25-60 60-56 20-8 45-4 55 8 30 4 48 24 42 44-6 20-42 28-82 26-35 0-68-2-75-22z\"/><path fill=\"#7ed957\" d=\"M262 398c-70 10-122 40-192 72-10 6-4 18 8 14 72-14 142-24 202-34z\"/><ellipse fill=\"#7ed957\" cx=\"380\" cy=\"410\" rx=\"136\" ry=\"82\"/><path fill=\"#7ed957\" d=\"M300 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M440 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M314 548v-10M325 548v-10M336 548v-10M454 548v-10M465 548v-10M476 548v-10\"/><circle fill=\"#4fae4a\" cx=\"342\" cy=\"368\" r=\"17\"/><circle fill=\"#4fae4a\" cx=\"396\" cy=\"352\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"296\" cy=\"398\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"430\" cy=\"384\" r=\"10\"/><ellipse fill=\"#ff8fab\" cx=\"594\" cy=\"160\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"604\" cy=\"132\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"608\" cy=\"127\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M622 160q12 8 24-4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"650\" cy=\"134\" r=\"2.6\"/></g>"},
+    {"id":"triceratops","name":"triceratops","vb":"79 209 589 349","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e88f2e\" d=\"M286 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#e88f2e\" d=\"M466 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M252 398c-70 12-120 40-160 70-8 8 2 18 12 12 46-16 106-26 166-36z\"/><ellipse fill=\"#ffab4c\" cx=\"372\" cy=\"402\" rx=\"146\" ry=\"88\"/><path fill=\"#b48cf2\" d=\"M620 330A21 21 0 0 1 609 373A21 21 0 0 1 580 406A21 21 0 0 1 539 421A21 21 0 0 1 495 416A21 21 0 0 1 459 391A21 21 0 0 1 439 352A21 21 0 0 1 439 308A21 21 0 0 1 459 269A21 21 0 0 1 495 244A21 21 0 0 1 539 239A21 21 0 0 1 580 254A21 21 0 0 1 609 287A21 21 0 0 1 620 330z\"/><circle fill=\"#ffd84d\" cx=\"464\" cy=\"320\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"480\" cy=\"284\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"512\" cy=\"264\" r=\"11\"/><path fill=\"#fff6dc\" d=\"M506 318c4-30 18-56 42-78-2 30-6 56-14 82z\"/><path fill=\"#fff6dc\" d=\"M538 322c10-32 28-60 54-82-4 30-12 60-24 88z\"/><path fill=\"#ffab4c\" d=\"M480 330c20-30 80-30 110 0 25 20 50 45 65 70 10 20-5 40-30 38-35-2-85-8-115-28-25-18-40-55-30-80z\"/><path fill=\"#fff6dc\" d=\"M620 372c4-18 12-30 26-40 0 18-2 32-8 46z\"/><path fill=\"#ffab4c\" d=\"M304 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M464 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M318 548v-10M330 548v-10M342 548v-10M478 548v-10M490 548v-10M502 548v-10\"/><circle fill=\"#e07b12\" cx=\"330\" cy=\"356\" r=\"16\"/><circle fill=\"#e07b12\" cx=\"384\" cy=\"342\" r=\"11\"/><circle fill=\"#e07b12\" cx=\"280\" cy=\"392\" r=\"12\"/><circle fill=\"#e07b12\" cx=\"400\" cy=\"384\" r=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"574\" cy=\"398\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"362\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"357\" r=\"4.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M600 412q14 9 28 0\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"644\" cy=\"398\" r=\"2.6\"/></g>"},
+    {"id":"stegosaurus","name":"stegosaurus","vb":"49 235 634 323","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#ffb3c4\" d=\"M252 381 231 365 201 374 208 405 232 415z\"/><path fill=\"#ff7a9c\" d=\"M289 342 272 312 233 305 227 344 249 370z\"/><path fill=\"#ffb3c4\" d=\"M348 321 345 280 307 253 281 291 293 331z\"/><path fill=\"#ff7a9c\" d=\"M417 323 429 283 403 245 365 272 362 313z\"/><path fill=\"#ffb3c4\" d=\"M476 349 497 322 488 284 450 293 435 323z\"/><path fill=\"#ff7a9c\" d=\"M520 393 543 381 547 349 517 343 497 360z\"/><path fill=\"#fff6dc\" d=\"M96 404 76 360l40 34z\"/><path fill=\"#fff6dc\" d=\"M132 412l-8-50 32 42z\"/><path fill=\"#5f9ae6\" d=\"M262 430h44v96q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#5f9ae6\" d=\"M488 430h44v96q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#7fb7ff\" d=\"M232 418c-60 0-110-8-162-24-12-4-16 12-4 18 54 28 114 42 176 46z\"/><path fill=\"#7fb7ff\" d=\"M520 398c40 0 70 10 92 22l-12 36c-20-4-40-6-70-4z\"/><path fill=\"#7fb7ff\" d=\"M210 460c-10-130 120-160 210-145 80 15 140 65 140 145z\"/><path fill=\"#7fb7ff\" d=\"M585 405c25-15 65-10 83 10 12 15 0 35-20 37-28 4-53-2-63-12-10-10-10-25 0-35z\"/><path fill=\"#7fb7ff\" d=\"M282 446h52v90q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"#7fb7ff\" d=\"M470 446h52v90q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M296 548v-10M308 548v-10M320 548v-10M484 548v-10M496 548v-10M508 548v-10\"/><circle fill=\"#4f8ee8\" cx=\"330\" cy=\"380\" r=\"15\"/><circle fill=\"#4f8ee8\" cx=\"400\" cy=\"360\" r=\"11\"/><circle fill=\"#4f8ee8\" cx=\"460\" cy=\"400\" r=\"13\"/><circle fill=\"#4f8ee8\" cx=\"270\" cy=\"420\" r=\"10\"/><ellipse fill=\"#ff8fab\" cx=\"630\" cy=\"438\" rx=\"10\" ry=\"6\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"628\" cy=\"418\" rx=\"7\" ry=\"9\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"631\" cy=\"414\" r=\"3\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M646 440q8 6 16-2\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"662\" cy=\"420\" r=\"2.2\"/></g>"},
+    {"id":"dolphin","name":"dolphin","vb":"216 126 446 344","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#5aa9e6\" d=\"M378 198c7-33 22-53 50-64 0 21 4 38 18 50z\"/><path fill=\"#7fc4f5\" d=\"M296 366c-36 2-60 18-70 40 24-10 46-10 62-16-2 20 2 40 14 56 8-24 10-48 4-76z\"/><path fill=\"#7fc4f5\" d=\"M640 236c-14-8-32-10-50-10-10-8-20-14-30-16-20-40-90-50-140-30-70 30-120 100-140 180l20 10c20-60 70-100 130-108 50-6 90-4 130-10 30-2 60-4 80-16z\"/><path fill=\"#e6f6ff\" d=\"M290 366C318 292 370 238 434 228c54-8 110 2 162 4l4 15c-40 5-120 9-170 15-60 8-110 48-130 108z\"/><path fill=\"#5aa9e6\" d=\"M432 260c8 27 0 47-18 60 36-6 54-28 54-62z\"/><ellipse fill=\"#ff8fab\" cx=\"528\" cy=\"222\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"550\" cy=\"200\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"554\" cy=\"195\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M570 234q30 8 62 2\"/></g>"},
+    {"id":"monkey","name":"monkey","vb":"252 117 306 472","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#b9824f\" d=\"M466 436c70 0 94-50 76-90-12-26-46-24-48 0-1 12 14 16 18 6 2-8 14-6 16 6 10 34-14 62-62 62z\"/><ellipse fill=\"#b9824f\" cx=\"400\" cy=\"400\" rx=\"82\" ry=\"90\"/><ellipse fill=\"#f6d7b0\" cx=\"400\" cy=\"416\" rx=\"50\" ry=\"58\"/><path fill=\"#b9824f\" d=\"M344 470c-6 40-8 70-4 90h44c0-24 2-50 8-80zM456 470c6 40 8 70 4 90h-44c0-24-2-50-8-80z\"/><ellipse fill=\"#f6d7b0\" cx=\"352\" cy=\"562\" rx=\"30\" ry=\"16\"/><ellipse fill=\"#f6d7b0\" cx=\"448\" cy=\"562\" rx=\"30\" ry=\"16\"/><path fill=\"#b9824f\" d=\"M334 352c-34 30-46 80-42 122h30c-2-34 6-70 30-96zM466 352c34 30 46 80 42 122h-30c2-34-6-70-30-96z\"/><circle fill=\"#f6d7b0\" cx=\"307\" cy=\"480\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"493\" cy=\"480\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"300\" cy=\"226\" r=\"38\"/><circle fill=\"#b9824f\" cx=\"500\" cy=\"226\" r=\"38\"/><circle fill=\"#f6d7b0\" cx=\"300\" cy=\"226\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"500\" cy=\"226\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"400\" cy=\"236\" r=\"96\"/><path fill=\"#f6d7b0\" d=\"M400 196c36-34 84-14 72 30 20 34 2 84-72 86-74-2-92-52-72-86-12-44 36-64 72-30z\"/><ellipse fill=\"#ff8fab\" cx=\"350\" cy=\"276\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#ff8fab\" cx=\"450\" cy=\"276\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"372\" cy=\"234\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"376\" cy=\"229\" r=\"4\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"428\" cy=\"234\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"432\" cy=\"229\" r=\"4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"392\" cy=\"262\" r=\"3\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"408\" cy=\"262\" r=\"3\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M376 280q24 20 48 0\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M392 140q8-18 22-12\"/></g>"},
+    {"id":"bear","name":"bear","vb":"233 120 333 450","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><ellipse fill=\"#c48a5a\" cx=\"400\" cy=\"430\" rx=\"112\" ry=\"106\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"450\" rx=\"66\" ry=\"66\"/><ellipse fill=\"#c48a5a\" cx=\"298\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(24 298 420)\"/><ellipse fill=\"#c48a5a\" cx=\"502\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(-24 502 420)\"/><path fill=\"#ffb938\" d=\"M352 444c0-16 96-16 96 0 18 20 20 70-6 92-24 14-60 14-84 0-26-22-24-72-6-92z\"/><path fill=\"#ffd84d\" d=\"M352 444c0-16 96-16 96 0l-2 14c-8 6-12 2-14 14-4 10-14 8-14-2-2-8-12-8-16 0-4 14-16 14-18 2-2-10-10-12-18-6-8 4-12-6-14-22z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M372 508h56\"/><ellipse fill=\"#c48a5a\" cx=\"326\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#c48a5a\" cx=\"474\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#f3d2a8\" cx=\"326\" cy=\"532\" rx=\"22\" ry=\"15\"/><ellipse fill=\"#f3d2a8\" cx=\"474\" cy=\"532\" rx=\"22\" ry=\"15\"/><circle fill=\"#c48a5a\" cx=\"318\" cy=\"168\" r=\"38\"/><circle fill=\"#c48a5a\" cx=\"482\" cy=\"168\" r=\"38\"/><circle fill=\"#f3d2a8\" cx=\"318\" cy=\"168\" r=\"19\"/><circle fill=\"#f3d2a8\" cx=\"482\" cy=\"168\" r=\"19\"/><circle fill=\"#c48a5a\" cx=\"400\" cy=\"240\" r=\"100\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"282\" rx=\"50\" ry=\"38\"/><ellipse fill=\"#2d2440\" cx=\"400\" cy=\"266\" rx=\"18\" ry=\"12\"/><ellipse fill=\"#ff8fab\" cx=\"334\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"466\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"362\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"366\" cy=\"221\" r=\"4\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"438\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"442\" cy=\"221\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M400 278v12M380 296q20 16 40 0\"/></g>"},
+    {"id":"parasaurolophus","name":"parasaurolophus","vb":"45 166 605 384","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e8b84d\" d=\"M300 430h40v96q0 12-12 12h-18q-12 0-10-12z\"/><path fill=\"#e8b84d\" d=\"M476 420c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z\"/><path fill=\"#ffd166\" d=\"M250 380c-70 0-130 20-190 60-10 8-2 20 10 16 60-16 130-26 190-26z\"/><path fill=\"#ffd166\" d=\"M440 380c30-40 50-80 60-110l50 10c-10 50-30 100-60 140z\"/><path fill=\"#ff7a9c\" d=\"M504 238c-30-36-70-56-112-62-16-2-20 18-6 22 44 4 84 26 112 62z\"/><path fill=\"#ffd166\" d=\"M490 270c-5-35 25-55 55-50 25 5 45 20 65 30 30 10 40 32 22 42-22 8-62 8-92 6-30-2-48-8-50-28z\"/><ellipse fill=\"#ffd166\" cx=\"360\" cy=\"400\" rx=\"136\" ry=\"82\"/><path fill=\"#f4a23c\" d=\"M300 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#f4a23c\" d=\"M360 318c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#f4a23c\" d=\"M420 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#ffd166\" d=\"M276 430h72v98q0 12-12 12h-48q-12 0-12-12z\"/><path fill=\"#ffd166\" d=\"M456 436c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M294 540v-10M312 540v-10M330 540v-10\"/><ellipse fill=\"#ff8fab\" cx=\"568\" cy=\"276\" rx=\"12\" ry=\"7\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"560\" cy=\"246\" rx=\"9\" ry=\"11\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"563\" cy=\"242\" r=\"3.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M596 284q16 6 30-4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"632\" cy=\"268\" r=\"2.6\"/></g>"},
+    {"id":"whale","name":"whale","vb":"44 90 616 411","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#bfeaff\" d=\"M422 208c-4-34-18-54-40-64 16-12 32-2 44 12 0-26 8-46 20-56 10 16 8 36 2 56 14-16 32-20 46-12-20 10-36 28-44 64z\"/><path fill=\"#6c8cff\" d=\"M200 362c-46-8-74-50-82-100l24-6c8 42 30 68 66 76z\"/><path fill=\"#6c8cff\" d=\"M124 266c-30-10-58-32-70-62 32 2 54 14 70 28 0-30 10-52 34-68 6 30 2 62-14 102z\"/><path fill=\"#6c8cff\" d=\"M170 330c20-90 130-130 250-125 140 5 230 65 230 145 0 70-70 105-180 105-120 0-220-25-270-55-20-15-32-40-30-70z\"/><path fill=\"#dfe7ff\" d=\"M236 410c84-8 184-4 264-5 70 0 120-12 148-36-8 50-68 86-178 86-110 0-190-18-234-45z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M300 428q100 14 200 10M380 444q60 6 120 2\"/><path fill=\"#5470e0\" d=\"M400 410c-10 40-40 70-70 80 40 5 80-10 100-50z\"/><ellipse fill=\"#ff8fab\" cx=\"576\" cy=\"366\" rx=\"15\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"566\" cy=\"328\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"570\" cy=\"323\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M590 384q30 12 56-6\"/></g>"},
+    {"id":"elephant","name":"elephant","vb":"162 202 528 356","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#9aa6c2\" d=\"M240 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#9aa6c2\" d=\"M420 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M214 360c-20 10-30 30-34 56l8 2c4-20 12-36 28-46z\"/><path fill=\"#b8c2d9\" d=\"M176 410c-6 8-6 20 2 26 8-4 12-14 10-24z\"/><ellipse fill=\"#b8c2d9\" cx=\"350\" cy=\"380\" rx=\"148\" ry=\"104\"/><path fill=\"#b8c2d9\" d=\"M262 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M402 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M276 548v-10M290 548v-10M304 548v-10M416 548v-10M430 548v-10M444 548v-10\"/><path fill=\"#b8c2d9\" d=\"M600 320c26 30 34 70 32 110 0 22 22 30 34 14l14 10c-14 34-70 32-72-18-2-36-8-60-36-84z\"/><circle fill=\"#b8c2d9\" cx=\"540\" cy=\"296\" r=\"84\"/><path fill=\"#fffaf0\" d=\"M584 352c14 16 32 18 46 10-18-2-30-10-38-20z\"/><path fill=\"#b8c2d9\" d=\"M490 230c-50-20-100 10-100 70s50 100 100 80c30-12 40-50 36-80-4-34-10-60-36-70z\"/><path fill=\"#ffc4d0\" d=\"M488 256c-30-10-64 10-64 46s32 62 62 50c18-8 24-32 22-50-2-22-4-40-20-46z\"/><ellipse fill=\"#ff8fab\" cx=\"576\" cy=\"320\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"282\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"277\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M556 340q12 10 26 4\"/></g>"}
+  ];
+  for (const f of FRIENDS) { const [, , w, h] = f.vb.split(' '); f.ratio = w / h; }
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('blocks-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine') {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  function noise(at, dur, vol, freq) {
+    if (!soundOn || !actx) return;
+    try {
+      const len = actx.sampleRate * dur | 0, buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.6);
+      const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+      src.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = .8; g.gain.value = vol;
+      src.connect(f).connect(g).connect(actx.destination);
+      src.start(actx.currentTime + at);
+    } catch {}
+  }
+  const chime = k => [0, 4, 7].forEach((s, j) => tone(440 * Math.pow(2, ([0, 2, 4, 5, 7, 9][k % 6] + s) / 12), j * .07, .35, .13));
+  const boing = () => { tone(260, 0, .18, .12, 'triangle'); tone(200, .12, .25, .12, 'triangle'); };
+  const thunk = k => { tone(150 * k, 0, .14, .3, 'triangle'); noise(0, .07, .35, 700 * k); };
+  const fanfare = () => [0, 4, 7, 12, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .13, .5, .12));
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  function say(text, rate = .85) {
+    live.textContent = text;
+    if (!soundOn || !canSpeak) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = rate;
+      u.pitch = 1.2;
+      speechSynthesis.speak(u);
+    } catch {}
+  }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on && canSpeak) { try { speechSynthesis.cancel(); } catch {} }
+    try { localStorage.setItem('blocks-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) chime(0); });
+
+  // ---------- Drawings ----------
+  const INK = '#2d2440';
+  const COLORS = [ // main, dark, light
+    ['#ff6b70', '#d63c45', '#ffc9c7'], ['#ffa24a', '#dd7414', '#ffe0ba'], ['#ffd43b', '#e3a600', '#fff2b8'],
+    ['#5fcf74', '#2f9c4b', '#cdf4d2'], ['#56a8f2', '#2676c8', '#cbe5ff'], ['#ad84f5', '#7a4fcc', '#e6d9ff'], ['#ff94ca', '#e0569b', '#ffdcee'],
+  ];
+
+  // A smiling face, drawn around 0,0 to fit in a height of h. It has closed, happy eyes for the big tumble.
+  function face(h) {
+    const k = h / 60, n = v => (v * k).toFixed(1), d = (Math.random() * -4).toFixed(1);
+    return `<g stroke-linecap="round" fill="none"><g class="open"><g class="blink" style="--d:${d}s" fill="${INK}"><ellipse cx="${n(-17)}" cy="${n(-5)}" rx="${n(5)}" ry="${n(6.5)}"/><ellipse cx="${n(17)}" cy="${n(-5)}" rx="${n(5)}" ry="${n(6.5)}"/>
+      <circle cx="${n(-15.2)}" cy="${n(-7.6)}" r="${n(2)}" fill="#fff"/><circle cx="${n(18.8)}" cy="${n(-7.6)}" r="${n(2)}" fill="#fff"/></g>
+      <path d="M${n(-8)} ${n(5)}q${n(8)} ${n(9)} ${n(16)} 0" stroke="${INK}" stroke-width="${n(4)}"/></g>
+      <g class="glad"><path d="M${n(-23)} ${n(-3)}q${n(6)} ${n(-9)} ${n(12)} 0M${n(11)} ${n(-3)}q${n(6)} ${n(-9)} ${n(12)} 0" stroke="${INK}" stroke-width="${n(4)}"/>
+      <path d="M${n(-9)} ${n(4)}h${n(18)}q${n(-1)} ${n(14)} ${n(-9)} ${n(14)}t${n(-9)} ${n(-14)}z" fill="#a8324a" stroke="${INK}" stroke-width="${n(3)}" stroke-linejoin="round"/></g>
+      <ellipse cx="${n(-29)}" cy="${n(6)}" rx="${n(5.5)}" ry="${n(3.6)}" fill="#ff8fab"/><ellipse cx="${n(29)}" cy="${n(6)}" rx="${n(5.5)}" ry="${n(3.6)}" fill="#ff8fab"/></g>`;
+  }
+
+  // Each kind of tower draws one w by h block around 0,0. Rounds take turns with them.
+  const KINDS = [
+    { name: 'block', draw(w, h, [c, d], s) {
+      const e = Math.min(h * .13, w * .09);
+      return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${h * .18}" fill="${c}" stroke="${INK}" stroke-width="${s}"/>
+        <path d="M${-w / 2 + h * .2} ${h / 2 - e * .55}H${w / 2 - h * .2}" stroke="${d}" stroke-width="${e * .6}" stroke-linecap="round"/>
+        <rect x="${-w / 2 + e}" y="${-h / 2 + e}" width="${w - 2 * e}" height="${h - 2.3 * e}" rx="${h * .12}" fill="#fffdf8" stroke="${d}" stroke-width="${s * .6}"/>`;
+    } },
+    { name: 'present', draw(w, h, [c, d, l], s) {
+      const r = Math.min(w * .1, h * .3), lid = h * .26, x = w * .36;
+      const ribbon = X => `<rect x="${X - r / 2}" y="${-h / 2}" width="${r}" height="${h}" fill="${l}" stroke="${INK}" stroke-width="${s * .7}"/>`;
+      return `<rect x="${-w / 2 + s}" y="${-h / 2}" width="${w - 2 * s}" height="${h}" rx="${h * .08}" fill="${c}" stroke="${INK}" stroke-width="${s}"/>
+        <rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${lid}" rx="${h * .07}" fill="${d}" stroke="${INK}" stroke-width="${s}"/>${ribbon(-x)}${ribbon(x)}`;
+    }, faceY: .13, faceH: .72 },
+    { name: 'cake', draw(w, h, [c, d, l], s) {
+      // Icing drips over the top edge; the number of drips grows with the cake.
+      const n = Math.max(3, Math.round(w / h * 1.6)), step = w / n, top = -h / 2, y = top + h * .2;
+      let drip = `M${-w / 2} ${top + h * .14}V${y}`;
+      for (let i = 0; i < n; i++) drip += `q${step / 2} ${h * (i % 2 ? .2 : .32)} ${step} 0`;
+      drip += `V${top + h * .14}Q${w / 2} ${top} ${w / 2 - h * .14} ${top}H${-w / 2 + h * .14}Q${-w / 2} ${top} ${-w / 2} ${top + h * .14}z`;
+      let dots = '';
+      for (let i = 0; i < n; i++) dots += `<circle cx="${-w / 2 + step * (i + .5)}" cy="${top + h * .13}" r="${h * .045}" fill="${['#fff', d][i % 2]}"/>`;
+      return `<rect x="${-w / 2}" y="${top}" width="${w}" height="${h}" rx="${h * .14}" fill="${l}" stroke="${INK}" stroke-width="${s}"/>
+        <path d="M${-w / 2 + s / 2} ${h * .33}H${w / 2 - s / 2}" stroke="${c}" stroke-width="${h * .1}"/>
+        <path d="${drip}" fill="${c}" stroke="${INK}" stroke-width="${s * .8}" stroke-linejoin="round"/>${dots}`;
+    }, faceY: .14, faceH: .66 },
+  ];
+
+  const BALL = r => `<circle r="${r}" fill="#fffdf8"/><path d="M0 0L0 ${-r}A${r} ${r} 0 0 1 ${r * .866} ${-r / 2}zM0 0L${r * .866} ${r / 2}A${r} ${r} 0 0 1 0 ${r}zM0 0L${-r * .866} ${r / 2}A${r} ${r} 0 0 1 ${-r * .866} ${-r / 2}z" fill="#ff6b70"/>
+    <path d="M0 0L${r * .866} ${-r / 2}A${r} ${r} 0 0 1 ${r * .866} ${r / 2}z" fill="#56a8f2"/><path d="M0 0L0 ${r}A${r} ${r} 0 0 1 ${-r * .866} ${r / 2}z" fill="#ffd43b"/>
+    <circle r="${r}" fill="none" stroke="${INK}" stroke-width="${Math.max(3, r * .09)}"/><circle r="${r * .17}" fill="#fffdf8" stroke="${INK}" stroke-width="${Math.max(2, r * .06)}"/>`;
+
+  // ---------- A round ----------
+  // Towers grow from 3 blocks to 6.
+  const COUNTS = [3, 4, 4, 5, 5, 6];
+  const room = $('room'), back = $('back'), pile = $('pile'), ghost = $('ghost'), pal = $('pal'), loose = $('loose'), balls = $('balls');
+  let W = 0, H = 0, tall = false;             // screen size; tall = upright phone
+  let cx = 0, base = 0, wMax = 0;             // where the tower stands, and its widest block
+  let round = 0, kind = KINDS[0], blocks = [];// blocks are sorted from biggest to littlest
+  let friend = null, ball = null;
+  let phase = 'wait';                         // wait, stack, ready (to knock down), crash
+  let sway = 0, runId = 0;
+
+  function newRound() {
+    runId++;
+    const n = COUNTS[Math.min(round, COUNTS.length - 1)];
+    kind = KINDS[round % KINDS.length];
+    round++;
+    const colors = shuffle(COLORS.slice());
+    pile.textContent = loose.textContent = balls.textContent = pal.textContent = '';
+    ball = null;
+    const places = shuffle([...Array(n).keys()]);
+    blocks = [...Array(n).keys()].map(i => ({ i, slot: places[i], c: colors[i], on: false, a: 0, s: 1, dx: 0, move: null }));
+    const last = friend?.f;
+    friend = { f: pick(FRIENDS.filter(f => f !== last)), here: false, a: 0, s: 1, move: null };
+    for (const b of blocks) {
+      b.el = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      b.el.setAttribute('class', 'block');
+      b.el.addEventListener('pointerdown', e => grab(e, b));
+      loose.appendChild(b.el);
+    }
+    phase = 'wait';
+    layout();
+    blocks.forEach(b => {
+      b.s = 0;
+      animate(b, [{ s: 1, y: b.home.y - H * .03 }, { y: b.home.y }], 420, b.slot * 90);
+      tone(400 + b.slot * 70, b.slot * .09, .15, .07);
+    });
+    hintText.textContent = 'Big ones first!';
+    if (round > 1) say(`Let's build a ${kind.name} tower! Find the biggest ${kind.name}!`);
+    later(() => { phase = 'stack'; idle(); }, 500 + n * 90);
+  }
+
+  // Works out every size and place from the screen. Runs at the start of a round and when the screen turns.
+  function layout() {
+    turned = false;
+    const r = document.body.getBoundingClientRect();
+    W = r.width; H = r.height; tall = H > W;
+    room.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const n = blocks.length, rows = Math.ceil(n / 2);
+    cx = W / 2;
+    base = H * (tall ? .57 : .9);
+    wMax = tall ? Math.min(W * .46, H * .32) : Math.min(W * .3, H * .62);
+    const top = 62, rowH = tall ? H * .37 / rows : H * .58 / rows;
+    const palH = tall ? H * .13 : H * .19;
+    // Heights shrink a little from big to small, and all together leave room for the animal on top.
+    const share = i => 1 - .42 * i / (n - 1);
+    const total = blocks.reduce((t, b) => t + share(b.i), 0);
+    const unit = Math.min((base - top - palH) / total, rowH * .86, wMax * .5);
+    blocks.forEach(b => {
+      b.w = wMax * (1 - .64 * b.i / (n - 1));
+      b.h = Math.min(unit * share(b.i), b.w * .85);
+    });
+    let y = base;
+    blocks.forEach(b => { b.ty = y - b.h / 2; y -= b.h; });
+    friend.ty = y;
+    friend.h = Math.min(palH, blocks[n - 1].w * 1.9 / friend.f.ratio);
+    friend.w = friend.h * friend.f.ratio;
+    // Waiting places: down both sides on a wide screen, two columns under the tower on a tall one.
+    blocks.forEach(b => {
+      const row = b.slot >> 1, right = b.slot % 2;
+      const wob = ((b.slot * 37) % 11 / 10 - .5) * W * .02;
+      b.home = tall
+        ? { x: W * (right ? .745 : .255) + wob * .6, y: H * .61 + rowH * (row + 1) - b.h / 2 - H * .01 }
+        : { x: W * (right ? .835 : .165) + wob, y: H * .96 - rowH * (rows - 1 - row) - b.h / 2 };
+      const s = Math.max(2.5, Math.min(5, wMax * .016)), pad = 14;
+      b.el.innerHTML = `<rect x="${-b.w / 2 - pad}" y="${-b.h / 2 - pad}" width="${b.w + 2 * pad}" height="${b.h + 2 * pad}" fill="transparent" class="pad"/>
+        ${kind.draw(b.w, b.h, b.c, s)}<g transform="translate(0 ${b.h * (kind.faceY || 0)})">${face(Math.min(b.h * (kind.faceH || .8), b.w * .8))}</g>`;
+      if (!b.held) Object.assign(b, b.on ? { x: cx + b.dx, y: b.ty } : b.home, { move: null });
+      b.pad = b.el.querySelector('.pad');
+      if (b.on) b.pad.remove();
+    });
+    const f = friend.f;
+    pal.innerHTML = `<g class="balloon" display="none"><path d="M${friend.w * .1} ${-friend.h * .5}Q${friend.w * .3} ${-friend.h} 0 ${-friend.h * 1.35}" fill="none" stroke="${INK}" stroke-width="2.5"/>
+      <path d="M0 ${-friend.h * 1.3}l${-friend.h * .07} ${friend.h * .09}h${friend.h * .14}z" fill="#ff6b70" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+      <ellipse cy="${-friend.h * 1.72}" rx="${friend.h * .36}" ry="${friend.h * .43}" fill="#ff6b70" stroke="${INK}" stroke-width="3.5"/><path d="M${-friend.h * .2} ${-friend.h * 1.8}q${friend.h * .02} ${-friend.h * .15} ${friend.h * .13} ${-friend.h * .19}" stroke="#ffc9c7" stroke-width="5" fill="none" stroke-linecap="round"/></g>
+      <svg x="${-friend.w / 2}" y="${-friend.h}" width="${friend.w}" height="${friend.h}" viewBox="${f.vb}" overflow="visible">${f.svg}</svg>`;
+    if (friend.here) Object.assign(friend, { x: cx + blocks[n - 1].dx, y: friend.ty, move: null });
+    if (phase === 'ready') addBall();
+    drawRoom();
+    showGhost();
+  }
+
+  function drawRoom() {
+    const hz = tall ? H * .42 : H * .47, u = Math.min(W, H), s = Math.max(3, u * .006);
+    const wx = tall ? W * .2 : W * .16, wy = tall ? H * .2 : H * .26, wr = u * (tall ? .12 : .11);
+    let stripes = '';
+    for (let x = 0; x < W; x += u * .16) stripes += `<rect x="${x}" width="${u * .08}" height="${hz}" fill="#ffe2b4"/>`;
+    let planks = '';
+    for (let k = 1; k < 5; k++) planks += `<path d="M0 ${hz + (H - hz) * k * k / 25 + 8}H${W}" stroke="#d9a468" stroke-width="3"/>`;
+    back.innerHTML = `<rect width="${W}" height="${hz}" fill="#ffefd2"/>${stripes}
+      <rect y="${hz}" width="${W}" height="${H - hz}" fill="#efc48f"/>${planks}
+      <rect y="${hz - u * .03}" width="${W}" height="${u * .035}" fill="#fffdf8" stroke="${INK}" stroke-width="${s}"/>
+      <g stroke="${INK}" stroke-width="${s}" stroke-linejoin="round"><circle cx="${wx}" cy="${wy}" r="${wr}" fill="#a5e2ff"/>
+        <path d="M${wx - wr * .92} ${wy + wr * .4}Q${wx - wr * .3} ${wy - wr * .1} ${wx + wr * .2} ${wy + wr * .45}T${wx + wr * .95} ${wy + wr * .3}A${wr} ${wr} 0 0 1 ${wx - wr * .92} ${wy + wr * .4}z" fill="#8fdc7c" stroke="none"/>
+        <circle cx="${wx + wr * .35}" cy="${wy - wr * .38}" r="${wr * .22}" fill="#ffd93b" stroke="none"/>
+        <circle cx="${wx}" cy="${wy}" r="${wr}" fill="none" stroke-width="${s + wr * .16}"/><circle cx="${wx}" cy="${wy}" r="${wr}" fill="none" stroke="#fffdf8" stroke-width="${wr * .16}"/>
+        <path d="M${W - wx - wr} ${wy + wr * .5}h${wr * 2}v${wr * .16}h${-wr * 2}z" fill="#c98b52"/>
+        <path d="M${W - wx - wr * .75} ${wy + wr * .5}v${-wr * .75}h${wr * .3}v${wr * .75}z" fill="#ff6b70"/><path d="M${W - wx - wr * .45} ${wy + wr * .5}v${-wr * .95}h${wr * .26}v${wr * .95}z" fill="#56a8f2"/><path d="M${W - wx - wr * .19} ${wy + wr * .5}v${-wr * .65}h${wr * .32}v${wr * .65}z" fill="#ffd43b"/>
+        <path d="M${W - wx + wr * .35} ${wy + wr * .5}v${-wr * .3}h${wr * .44}v${wr * .3}z" fill="#ff94ca"/><path d="M${W - wx + wr * .57} ${wy + wr * .18}q${-wr * .5} ${-wr * .05} ${-wr * .3} ${-wr * .5}q${wr * .3} ${wr * .1} ${wr * .3} ${wr * .4}q0 ${-wr * .4} ${wr * .32} ${-wr * .45}q${wr * .15} ${wr * .5} ${-wr * .32} ${wr * .55}z" fill="#5fcf74"/></g>
+      <g stroke="${INK}" stroke-width="${s}"><ellipse cx="${cx}" cy="${base}" rx="${wMax * .66}" ry="${H * .05}" fill="#7fd6cb"/><ellipse cx="${cx}" cy="${base}" rx="${wMax * .56}" ry="${H * .036}" fill="#b8efe7" stroke="#fffdf8"/></g>`;
+  }
+
+  const nextBlock = () => blocks.find(b => !b.on);
+  function showGhost() {
+    const b = phase === 'crash' || phase === 'ready' ? null : nextBlock();
+    ghost.innerHTML = b ? `<rect x="${cx - b.w / 2}" y="${b.ty - b.h / 2}" width="${b.w}" height="${b.h}" rx="${b.h * .18}" fill="#fffdf8" fill-opacity=".45" stroke="${INK}" stroke-opacity=".7" stroke-width="3" stroke-dasharray="9 8" stroke-linecap="round"/>` : '';
+  }
+
+  // ---------- Moving things ----------
+  // animate() glides a thing through steps of { x, y, a, s }; frame() draws everything each frame.
+  const ease = t => t * t * (3 - 2 * t);
+  function animate(o, steps, ms, wait = 0, done) {
+    if (reduceMotion) { Object.assign(o, ...steps); o.move = null; done?.(); return; }
+    o.move = { steps, ms: ms / steps.length, wait, t: 0, k: 0, from: null, done };
+  }
+  function glide(o, dt) {
+    const m = o.move;
+    if ((m.wait -= dt) > 0) return;
+    m.from = m.from || { x: o.x, y: o.y, a: o.a, s: o.s };
+    m.t = Math.min(1, m.t + dt / m.ms);
+    const to = m.steps[m.k];
+    for (const p in to) o[p] = m.from[p] + (to[p] - m.from[p]) * ease(m.t);
+    if (m.t < 1) return;
+    m.t = 0; m.from = null;
+    if (++m.k >= m.steps.length) { if (o.move === m) o.move = null; m.done?.(); }
+  }
+
+  const put = (el, x, y, a, s) => el.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${a.toFixed(2)}) scale(${Math.max(.001, s).toFixed(3)})`);
+  let then = 0, turned = false;
+  function frame(now) {
+    if (turned && (phase === 'stack' || phase === 'ready')) layout();
+    const dt = Math.min(34, now - then || 16);
+    then = now;
+    for (const o of [...blocks, friend, ball]) if (o?.move) glide(o, dt);
+    if (phase === 'crash') for (let k = 0; k < 2; k++) tumble(dt / 2000);
+    // A tower leans gently from side to side, more when it is tall and right after something lands.
+    sway *= Math.pow(.998, dt);
+    const done = blocks.filter(b => b.on).length;
+    const lean = reduceMotion || phase === 'crash' ? 0 : Math.sin(now / 260) * sway + Math.sin(now / 900) * .12 * done;
+    pile.setAttribute('transform', `rotate(${lean.toFixed(3)} ${cx} ${base})`);
+    for (const b of blocks) {
+      put(b.el, b.x, b.y, b.a, b.s);
+    }
+    pal.style.display = friend.here ? '' : 'none';
+    if (friend.here) put(pal, friend.x, friend.y, friend.a, friend.s);
+    if (ball) {
+      if (ball.roll && phase === 'ready') { ball.x += ball.roll * dt; ball.a += ball.roll * dt / ball.r * 57.3; hitTest(); }
+      const hopY = phase === 'ready' && !ball.held && !ball.roll && !reduceMotion ? Math.abs(Math.sin(now / 280)) * ball.r * .45 : 0;
+      put(ball.el, ball.x, ball.y - hopY, ball.a, ball.s);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // Timers belong to their round, so nothing old fires in a new one.
+  function later(fn, ms) { const id = runId; setTimeout(() => { if (id === runId) fn(); }, ms); }
+
+  // ---------- Stacking ----------
+  let drag = null;
+  function point(e) { const r = room.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+
+  function grab(e, b) {
+    if (e.button) return;
+    e.preventDefault();
+    wake();
+    if (phase === 'ready') { smash(point(e).x < cx ? 1 : -1); return; }
+    if (phase !== 'stack' || drag) return;
+    if (b.on) { giggle(b); return; }
+    clearTimeout(idleT);
+    const p = point(e);
+    drag = { b, id: e.pointerId, ox: b.x - p.x, oy: b.y - p.y, x: p.x, y: p.y, far: false };
+    b.held = true;
+    b.move = null; // a block can be caught while it hops
+    b.s = 1.07;
+    b.el.classList.add('held');
+    loose.appendChild(b.el);
+    tone(520, 0, .12, .1); tone(700, .06, .15, .1);
+  }
+  addEventListener('pointermove', e => {
+    const p = point(e);
+    if (drag && e.pointerId === drag.id) {
+      if (Math.hypot(p.x - drag.x, p.y - drag.y) > 12) drag.far = true;
+      drag.b.x = Math.max(0, Math.min(W, p.x + drag.ox));
+      drag.b.y = Math.max(0, Math.min(H, p.y + drag.oy));
+      drag.b.a = Math.max(-9, Math.min(9, e.movementX || 0));
+    } else if (ball?.held === e.pointerId && phase === 'ready') {
+      const x = Math.max(ball.r, Math.min(W - ball.r, p.x));
+      ball.a += (x - ball.x) / ball.r * 57.3;
+      if (Math.hypot(p.x - ball.sx, p.y - ball.sy) > 10) ball.moved = true;
+      ball.x = x;
+      ball.y = Math.min(base - ball.r * .9, p.y);
+      hitTest();
+    }
+  });
+  function drop(e) {
+    if (ball?.held === e.pointerId) {
+      ball.held = 0;
+      if (phase === 'ready') { ball.y = base - ball.r; rollBall(); }
+    }
+    if (!drag || e.pointerId !== drag.id) return;
+    const { b, far } = drag;
+    drag = null;
+    b.held = false;
+    b.a = 0; b.s = 1;
+    b.el.classList.remove('held');
+    const near = Math.abs(b.x - cx) < wMax * (tall ? .95 : .72) && b.y < base + H * .04;
+    // A plain tap sends the block to the tower too.
+    if (e.type !== 'pointercancel' && (near || !far)) tryBlock(b);
+    else animate(b, [b.home], 300);
+    idle();
+  }
+  addEventListener('pointerup', drop);
+  addEventListener('pointercancel', drop);
+
+  function giggle(o) {
+    o.el?.classList.add('whee');
+    later(() => { if (phase !== 'crash') o.el?.classList.remove('whee'); }, 700);
+    sway = Math.max(sway, 1.4);
+    tone(760, 0, .1, .1); tone(900, .09, .1, .1); tone(1040, .18, .16, .1);
+  }
+
+  function tryBlock(b) {
+    const right = nextBlock();
+    if (b === right) { place(b); return; }
+    // Too little: it teeters on top of the pile, then slides off and goes back. The right one hops.
+    const count = right.i, y = right.ty + right.h / 2 - b.h / 2;
+    phase = 'wait';
+    animate(b, [{ x: cx, y: y - H * .03 }, { y }], 420, 0, () => {
+      thunk(1.4);
+      if (count) sway = 2;
+      say(count ? `Whoa, wobbly! That one's too little. Find a bigger ${kind.name}!` : `That one's too little. Find the biggest ${kind.name}!`);
+      const side = b.home.x < cx ? -1 : 1;
+      animate(b, [{ a: 7 * side }, { a: -7 * side }, { a: 10 * side }, { a: 24 * side, x: cx + side * wMax * .5, y: y + b.h * .2 }, { x: b.home.x, y: b.home.y, a: 0 }], 1500, 100, () => {
+        phase = 'stack';
+        boing();
+        hopUp(right);
+        idle();
+      });
+    });
+  }
+  const hopUp = b => { if (!b.move && !b.held && !b.on) animate(b, [{ y: b.home.y - H * .05, a: -5 }, { y: b.home.y, a: 5 }, { y: b.home.y - H * .03, a: -3 }, { y: b.home.y, a: 0 }], 900); };
+
+  function place(b) {
+    phase = 'wait';
+    b.dx = Math.max(-1, Math.min(1, (b.x - cx) / wMax)) * b.w * .05; // a wee bit crooked, like a real tower
+    animate(b, [{ x: cx + b.dx, y: b.ty - H * .03, s: 1.04 }, { y: b.ty, s: 1 }], 330, 0, () => {
+      b.on = true;
+      b.pad.remove();
+      pile.appendChild(b.el);
+      sway = .5 + b.i * .25;
+      thunk(1 + b.i * .13);
+      chime(b.i);
+      const n = blocks.length;
+      if (b.i === n - 1) { finish(); return; }
+      phase = 'stack';
+      showGhost();
+      say(b.i === 0 ? `The biggest ${kind.name}!` : ['Smaller!', 'Even smaller!', 'Little!', 'Even littler!'][b.i - 1]);
+      idle();
+    });
+  }
+
+  // The tower is done: an animal hops up on top, and a ball rolls in.
+  function finish() {
+    showGhost();
+    say(`The littlest ${kind.name}! You built a tower!`);
+    fanfare();
+    confetti();
+    const f = friend, side = pick([-1, 1]), top = cx + blocks[blocks.length - 1].dx;
+    later(() => {
+      f.here = true;
+      Object.assign(f, { x: cx + side * W * .6, y: base, a: 0, s: 1 });
+      const hop = k => ({ x: cx + side * (W * .5 - (W * .5 - wMax * .8) * k), y: base - H * (k % .5 ? .1 : 0) });
+      [0, .25, .5].forEach(t => tone(500 + t * 300, t, .12, .1));
+      animate(f, [hop(.25), hop(.5), hop(.75), hop(1), { x: cx + side * wMax * .3, y: f.ty - H * .06 }, { x: top, y: f.ty }], 1500, 0, () => {
+        pile.appendChild(pal);
+        sway = 2;
+        thunk(1.8);
+        phase = 'ready';
+        addBall();
+        ball.x = ball.side < 0 ? -ball.r * 2 : W + ball.r * 2;
+        animate(ball, [{ x: ball.home, a: -ball.side * 200 }], 700);
+        hintText.textContent = 'Knock it down!';
+        say(`${cap(f.f.name)} is on top! Now roll the ball and knock it down!`);
+        idle();
+      });
+    }, 1500);
+  }
+
+  // ---------- Knocking it down ----------
+  function addBall() {
+    const r = tall ? Math.min(W * .1, H * .07) : Math.min(W * .055, H * .11), side = ball?.side || pick([-1, 1]);
+    balls.textContent = '';
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    el.setAttribute('class', 'ball');
+    el.innerHTML = `<circle r="${r * 1.35}" fill="transparent"/>${BALL(r)}`;
+    balls.appendChild(el);
+    const home = tall ? (side < 0 ? r * 1.3 : W - r * 1.3) : cx + side * (wMax * .5 + r * 2.4);
+    ball = { el, r, side, home, x: home, y: base - r, a: 0, s: 1, w: r * 1.8, h: r * 1.8, round: true, held: 0, roll: 0, move: null };
+    el.addEventListener('pointerdown', e => {
+      if (e.button || phase !== 'ready') return;
+      e.preventDefault();
+      wake();
+      clearTimeout(idleT);
+      const p = point(e);
+      ball.move = null;
+      ball.roll = 0;
+      Object.assign(ball, { held: e.pointerId, sx: p.x, sy: p.y });
+      tone(300, 0, .12, .12, 'triangle');
+    });
+  }
+  function rollBall() {
+    if (!ball || ball.roll) return;
+    ball.move = null;
+    ball.roll = Math.sign(cx - ball.x || 1) * W * (tall ? .0011 : .0009);
+    noise(0, .5, .12, 300);
+  }
+  function hitTest() {
+    for (const b of blocks) {
+      if (Math.abs(ball.x - b.x) < b.w / 2 + ball.r * .85 && Math.abs(ball.y - b.y) < b.h / 2 + ball.r * .85) {
+        smash(ball.x < cx ? 1 : -1);
+        return;
+      }
+    }
+  }
+
+  // dir: 1 falls to the right, -1 to the left
+  function smash(dir) {
+    if (phase !== 'ready') return;
+    phase = 'crash';
+    clearTimeout(idleT);
+    const n = blocks.length, u = Math.min(W, H);
+    [0, .07, .16, .3, .42, .6].forEach((t, k) => { noise(t, .16, .5 - k * .06, 900 - k * 60); tone(190 - k * 14, t, .16, .16, 'triangle'); });
+    hintText.textContent = 'Crash!';
+    say('Crash! Boom!', 1);
+    blocks.forEach(b => {
+      const up = b.i / (n - 1), way = Math.random() < .25 ? -dir * .6 : dir;
+      loose.appendChild(b.el);
+      b.el.classList.add('whee');
+      Object.assign(b, {
+        move: null,
+        vx: way * u * (.35 + up * .55 + Math.random() * .35), vy: -u * (.35 + up * .5 + Math.random() * .4),
+        va: way * (1.5 + up * 3 + Math.random() * 2.5),
+        floor: base + H * (tall ? .02 + Math.random() * .3 : (b.i * .37 % 1) * .09 - .03),
+      });
+    });
+    if (ball) Object.assign(ball, { move: null, held: 0, roll: 0, vx: dir * u * .3, vy: -u * .55, va: dir * 6, floor: base + H * .03 });
+    // The animal floats down on a balloon.
+    const f = friend;
+    room.appendChild(pal);
+    pal.querySelector('.balloon').removeAttribute('display');
+    const fx = cx - dir * wMax * .25, land = base - H * .01;
+    f.move = null;
+    animate(f, [{ y: f.y - H * .03, a: -6 }, { x: fx, y: f.y + (land - f.y) * .35, a: 7 }, { x: cx - dir * wMax * .1, y: f.y + (land - f.y) * .7, a: -5 }, { x: cx, y: land, a: 0 }], 3000);
+    later(() => { say(`Whee! ${cap(f.f.name)} floated down!`); fanfare(); }, 1500);
+    later(() => {
+      const again = [...blocks, ball].filter(Boolean);
+      again.forEach((o, k) => { o.still = true; animate(o, [{ s: 1.12 }, { s: 0 }], 380, k * 60); });
+      animate(f, [{ s: 1.12 }, { s: 0 }], 380, 500);
+    }, 4700);
+    later(newRound, 5800);
+  }
+
+  // One small step of falling, bouncing and rolling for every loose thing. t is in seconds.
+  function tumble(t) {
+    const u = Math.min(W, H), g = u * 2.6, all = [...blocks, ball].filter(o => o && !o.still);
+    for (const o of all) {
+      o.vy += g * t;
+      o.x += o.vx * t; o.y += o.vy * t; o.a += o.va * t * 57.3;
+      if (o.round) {
+        if (o.y > o.floor - o.r) { o.y = o.floor - o.r; o.vy *= -.6; if (Math.abs(o.vy) < u * .1) o.vy = 0; o.vx *= .995; o.va = o.vx / o.r; }
+      } else {
+        // Find the lowest corner. If it is under the floor, push back there: that also makes the block turn.
+        const a = o.a / 57.3, c = Math.cos(a), s = Math.sin(a);
+        for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          const rx = i * o.w / 2 * c - j * o.h / 2 * s, ry = i * o.w / 2 * s + j * o.h / 2 * c;
+          const deep = o.y + ry - o.floor;
+          if (deep <= 0) continue;
+          o.y -= deep;
+          const vx = o.vx - o.va * ry, vy = o.vy + o.va * rx;
+          if (vy <= 0) continue;
+          const m = 12 / (o.w * o.w + o.h * o.h); // how easily it turns, for a mass of 1
+          const push = -(1 + (vy > u * .25 ? .35 : 0)) * vy / (1 + rx * rx * m);
+          const rub = Math.max(push * .5, Math.min(-push * .5, -vx / (1 + ry * ry * m)));
+          o.vx += rub; o.vy += push;
+          o.va += (rx * push - ry * rub) * m;
+          o.va *= .985;
+        }
+      }
+      const edge = Math.min(o.w, W * .4) / 2;
+      if (o.x < edge) { o.x = edge; o.vx = Math.abs(o.vx) * .5; }
+      if (o.x > W - edge) { o.x = W - edge; o.vx = -Math.abs(o.vx) * .5; }
+    }
+    // Keep blocks from landing right on top of each other.
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+      const p = all[i], q = all[j], dx = q.x - p.x, dy = q.y - p.y;
+      const r = (Math.min(p.w, p.h * 1.6) + Math.min(q.w, q.h * 1.6)) * .42, d = Math.hypot(dx, dy) || 1;
+      if (d < r) { const k = (r - d) * 6 * Math.sign(dx || 1) * t; p.vx -= k * 8; q.vx += k * 8; }
+    }
+  }
+
+  // ---------- A little help ----------
+  // If nobody plays for a while, the next block hops (or the ball calls).
+  let idleT = 0;
+  function idle() {
+    clearTimeout(idleT);
+    idleT = setTimeout(() => {
+      if (!drag && !document.hidden) {
+        if (phase === 'ready') { say('Roll the ball!'); tone(300, 0, .15, .12, 'triangle'); }
+        else if (phase === 'stack') { hopUp(nextBlock()); tone(700, 0, .15, .08); tone(900, .12, .2, .08); }
+      }
+      idle();
+    }, 8000);
+  }
+
+  // ---------- Keyboard: any key adds the next block, then rolls the ball ----------
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if (e.key === 'Tab' || e.key === 'Escape' || /^F\d+$/.test(e.key)) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('.ctrl')) return;
+    e.preventDefault();
+    wake();
+    if (drag) return;
+    if (phase === 'ready') { rollBall(); return; }
+    const b = nextBlock();
+    if (phase === 'stack' && b) { place(b); idle(); }
+  });
+
+  // ---------- Confetti ----------
+  const cv = document.getElementById('confetti'), pen = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    pen.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 120; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      pen.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        pen.save(); pen.translate(b.x, b.y); pen.rotate(b.r); pen.fillStyle = b.c; pen.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); pen.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; pen.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+  newRound();
+  requestAnimationFrame(frame);
+  // Turning the phone: everything gets a new place as soon as nothing is in mid-air.
+  addEventListener('resize', () => { turned = true; });
+  window.__blocks = { state: () => ({ phase, round, W, H, cx, base, ball: ball && { x: ball.x, y: ball.y, r: ball.r }, blocks: blocks.map(b => ({ i: b.i, on: b.on, x: b.x, y: b.y, w: b.w, h: b.h, a: b.a })) }) };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
