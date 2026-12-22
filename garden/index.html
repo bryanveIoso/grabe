@@ -15,7 +15,7 @@
 })();
 </script>
 <title>Grow a Garden · Plant, water, sunshine, pick</title>
-<meta name="description" content="A little garden for little ones: plant seeds, water them, bring out the sun, then pick and count what grows.">
+<meta name="description" content="A little garden for little ones: plant seeds, water them, bring out the sun, see the flowers and the bees, then pick and count what grows.">
 <meta name="theme-color" content="#bfeaff">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%235bbf5a'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%2336913a'%3EG%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="/garden/apple-touch-icon.png">
@@ -28,7 +28,7 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://grabe.com/garden/">
 <meta property="og:title" content="Grow a Garden · Plant, water, sunshine, pick">
-<meta property="og:description" content="A little garden for little ones: plant seeds, water them, bring out the sun, then pick and count what grows.">
+<meta property="og:description" content="A little garden for little ones: plant seeds, water them, bring out the sun, see the flowers and the bees, then pick and count what grows.">
 <meta property="og:image" content="https://grabe.com/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -36,6 +36,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
 <style>
 /* Grow a Garden: plant seeds, water them, push the clouds off the sun, then pick what grew.
+   The voice names each step as it grows: seed, sprout, flower. When the flowers open, bees
+   and butterflies come to visit; tap one to hear its name, or grab it and fling it.
    Every job works with a tap or a drag, and any key does the next one. At the end two
    friends come for a snack and a new garden starts. */
 :root {
@@ -171,15 +173,26 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 .found b.got { opacity: 1; }
 @keyframes now { to { transform: scale(1.12); } }
 
+/* Flowers open before the food grows, then close up as it ripens */
+.bud { pointer-events: none; }
+.bud > g { transform: scale(0); transition: transform .6s cubic-bezier(.3, 1.7, .45, 1); }
+.blooming .bud > g { transform: scale(1); }
+.ripe .bud > g { transform: scale(0); transition-duration: .35s; }
+/* Bees beat their wings fast; butterflies open and close theirs */
+#bugsL .wing { animation: buzz .07s linear infinite alternate; }
+@keyframes buzz { to { transform: scaleY(.35); } }
+#bugsL .wings { animation: flutter .22s ease-in-out infinite alternate; }
+@keyframes flutter { to { transform: scaleX(.3); } }
+
 #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
 @media (prefers-reduced-motion: reduce) {
-  .sway, .float, .dance, .picking .item > g > g, .awake .rays g, .found b { animation: none !important; }
+  .sway, .float, .dance, .picking .item > g > g, .awake .rays g, .found b, #bugsL .wing, #bugsL .wings { animation: none !important; }
 }
 </style>
 </head>
 <body>
 <svg id="world" role="img" aria-label="A garden with three spots to plant">
-  <defs><linearGradient id="skyfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fd3fb"/><stop offset=".5" stop-color="#d3f3ff"/></linearGradient><clipPath id="ground"><rect x="-200" y="-400" width="400" height="418"/></clipPath></defs>
+  <defs><linearGradient id="skyfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fd3fb"/><stop offset=".5" stop-color="#d3f3ff"/></linearGradient><clipPath id="ground"><rect x="-200" y="-400" width="400" height="418"/></clipPath><clipPath id="beebody"><ellipse rx="20" ry="15"/></clipPath></defs>
   <rect id="sky" fill="url(#skyfill)"/>
   <rect id="lawn" fill="#9be48a"/>
   <g id="hills">
@@ -189,7 +202,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
   </g>
   <rect id="dim" fill="#53688f"/>
   <g id="sunL"></g><g id="cloudsL"></g><g id="plotsL"></g><g id="trayL"></g><g id="packetsL"></g>
-  <g id="friendsL"></g><g id="basketL"></g><g id="flyL"></g><g id="canL"></g>
+  <g id="friendsL"></g><g id="basketL"></g><g id="flyL"></g><g id="canL"></g><g id="bugsL"></g>
   <g id="hand" aria-hidden="true"><g><text font-size="74" text-anchor="middle" y="60" style="font-family:var(--font-emoji)">👆</text></g></g>
 </svg>
 
@@ -279,6 +292,9 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
     blueberry: { name: 'blueberry', many: 'blueberries', size: 56, items: [[-46, -30], [6, -56], [50, -26]],
       body: bush('#46b996'), art: () => `<circle ${S} fill="#6c8cff" r="25"/><path ${S} stroke-width="3.5" fill="#3b55c9" d="M0-28 4-21 12-22 8-15 0-12-8-15-12-22-4-21z"/>${face(0, 4, .85)}` },
   };
+  // Each plant flowers before its food grows. Carrots grow under the ground, so they skip it.
+  const BLOOM = { strawberry: '#ffffff', tomato: '#ffe066', corn: '#fff3b0', sunflower: '#ffd43b', tulip: '#ffd3e2', pumpkin: '#ffd43b', watermelon: '#ffe066', blueberry: '#fff0f6' };
+  const bloom = c => `<g transform="scale(1.25)">${petals(5, 12, 10, 8, c)}<circle ${S} stroke-width="3.5" fill="#ffc94d" r="8"/>${face(0, 1, .42)}</g>`;
   const NUM = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
   const SPROUT = `${stem('M0 8Q-3-14 0-32', 6)}${leaf(0, -30, -32, 36, 12, '#7ed957')}${leaf(0, -30, -148, 36, 12, '#7ed957')}`;
   const CLOUD = `<path ${S} fill="#fff" d="M-62 34c-34 0-36-44-6-48 2-32 44-42 62-18 16-26 56-16 58 14 34 0 36 52 2 52z"/><path ${L} stroke="#c9d6e6" d="M-46 18q8 6 18 4M14 18q10 5 22 0"/>`;
@@ -287,7 +303,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
   // ---------- Steps ----------
   const STEPS = [
     { id: 'seed', text: 'Plant the seeds', say: "Let's plant some seeds!", icon: `<ellipse ${S} stroke-width="3" fill="#d9a066" cx="0" cy="1" rx="8" ry="12" transform="rotate(25)"/>` },
-    { id: 'water', text: 'Water the garden', say: 'Now give them some water!', icon: `<path ${S} stroke-width="3" fill="#4cb8f0" d="M0-15C9-3 12 2 12 6A12 11 0 0 1-12 6C-12 2-9-3 0-15z"/>` },
+    { id: 'water', text: 'Water the garden', say: 'The seeds are in! Now give them some water!', icon: `<path ${S} stroke-width="3" fill="#4cb8f0" d="M0-15C9-3 12 2 12 6A12 11 0 0 1-12 6C-12 2-9-3 0-15z"/>` },
     { id: 'sun', text: 'Bring out the sun', say: 'Where is the sun? Push the clouds away!', icon: `<path ${L} stroke-width="3" d="M0-16v2M0 16v-2M-16 0h2M16 0h-2M-11-11l1 1M11 11l-1-1M-11 11l1-1M11-11l-1 1"/><circle ${S} stroke-width="3" fill="#ffd43b" r="8"/>` },
     { id: 'pick', text: 'Pick what grew', say: "They're ready! Let's pick them!", icon: `<path ${L} stroke-width="3" d="M-9-2C-9-18 9-18 9-2"/><path ${S} stroke-width="3" fill="#e0a45c" d="M-14-2H14L10 13H-10z"/>` },
   ];
@@ -398,6 +414,11 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
     } catch {}
   }
 
+  // Only when nothing else is being said, so a tap on a bee never cuts off the counting.
+  function sayQuiet(text) {
+    try { if (canSpeak && !speechSynthesis.speaking) say(text); } catch {}
+  }
+
   function setSound(on) {
     soundOn = on;
     soundBtn.setAttribute('aria-pressed', String(on));
@@ -422,12 +443,33 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
       o.start(t); o.stop(t + dur + .08);
     } catch {}
   }
+  // A bee's "bzzz": a buzzy low note that wobbles.
+  function buzz(dur = .45) {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain(), f = actx.createBiquadFilter();
+      const lfo = actx.createOscillator(), lg = actx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(190, t);
+      o.frequency.linearRampToValueAtTime(235, t + dur);
+      lfo.frequency.value = 22; lg.gain.value = 18;
+      lfo.connect(lg).connect(o.frequency);
+      f.type = 'lowpass'; f.frequency.value = 1400;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(.07, t + .04);
+      g.gain.setValueAtTime(.07, t + Math.max(.05, dur - .08));
+      g.gain.exponentialRampToValueAtTime(.001, t + dur);
+      o.connect(f).connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .02); lfo.start(t); lfo.stop(t + dur + .02);
+    } catch {}
+  }
+  const flutterSound = () => [1568, 1760, 2093].forEach((f, k) => tone(f, k * .05, .14, .06, 'triangle'));
   const plip = () => slide(700 + Math.random() * 500, 1500 + Math.random() * 500, .06, .06);
   const popUp = () => slide(260, 900, .14, .2);
   const growUp = k => slide(220 * (1 + k * .25), 660 * (1 + k * .25), .55, .12, 'triangle');
 
   // ---------- The garden ----------
-  let W = 1000, H = 600, PS = 1, trayY = 520;
+  let W = 1000, H = 600, PS = 1, trayY = 520, skyTop = 80;
   let step = 0, busy = false, basketCount = 0, lastKinds = [];
   let plots = [], packets = [], clouds = [], loose = new Set();
   let sun, can, basket, tray, friends = [], hand, drops = [];
@@ -443,6 +485,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
     const cs = getComputedStyle(document.documentElement);
     const top = (64 + parseFloat(cs.paddingTop || 0)) / k, foot = parseFloat(cs.paddingBottom || 0) / k;
     trayY = H - 82 - foot;
+    skyTop = top;
     const cx = W / 2;
     PS = 1;
     let at;
@@ -474,8 +517,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
     timers.forEach(clearTimeout); timers.clear();
     moving.clear(); drag = null; queue = []; basketCount = 0; loose.clear();
     drops.forEach(d => d.el.remove()); drops = [];
-    ['plots', 'clouds', 'tray', 'packets', 'friends', 'basket', 'fly', 'can'].forEach(id => { layer(id).innerHTML = ''; });
-    friends = []; clouds = [];
+    ['plots', 'clouds', 'tray', 'packets', 'friends', 'basket', 'fly', 'can', 'bugs'].forEach(id => { layer(id).innerHTML = ''; });
+    friends = []; clouds = []; bugs = []; bugsIn = false; bugsSaid = false; bugHeld.clear();
     svg.classList.remove('sunny', 'picking');
     $('dim').style.opacity = .42;
     layer('sun').innerHTML = '';
@@ -583,7 +626,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
     p.q('.grow').style.transform = 'scale(1)';
     growUp(plots.filter(q => q.done).length);
     const n = plots.filter(q => q.done).length;
-    say(['', 'A little sprout!', 'Another sprout!', 'Three little sprouts!'][n]);
+    say(['', 'Sprout! A little sprout!', 'Another sprout!', 'Three little sprouts!'][n]);
     if (n === 3) {
       queue = []; nextStep(1700);
       later(() => { if (drag && drag.n === can) drag = null; can.held = false; glide(can, { x: W + 200 }, 700, () => { can.g.style.display = 'none'; }); }, 500);
@@ -602,17 +645,32 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
     growUp(n);
     plots.forEach((p, i) => later(() => {
       const P = PLANTS[p.kind];
-      if (n === 1) p.q('.plant').innerHTML = P.body + P.items.map(([x, y], k) => `<g class="item" transform="translate(${x} ${y})"><g><g>${P.art(k)}<circle class="tap" r="${clamp(P.size / 2 + 8, 40, 72)}" fill="transparent"/></g></g></g>`).join('');
+      const buds = P.early ? '' : P.items.map(([x, y]) => `<g class="bud" transform="translate(${x} ${y})"><g>${bloom(BLOOM[p.kind])}</g></g>`).join('');
+      if (n === 1) p.q('.plant').innerHTML = P.body + buds + P.items.map(([x, y], k) => `<g class="item" transform="translate(${x} ${y})"><g><g>${P.art(k)}<circle class="tap" r="${clamp(P.size / 2 + 8, 40, 72)}" fill="transparent"/></g></g></g>`).join('');
       if (n === 1) { p.left = [...p.g.querySelectorAll('.item')]; if (P.early) p.g.classList.add('ripe'); }
-      p.q('.grow').style.transform = `scale(${[0, .45, .72, 1][n]})`;
+      if (n === 2 && !P.early) p.g.classList.add('blooming');
+      p.sc = [0, .45, .72, 1][n];
+      p.q('.grow').style.transform = `scale(${p.sc})`;
     }, 120 + i * 130));
-    if (n < 3) { say(n === 1 ? 'Bye bye, cloud! They are growing!' : 'Bigger and bigger!'); return; }
+    if (n === 1) { say('Bye bye, cloud! The sprouts are growing!'); return; }
+    if (n === 2) {
+      // The flowers open, and the bees and butterflies come to visit them.
+      if (!plots.some(p => !PLANTS[p.kind].early)) { say('Bigger and bigger!'); later(bugsArrive, 900); return; }
+      say('Flowers! Look at all the flowers!');
+      later(twinkle, 500);
+      later(bugsArrive, 900);
+      later(() => { if (!bugsSaid && clouds.filter(q => q.gone).length === 2) { bugsSaid = true; say('Buzz, buzz! Here come the bees and the butterflies!'); } }, 2300);
+      return;
+    }
     busy = true;
     svg.classList.add('sunny');
     $('sun').classList.add('awake');
+    const late = !bugsSaid;
+    if (late) bugsArrive();
     later(() => { say('Good morning, sun!'); twinkle(); }, 350);
-    later(() => { plots.forEach(p => p.g.classList.add('ripe')); popUp(); }, 1300);
-    nextStep(2300);
+    if (late) later(() => { bugsSaid = true; say('Buzz, buzz! Bees and butterflies!'); }, 1700);
+    later(() => { plots.forEach(p => p.g.classList.add('ripe')); popUp(); }, late ? 2600 : 1300);
+    nextStep(late ? 3800 : 2300);
   }
 
   // 4. Pick
@@ -800,8 +858,142 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
       d.el.setAttribute('transform', `translate(${d.x.toFixed(1)} ${d.y.toFixed(1)})`);
       return true;
     });
+    moveBugs(dt);
     requestAnimationFrame(frame);
   }
+
+  // ---------- Bees and butterflies ----------
+  // They come when the flowers open, visit each flower, and stay to play. Tap one to hear
+  // its name. Grab one and fling it: it tumbles through the air, slows down, bumps off the
+  // edges, then shakes it off and flies back to the flowers.
+  const BEE = `<g class="wing"><ellipse cx="-6" cy="-19" rx="9" ry="14" transform="rotate(-18 -6 -19)" fill="#e8f7ff" fill-opacity=".92" stroke="${INK}" stroke-width="3.5"/><ellipse cx="6" cy="-18" rx="8" ry="12" transform="rotate(16 6 -18)" fill="#e8f7ff" fill-opacity=".92" stroke="${INK}" stroke-width="3.5"/></g><path ${S} stroke-width="3.5" fill="${INK}" d="M-19 1-29 4-19 7z"/><ellipse ${S} stroke-width="4" fill="#ffd43b" rx="20" ry="15"/><g clip-path="url(#beebody)"><path d="M-9-16v32M3-16v32" stroke="${INK}" stroke-width="6.5"/></g><ellipse fill="none" ${S} stroke-width="4" rx="20" ry="15"/><path ${L} stroke-width="3" d="M20-10q-3-9-9-12M29-10q4-8 10-9"/><circle ${S} stroke-width="4" fill="#ffd43b" cx="24" cy="-1" r="12"/>${face(25, 0, .5)}`;
+  const butterfly = (a, b) => `<g class="wings"><path ${S} stroke-width="4" fill="${a}" d="M-2-4C-14-34-46-40-44-16-42 0-18 2-2 0z"/><path ${S} stroke-width="4" fill="${a}" d="M2-4C14-34 46-40 44-16 42 0 18 2 2 0z"/><path ${S} stroke-width="4" fill="${b}" d="M-2 2C-24 4-38 18-28 30-18 38-6 22-2 6z"/><path ${S} stroke-width="4" fill="${b}" d="M2 2C24 4 38 18 28 30 18 38 6 22 2 6z"/><g fill="#fff" opacity=".85"><circle cx="-28" cy="-18" r="5"/><circle cx="28" cy="-18" r="5"/><circle cx="-22" cy="20" r="3.5"/><circle cx="22" cy="20" r="3.5"/></g></g><path ${L} stroke-width="3" d="M-3-30q-6-11-14-13M3-30q6-11 14-13"/><rect ${S} stroke-width="3.5" fill="#b48cf2" x="-5" y="-22" width="10" height="44" rx="5"/><circle ${S} stroke-width="3.5" fill="#b48cf2" cy="-24" r="9"/>${face(0, -24, .38)}`;
+  const WINGS = [['#ff8fab', '#ffc94d'], ['#4cb8f0', '#b48cf2'], ['#ff9f43', '#ffd43b'], ['#7ed957', '#4cb8f0']];
+  let bugs = [], bugsIn = false, bugsSaid = false;
+  const bugHeld = new Map();
+
+  function bugsArrive() {
+    if (bugsIn) return;
+    bugsIn = true;
+    const wings = shuffle(WINGS.slice());
+    bugs = ['bee', 'butterfly', 'bee', 'butterfly'].map((kind, i) => {
+      const side = i % 2 ? 1 : -1;
+      const b = node(layer('bugs'), `<g class="tap"><g>${kind === 'bee' ? BEE : butterfly(...wings[i >> 1])}</g><circle r="40" fill="transparent"/></g>`, side < 0 ? -90 - i * 60 : W + 90 + i * 60, skyTop + 80 + Math.random() * 120, 1.15);
+      Object.assign(b, { kind, vx: -side * 180, vy: 0, mode: 'fly', t: Math.random() * 9, spin: 0, face: -side, wait: 0, resting: false });
+      b.inner = b.g.firstChild.firstChild;
+      b.g.firstChild.addEventListener('pointerdown', e => holdBug(e, b));
+      aim(b);
+      return b;
+    });
+    buzz(.9);
+    later(flutterSound, 400);
+  }
+
+  // Where to fly next: a flower while they are open, then anywhere up in the air.
+  function aim(b) {
+    const lo = skyTop + 60, hi = Math.max(lo + 80, Math.min(...plots.map(p => p.y)) - 150 * PS);
+    const p = pick(plots), P = p.kind && PLANTS[p.kind];
+    b.sip = !!(P && !P.early && p.g.classList.contains('blooming') && !p.g.classList.contains('ripe') && Math.random() < .85);
+    if (b.sip) {
+      const [ix, iy] = pick(P.items);
+      b.tx = p.x + ix * PS * (p.sc || 1); b.ty = p.y + iy * PS * (p.sc || 1) - 14;
+    } else {
+      b.tx = 70 + Math.random() * (W - 140); b.ty = lo + Math.random() * (hi - lo);
+    }
+  }
+
+  function bump(b) {
+    const x0 = 30, x1 = W - 30, y0 = skyTop + 10, y1 = H - 40;
+    let hit = 0;
+    if (b.x < x0) { b.x = x0; hit = Math.abs(b.vx); b.vx = Math.abs(b.vx) * .6; b.spin *= -.7; }
+    if (b.x > x1) { b.x = x1; hit = Math.abs(b.vx); b.vx = -Math.abs(b.vx) * .6; b.spin *= -.7; }
+    if (b.y < y0) { b.y = y0; hit = Math.max(hit, Math.abs(b.vy)); b.vy = Math.abs(b.vy) * .6; }
+    if (b.y > y1) { b.y = y1; hit = Math.max(hit, Math.abs(b.vy)); b.vy = -Math.abs(b.vy) * .55; b.vx *= .8; }
+    if (hit > 260) slide(440, 250, .08, .1, 'triangle');
+  }
+
+  function moveBugs(dt) {
+    for (const b of bugs) {
+      b.t += dt;
+      if (b.mode === 'held') {
+        b.r += (0 - b.r) * Math.min(1, dt * 8);
+      } else if (b.mode === 'flung') {
+        // Tumbling: a little gravity until its wings catch the air, air slows it down, the spin dies away.
+        b.vy += 320 * Math.max(0, 1 - b.t / 1.1) * dt;
+        const f = Math.exp(-1.4 * dt);
+        b.vx *= f; b.vy *= f;
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        b.r += b.spin * dt; b.spin *= Math.exp(-1.3 * dt);
+        bump(b);
+        if (b.t > .6 && (Math.hypot(b.vx, b.vy) < 170 || b.t > 2.4)) {
+          b.mode = 'fly'; b.r = ((b.r % 360) + 540) % 360 - 180; b.resting = false;
+          tone(1318.5, 0, .18, .07); tone(1760, .09, .2, .06);
+          aim(b);
+        }
+      } else {
+        const bee = b.kind === 'bee', dx = b.tx - b.x, dy = b.ty - b.y, d = Math.hypot(dx, dy);
+        if (!b.resting && d < 22) { b.resting = true; b.wait = b.sip ? 1.3 + Math.random() * 1.6 : .2 + Math.random() * .5; }
+        if (b.resting && (b.wait -= dt) <= 0) { b.resting = false; aim(b); }
+        const sp = b.resting ? 0 : Math.min(bee ? 210 : 125, d * 2.4);
+        const k = Math.min(1, dt * (bee ? 3 : 1.7));
+        b.vx += ((d ? dx / d * sp : 0) - b.vx) * k;
+        b.vy += ((d ? dy / d * sp : 0) - b.vy) * k;
+        const wob = bee ? Math.sin(b.t * 11) * 28 : Math.sin(b.t * 5.5) * 60;
+        b.x += b.vx * dt; b.y += (b.vy + wob) * dt;
+        const tilt = clamp(b.vx * (bee ? .05 : .08), -16, 16);
+        b.r = ((b.r % 360) + 540) % 360 - 180;
+        b.r += (tilt - b.r) * Math.min(1, dt * 6);
+      }
+      if (b.kind === 'bee' && b.mode === 'fly' && Math.abs(b.vx) > 25) b.face = b.vx < 0 ? -1 : 1;
+      b.inner.setAttribute('transform', `scale(${b.face} 1)`);
+      b.set();
+    }
+  }
+
+  function holdBug(e, b) {
+    if (e.button) return;
+    e.preventDefault(); e.stopPropagation();
+    wake(); idle();
+    if (b.mode === 'held') return;
+    const m = at(e), now = performance.now();
+    b.mode = 'held'; b.resting = false; b.vx = b.vy = 0;
+    bugHeld.set(e.pointerId, { b, dx: b.x - m.x, dy: b.y - m.y, sx: m.x, sy: m.y, moved: false, hist: [{ x: m.x, y: m.y, t: now }] });
+    if (b.kind === 'bee') buzz(.3); else flutterSound();
+  }
+  addEventListener('pointermove', e => {
+    const h = bugHeld.get(e.pointerId);
+    if (!h) return;
+    const m = at(e), now = performance.now();
+    if (Math.hypot(m.x - h.sx, m.y - h.sy) > 14) h.moved = true;
+    h.b.x = m.x + h.dx; h.b.y = m.y + h.dy;
+    h.hist.push({ x: m.x, y: m.y, t: now });
+    while (h.hist.length > 2 && now - h.hist[0].t > 90) h.hist.shift();
+  });
+  function letGo(e) {
+    const h = bugHeld.get(e.pointerId);
+    if (!h) return;
+    bugHeld.delete(e.pointerId);
+    const b = h.b, now = performance.now();
+    b.t = 0;
+    if (!h.moved) {
+      // A tap: it says hello and zooms up and away.
+      if (b.kind === 'bee') { buzz(.5); sayQuiet('Buzz! A bee!'); } else { flutterSound(); sayQuiet('A butterfly!'); }
+      const a = Math.random() * Math.PI;
+      b.mode = 'fly'; b.vx = Math.cos(a) * 340; b.vy = -Math.sin(a) * 340;
+      aim(b);
+      return;
+    }
+    // A throw: the finger's speed over its last moment is how fast it goes.
+    const o = h.hist[0], last = h.hist[h.hist.length - 1], s = Math.max(.016, (now - o.t) / 1000);
+    let vx = (last.x - o.x) / s, vy = (last.y - o.y) / s;
+    const sp = Math.hypot(vx, vy);
+    if (sp > 2600) { vx *= 2600 / sp; vy *= 2600 / sp; }
+    b.vx = vx; b.vy = vy; b.spin = clamp(vx * .9, -900, 900);
+    if (sp > 300) { b.mode = 'flung'; slide(500, 1300, .3, .12, 'triangle'); }
+    else { b.mode = 'fly'; aim(b); }
+  }
+  addEventListener('pointerup', letGo);
+  addEventListener('pointercancel', letGo);
 
   // ---------- A little help ----------
   // If nobody plays for a while, a hand points at what to do next and the voice says it again.
@@ -890,7 +1082,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
   newGarden(true);
   addEventListener('resize', layout);
   requestAnimationFrame(frame);
-  window.__garden = { PLANTS, state: () => ({ step: STEPS[step].id, busy, plots, packets, clouds, can, basket, W, H }) };
+  window.__garden = { PLANTS, state: () => ({ step: STEPS[step].id, busy, plots, packets, clouds, can, basket, bugs, W, H }) };
 })();
 </script>
 <script>
