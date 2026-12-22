@@ -1,0 +1,949 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- no-zoom: stops pinch, double-tap and ctrl/wheel zoom, iOS Safari included. Keep this block in every game page. -->
+<style>html{touch-action:pan-x pan-y}</style>
+<script>
+(function(){
+  function stop(e){ if (e.cancelable) e.preventDefault(); }
+  ['gesturestart','gesturechange','gestureend','dblclick'].forEach(function(t){ document.addEventListener(t, stop, {passive:false}); });
+  document.addEventListener('touchmove', function(e){ if (e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) stop(e); }, {passive:false});
+  document.addEventListener('wheel', function(e){ if (e.ctrlKey) stop(e); }, {passive:false});
+  document.addEventListener('keydown', function(e){ if ((e.ctrlKey || e.metaKey) && /^[=+\-_0]$/.test(e.key)) stop(e); });
+})();
+</script>
+<title>Marble Run · Build it and let it roll</title>
+<meta name="description" content="A first building game for little ones: put ramps, tubes and trampolines on the board, let the marble go and see if it lands in the cup.">
+<meta name="theme-color" content="#e6dcfb">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%239b6cf0'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%236d46c9'%3EM%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/marble/apple-touch-icon.png">
+<link rel="manifest" href="/marble/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Marble Run">
+<meta name="application-name" content="Marble Run">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/marble/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/marble/">
+<meta property="og:title" content="Marble Run · Build it and let it roll">
+<meta property="og:description" content="Put up ramps, tubes and trampolines, then let the marble go. Will it reach the cup?">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&display=swap">
+<style>
+/* A pegboard with a marble at the top and a cup at the bottom. Drag ramps, tubes and trampolines
+   from the tray onto the board, tap one to flip it, then press Go and watch. If the marble misses,
+   its path stays as dots, and after two misses a dotted outline shows a spot that works.
+   Ten boards, then one to build any way you like. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #e6dcfb;
+  --rim: #9b6cf0;
+  --rim-dark: #6d46c9;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#e6dcfb;
+  touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;
+  -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+body{position:fixed;inset:0;color:var(--ink);font-family:var(--font-ui)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+#sa{position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+
+/* Top bar (same as the other games), floating over the playroom */
+.stage {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 3; pointer-events: none;
+  padding-top: max(12px, env(safe-area-inset-top, 0px));
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+}
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.top > * { pointer-events: auto; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+}
+@media (max-height: 420px) { .hint .say { display: none; } }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="-1" role="img" aria-label="A board to build a marble run on"></canvas>
+<div id="sa"></div>
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">★</i><span class="say" id="hintText">Get the marble to the cup</span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+</div>
+<script>
+(function(){
+'use strict';
+
+/* ---------- helpers ---------- */
+var TAU = Math.PI * 2;
+function clamp(v, a, b){ return v < a ? a : v > b ? b : v; }
+function lerp(a, b, k){ return a + (b - a) * k; }
+function rnd(a, b){ return a + Math.random() * (b - a); }
+function pick(arr){ return arr[Math.floor(Math.random() * arr.length) % arr.length]; }
+function hash(i, j){ var h = (Math.imul(i, 374761393) + Math.imul(j, 668265263) + 12345) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function cap(s){ return s.charAt(0).toUpperCase() + s.slice(1); }
+
+/* ---------- settings ---------- */
+var STORE = 'marble-settings', settings = {sound:true, round:0};
+try {
+  var saved = JSON.parse(localStorage.getItem(STORE) || 'null') || {};
+  if (typeof saved.sound === 'boolean') settings.sound = saved.sound;
+  if (saved.round >= 0) settings.round = saved.round | 0;
+} catch (e) {}
+function save(){ try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch (e) {} }
+
+/* ---------- the marble run: pieces, physics and rounds ---------- */
+// The board is measured in its own units: 960 x 640 when the screen is wide, 640 x 1000 when it is
+// tall. A piece is {k:kind, x, y, d}; d is 1 when it sends the marble right and -1 for left.
+var GRAV = 700, BR = 18, SNAP = 20;
+var KINDS = {
+  ramp:  {hw:80, hd:34, say:'ramp'},
+  long:  {hw:124, hd:46, say:'long ramp'},
+  tube:  {hw:92, hd:74, say:'tube'},
+  tramp: {hw:62, hd:22, say:'trampoline'}
+};
+// the bend inside a tube, for one that sends the marble right
+var TUBE = [[-56, -62], [-56, 38], [-6, 50], [84, 54]], TUBE_N = 24;
+function tubePt(p, f){
+  var u = 1 - f, a = u * u * u, b = 3 * u * u * f, c = 3 * u * f * f, e = f * f * f;
+  return {x:p.x + p.d * (a * TUBE[0][0] + b * TUBE[1][0] + c * TUBE[2][0] + e * TUBE[3][0]),
+    y:p.y + a * TUBE[0][1] + b * TUBE[1][1] + c * TUBE[2][1] + e * TUBE[3][1]};
+}
+var CUP = {top:56, bot:40, h:86};
+// Everything solid is a thick line: x1,y1 to x2,y2 with radius r. e is how bouncy it is.
+function solids(B, pieces, cup){
+  var out = [], fy = B.h;
+  out.push({x1:-10, y1:-400, x2:-10, y2:fy, r:10, e:0.4}, {x1:B.w + 10, y1:-400, x2:B.w + 10, y2:fy, r:10, e:0.4});
+  out.push({x1:-10, y1:fy + 10, x2:B.w + 10, y2:fy + 10, r:10, e:0.35, floor:true});
+  out.push({x1:cup.x - CUP.top, y1:fy - CUP.h, x2:cup.x - CUP.bot, y2:fy - 6, r:6, e:0.2, cup:true});
+  out.push({x1:cup.x + CUP.top, y1:fy - CUP.h, x2:cup.x + CUP.bot, y2:fy - 6, r:6, e:0.2, cup:true});
+  pieces.forEach(function(p){
+    if (p.k === 'wall'){ out.push({x1:p.x, y1:p.y, x2:p.x, y2:p.y + p.h, r:11, e:0.35, p:p}); return; }
+    var K = KINDS[p.k];
+    if (p.k === 'tube'){
+      var a = tubePt(p, 0.16);
+      for (var i = 1; i <= 7; i++){ var b = tubePt(p, 0.16 + 0.78 * i / 7); out.push({x1:a.x, y1:a.y, x2:b.x, y2:b.y, r:22, e:0.3, p:p}); a = b; }
+      return;
+    }
+    out.push({x1:p.x - p.d * K.hw, y1:p.y - K.hd, x2:p.x + p.d * K.hw, y2:p.y + K.hd, r:p.k === 'tramp' ? 9 : 8, e:0.22, p:p, tramp:p.k === 'tramp'});
+  });
+  return out;
+}
+function newBall(start){ return {x:start.x, y:start.y, vx:0, vy:0, rot:0, on:null, tube:null, skip:null, still:0, time:0, state:'go'}; }
+// One small step of the marble. ev(name, piece, strength) hears about what it touched.
+function stepBall(b, B, pieces, segs, cup, dt, ev){
+  if (b.state !== 'go') return;
+  b.time += dt;
+  if (b.tube){
+    var T = b.tube; T.v = Math.min(620, T.v + 420 * dt); T.f += T.v * dt / 215;
+    var q = tubePt(T.p, Math.min(1, T.f)); b.x = q.x; b.y = q.y;
+    if (T.f >= 1){ b.vx = T.p.d * T.v; b.vy = 20; b.skip = T.p; b.tube = null; ev('out', T.p, T.v); }
+    return;
+  }
+  b.vy += GRAV * dt; b.vx *= 1 - 0.06 * dt;
+  b.x += b.vx * dt; b.y += b.vy * dt; b.rot += b.vx * dt / BR;
+  var i, p;
+  for (i = 0; i < pieces.length; i++){
+    p = pieces[i];
+    if (p.k !== 'tube' || b.skip === p) continue;
+    var m = tubePt(p, 0);
+    if (b.vy > 0 && Math.abs(b.x - m.x) < 38 && Math.abs(b.y - m.y) < 16){ b.tube = {p:p, f:0, v:clamp(Math.hypot(b.vx, b.vy) * 0.6, 220, 460)}; ev('in', p, 1); return; }
+  }
+  if (b.skip){ if (Math.hypot(b.x - b.skip.x, b.y - b.skip.y) > 160) b.skip = null; }
+  var touch = null;
+  for (i = 0; i < segs.length; i++){
+    var s = segs[i];
+    if (s.p && s.p === b.skip) continue;
+    var ex = s.x2 - s.x1, ey = s.y2 - s.y1, f = clamp(((b.x - s.x1) * ex + (b.y - s.y1) * ey) / (ex * ex + ey * ey), 0, 1);
+    var nx = b.x - (s.x1 + ex * f), ny = b.y - (s.y1 + ey * f), d = Math.hypot(nx, ny), gap = BR + s.r;
+    if (d >= gap || d < 0.001) continue;
+    nx /= d; ny /= d; b.x += nx * (gap - d); b.y += ny * (gap - d);
+    var vn = b.vx * nx + b.vy * ny;
+    if (vn < 0){
+      var out = vn < -60 ? -vn * s.e : 0;
+      if (s.tramp && ny < -0.5) { out = clamp(-vn * 0.86, 430, 760); ev('boing', s.p, out); }
+      else if (vn < -90) ev(s.cup ? 'tink' : s.floor ? 'floor' : 'hit', s.p, -vn);
+      b.vx += (out - vn) * nx; b.vy += (out - vn) * ny;
+    }
+    var roll = s.floor ? 1.1 : 0.12;
+    b.vx -= b.vx * roll * dt; b.vy -= b.vy * (s.floor ? 0 : roll) * dt;
+    touch = s;
+  }
+  b.on = touch;
+  if (Math.abs(b.x - cup.x) < CUP.bot + 6 && b.y > B.h - CUP.h + 22){ b.state = 'in'; ev('cup', null, Math.hypot(b.vx, b.vy)); return; }
+  b.still = Math.hypot(b.vx, b.vy) < 26 && touch ? b.still + dt : 0;
+  if (b.still > 0.5 || b.time > 14 || (touch && touch.floor && b.time > 9)) { b.state = 'stop'; ev('stop', null, 0); }
+}
+
+// Each round has a wide board (w) and a tall one (t): s = where the marble starts, c = where the cup
+// stands, fix = pieces screwed to the board, ans = one way that works (also used for the hint).
+// Other ways work too. have = what is in the tray.
+var BOARDS = {w:{w:960, h:640}, t:{w:640, h:1000}};
+var ROUNDS = [
+  {have:['ramp'], w:{s:300, c:560, ans:[{k:'ramp', x:280, y:380, d:1}]}, t:{s:200, c:430, ans:[{k:'ramp', x:140, y:820, d:1}]}},
+  {have:['ramp'], w:{s:660, c:330, ans:[{k:'ramp', x:640, y:300, d:-1}]}, t:{s:460, c:170, ans:[{k:'ramp', x:500, y:280, d:-1}]}},
+  {have:['long'], w:{s:180, c:690, ans:[{k:'long', x:280, y:160, d:1}]}, t:{s:110, c:540, ans:[{k:'long', x:200, y:700, d:1}]}},
+  {have:['ramp', 'ramp'], w:{s:480, c:480, ans:[{k:'ramp', x:480, y:220, d:-1}, {k:'ramp', x:280, y:460, d:1}], fix:[{k:'ramp', x:480, y:330, d:1}]}, t:{s:320, c:320, ans:[{k:'ramp', x:260, y:200, d:-1}, {k:'ramp', x:100, y:840, d:1}], fix:[{k:'ramp', x:320, y:520, d:1}]}},
+  {have:['tube'], w:{s:380, c:640, ans:[{k:'tube', x:360, y:220, d:1}]}, t:{s:250, c:500, ans:[{k:'tube', x:280, y:280, d:1}]}},
+  {have:['ramp', 'tube'], w:{s:760, c:180, ans:[{k:'ramp', x:780, y:200, d:-1}, {k:'tube', x:580, y:300, d:-1}]}, t:{s:540, c:110, ans:[{k:'ramp', x:560, y:340, d:-1}, {k:'tube', x:320, y:520, d:-1}]}},
+  {have:['tramp'], w:{s:300, c:720, ans:[{k:'tramp', x:300, y:220, d:1}], fix:[{k:'wall', x:540, y:440, h:200}]}, t:{s:210, c:480, ans:[{k:'tramp', x:180, y:460, d:1}], fix:[{k:'wall', x:340, y:740, h:260}]}},
+  {have:['ramp', 'long'], w:{s:150, c:150, ans:[{k:'long', x:540, y:340, d:-1}, {k:'ramp', x:320, y:480, d:-1}], fix:[{k:'long', x:230, y:180, d:1}]}, t:{s:110, c:110, ans:[{k:'long', x:440, y:380, d:-1}, {k:'ramp', x:180, y:620, d:-1}], fix:[{k:'long', x:200, y:260, d:1}]}},
+  {have:['ramp', 'tramp'], w:{s:140, c:760, ans:[{k:'tramp', x:120, y:180, d:1}, {k:'ramp', x:360, y:180, d:1}], fix:[{k:'wall', x:600, y:400, h:240}]}, t:{s:110, c:540, ans:[{k:'tramp', x:80, y:620, d:1}, {k:'ramp', x:360, y:420, d:1}], fix:[{k:'wall', x:400, y:700, h:300}]}},
+  {have:['tramp', 'tube', 'long'], w:{s:100, c:860, ans:[{k:'tramp', x:140, y:200, d:1}, {k:'tube', x:320, y:220, d:1}, {k:'long', x:640, y:460, d:1}]}, t:{s:100, c:540, ans:[{k:'tramp', x:100, y:240, d:1}, {k:'long', x:480, y:180, d:-1}, {k:'tube', x:280, y:420, d:1}], fix:[{k:'wall', x:420, y:800, h:200}]}}
+];
+// The last board is for playing any way you like: lots of pieces, and the cup can be moved too.
+var FREE = {free:true, have:['ramp', 'ramp', 'ramp', 'long', 'long', 'tube', 'tube', 'tramp', 'tramp'], w:{s:200, c:700}, t:{s:160, c:460}};
+
+/* ---------- audio ---------- */
+var AC = null, master = null, sfxG = null, musG = null, noiseBuf = null, nextNote = 0, mstep = 0;
+var MUSIC_VOL = 0.16;
+function initAudio(){
+  if (AC){ if (AC.state !== 'running' && AC.resume) AC.resume(); return; }
+  var C = window.AudioContext || window.webkitAudioContext;
+  if (!C) return;
+  try { AC = new C(); } catch (e) { AC = null; return; }
+  master = AC.createGain(); master.gain.value = settings.sound ? 0.9 : 0; master.connect(AC.destination);
+  sfxG = AC.createGain(); sfxG.gain.value = 0.7; sfxG.connect(master);
+  musG = AC.createGain(); musG.gain.value = MUSIC_VOL; musG.connect(master);
+  var len = Math.floor(AC.sampleRate * 1.0);
+  noiseBuf = AC.createBuffer(1, len, AC.sampleRate);
+  var d = noiseBuf.getChannelData(0);
+  for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  // tiny silent blip unlocks iOS audio
+  var src = AC.createBufferSource(); src.buffer = AC.createBuffer(1, 1, AC.sampleRate); src.connect(AC.destination); src.start(0);
+  nextNote = AC.currentTime + 0.3;
+  if (AC.resume) AC.resume();
+}
+function canPlay(){ return AC && settings.sound && AC.state === 'running'; }
+function tone(f, dur, o){
+  if (!canPlay()) return;
+  o = o || {};
+  var t0 = AC.currentTime + (o.delay || 0);
+  if (o.when) t0 = o.when;
+  var osc = AC.createOscillator(), g = AC.createGain();
+  osc.type = o.type || 'sine';
+  osc.frequency.setValueAtTime(f, t0);
+  if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t0 + (o.slide || dur));
+  var v = o.vol || 0.3, att = o.att || 0.008;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(v, t0 + att);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(g); g.connect(o.dest || sfxG);
+  osc.start(t0); osc.stop(t0 + dur + 0.05);
+}
+function noise(dur, o){
+  if (!canPlay() || !noiseBuf) return;
+  o = o || {};
+  var t0 = AC.currentTime + (o.delay || 0);
+  var src = AC.createBufferSource(); src.buffer = noiseBuf;
+  var flt = AC.createBiquadFilter(); flt.type = o.ft || 'lowpass';
+  flt.frequency.setValueAtTime(o.f || 1000, t0);
+  if (o.fTo) flt.frequency.exponentialRampToValueAtTime(o.fTo, t0 + dur);
+  flt.Q.value = o.q || 1;
+  var g = AC.createGain(), v = o.vol || 0.3;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(v, t0 + (o.att || 0.01));
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(flt); flt.connect(g); g.connect(sfxG);
+  src.start(t0, Math.random() * 0.4); src.stop(t0 + dur + 0.05);
+}
+var PENTA = [0, 2, 4, 7, 9];
+function pentaFreq(k, base){ base = base || 523.25; var oct = Math.floor(k / 5), n = ((k % 5) + 5) % 5; return base * Math.pow(2, (12 * oct + PENTA[n]) / 12); }
+function chime(f, delay){
+  tone(f, 1.1, {vol:0.22, delay:delay || 0});
+  tone(f * 2, 0.7, {vol:0.07, delay:delay || 0});
+  tone(f * 3, 0.4, {vol:0.03, type:'triangle', delay:delay || 0});
+}
+var SFX = {
+  tap: function(){ tone(620, 0.1, {to:820, vol:0.1, type:'triangle'}); },
+  grab: function(){ tone(520, 0.1, {to:760, vol:0.08, type:'triangle'}); },
+  place: function(){ tone(330, 0.12, {to:200, vol:0.16, type:'triangle'}); tone(660, 0.1, {vol:0.05, delay:0.03}); },
+  back: function(){ tone(600, 0.16, {to:300, vol:0.09, type:'triangle'}); },
+  flip: function(){ tone(420, 0.09, {to:640, vol:0.1, type:'triangle'}); tone(640, 0.12, {to:480, vol:0.09, type:'triangle', delay:0.08}); },
+  drop: function(){ tone(700, 0.35, {to:260, vol:0.1}); },
+  knock: function(v){ tone(240 + Math.random() * 40, 0.12, {to:120, vol:clamp(v / 2600, 0.05, 0.2), type:'triangle'}); },
+  tink: function(){ tone(1500, 0.22, {vol:0.09, type:'triangle'}); tone(2250, 0.16, {vol:0.04, type:'triangle', delay:0.02}); },
+  boing: function(){ tone(170, 0.45, {to:560, slide:0.14, vol:0.22}); },
+  slide: function(){ tone(300, 0.7, {to:900, vol:0.08}); noise(0.6, {f:400, fTo:1800, ft:'bandpass', vol:0.12}); },
+  pop: function(){ tone(420, 0.12, {to:900, vol:0.14}); },
+  xylo: function(n){ var f = pentaFreq(n % 13); tone(f, 0.35, {vol:0.14, type:'triangle'}); tone(f * 4, 0.08, {vol:0.03}); },
+  aww: function(){ tone(440, 0.22, {to:392, vol:0.1, type:'triangle'}); tone(349, 0.35, {to:311, vol:0.1, type:'triangle', delay:0.2}); },
+  sparkle: function(){ for (var k = 0; k < 3; k++) tone(pentaFreq(5 + k * 2), 0.5, {vol:0.06, delay:k * 0.07}); },
+  hooray: function(){ chime(pentaFreq(5)); chime(pentaFreq(7), 0.12); chime(pentaFreq(9), 0.24); chime(pentaFreq(10), 0.36); chime(pentaFreq(12), 0.5); }
+};
+var ROOTS = [0, 5, -3, 7];
+function musicTick(){
+  if (!AC || AC.state !== 'running') return;
+  if (!settings.sound){ nextNote = AC.currentTime + 0.1; return; }
+  var spb = 60 / 80 / 2;
+  if (nextNote < AC.currentTime) nextNote = AC.currentTime + 0.05;
+  while (nextNote < AC.currentTime + 0.3){
+    var bar = Math.floor(mstep / 8) % 4, beat = mstep % 8, root = ROOTS[bar];
+    if (beat === 0) tone(130.81 * Math.pow(2, root / 12), 1.8, {vol:0.15, att:0.05, dest:musG, when:nextNote});
+    if (beat === 4) tone(130.81 * Math.pow(2, (root + 7) / 12), 1.2, {vol:0.08, att:0.05, dest:musG, when:nextNote});
+    var r = hash(mstep, 91);
+    if (beat % 2 === 0 ? r < 0.65 : r < 0.2){
+      var deg = Math.floor(r * 100) % 7 + (beat === 0 ? 0 : 1);
+      tone(pentaFreq(deg, 261.63 * Math.pow(2, root / 12)), 0.7, {vol:0.06, type:'triangle', att:0.02, dest:musG, when:nextNote});
+    }
+    nextNote += spb; mstep++;
+  }
+}
+function applyVolumes(){
+  if (!AC) return;
+  master.gain.setTargetAtTime(settings.sound ? 0.9 : 0, AC.currentTime, 0.05);
+}
+
+/* ---------- voice ---------- */
+var canSpeak = 'speechSynthesis' in window, voice = null;
+function pickVoice(){
+  try {
+    var en = speechSynthesis.getVoices().filter(function(v){ return /^en([-_]|$)/i.test(v.lang); });
+    voice = en.find(function(v){ return /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name); })
+      || en.find(function(v){ return v.default; }) || en[0] || null;
+  } catch (e) {}
+}
+if (canSpeak){ pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+// say() replaces whatever is being said, so the voice always talks about what just happened.
+function say(text, rate){
+  if (!settings.sound || !canSpeak) return;
+  try {
+    speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    if (voice){ u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+    u.rate = rate || 0.85;
+    u.pitch = 1.2;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+function hush(){ if (canSpeak){ try { speechSynthesis.cancel(); } catch (e) {} } }
+
+/* ---------- wake lock ---------- */
+var wakeLock = null;
+function wake(){
+  if (wakeLock || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+  try {
+    navigator.wakeLock.request('screen').then(function(l){ wakeLock = l; l.addEventListener('release', function(){ wakeLock = null; }); }).catch(function(){});
+  } catch (e) {}
+}
+
+/* ---------- the friends who want the marble (drawn like the Coloring pictures) ---------- */
+var FRIENDS = [
+  {"id":"turtle","name":"turtle","vb":"171 290 511 256","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#5fd3b0\" d=\"M240 452 196 448q-8 4 0 10l46 16z\"/><path fill=\"#46b996\" d=\"M268 462c-34 4-66 24-84 46-8 12 4 22 18 16 30-12 62-28 86-46z\"/><path fill=\"#46b996\" d=\"M500 460c30-4 62 6 88 26 10 8 2 20-10 16-30-8-58-18-82-30z\"/><path fill=\"#5fd3b0\" d=\"M478 456c14-24 32-46 48-60-10-50 24-98 76-96 52 2 78 52 68 92-8 34-40 56-74 58-22 2-40-4-56-14-14 10-30 20-44 30z\"/><path fill=\"#ffe28a\" d=\"M222 446q153 52 306 0q14 22-6 32q-147 46-294 0q-20-10-6-32z\"/><path fill=\"#ff9f43\" d=\"M222 446c0-140 306-140 306 0q-153 40-306 0z\"/><path fill=\"#ffd43b\" d=\"M338 340h76l32 46-28 46h-84l-28-46z\"/><path fill=\"#ffd43b\" d=\"M296 356 324 386 300 434q-28-2-56-10c2-30 22-56 52-68z\"/><path fill=\"#ffd43b\" d=\"M454 356 426 386 450 434q28-2 56-10c-2-30-22-56-52-68z\"/><path fill=\"#5fd3b0\" d=\"M452 466c40-10 96 14 126 50 10 12-2 24-16 18-36-12-76-24-108-40z\"/><ellipse fill=\"#ff8fab\" cx=\"600\" cy=\"398\" rx=\"17\" ry=\"10\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"626\" cy=\"362\" rx=\"14\" ry=\"17\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"631\" cy=\"355\" r=\"5.5\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"622\" cy=\"370\" r=\"2.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M636 398q14 12 28-2\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"664\" cy=\"368\" r=\"2.6\"/></g>"},
+  {"id":"brachiosaurus","name":"brachiosaurus","vb":"55 90 618 468","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#58b86a\" d=\"M282 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#58b86a\" d=\"M452 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M436 372c34-60 66-136 80-206h58c-6 86-36 172-80 252z\"/><path fill=\"#7ed957\" d=\"M505 160c-5-40 25-60 60-56 20-8 45-4 55 8 30 4 48 24 42 44-6 20-42 28-82 26-35 0-68-2-75-22z\"/><path fill=\"#7ed957\" d=\"M262 398c-70 10-122 40-192 72-10 6-4 18 8 14 72-14 142-24 202-34z\"/><ellipse fill=\"#7ed957\" cx=\"380\" cy=\"410\" rx=\"136\" ry=\"82\"/><path fill=\"#7ed957\" d=\"M300 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M440 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M314 548v-10M325 548v-10M336 548v-10M454 548v-10M465 548v-10M476 548v-10\"/><circle fill=\"#4fae4a\" cx=\"342\" cy=\"368\" r=\"17\"/><circle fill=\"#4fae4a\" cx=\"396\" cy=\"352\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"296\" cy=\"398\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"430\" cy=\"384\" r=\"10\"/><ellipse fill=\"#ff8fab\" cx=\"594\" cy=\"160\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"604\" cy=\"132\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"608\" cy=\"127\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M622 160q12 8 24-4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"650\" cy=\"134\" r=\"2.6\"/></g>"},
+  {"id":"triceratops","name":"triceratops","vb":"79 209 589 349","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e88f2e\" d=\"M286 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#e88f2e\" d=\"M466 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M252 398c-70 12-120 40-160 70-8 8 2 18 12 12 46-16 106-26 166-36z\"/><ellipse fill=\"#ffab4c\" cx=\"372\" cy=\"402\" rx=\"146\" ry=\"88\"/><path fill=\"#b48cf2\" d=\"M620 330A21 21 0 0 1 609 373A21 21 0 0 1 580 406A21 21 0 0 1 539 421A21 21 0 0 1 495 416A21 21 0 0 1 459 391A21 21 0 0 1 439 352A21 21 0 0 1 439 308A21 21 0 0 1 459 269A21 21 0 0 1 495 244A21 21 0 0 1 539 239A21 21 0 0 1 580 254A21 21 0 0 1 609 287A21 21 0 0 1 620 330z\"/><circle fill=\"#ffd84d\" cx=\"464\" cy=\"320\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"480\" cy=\"284\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"512\" cy=\"264\" r=\"11\"/><path fill=\"#fff6dc\" d=\"M506 318c4-30 18-56 42-78-2 30-6 56-14 82z\"/><path fill=\"#fff6dc\" d=\"M538 322c10-32 28-60 54-82-4 30-12 60-24 88z\"/><path fill=\"#ffab4c\" d=\"M480 330c20-30 80-30 110 0 25 20 50 45 65 70 10 20-5 40-30 38-35-2-85-8-115-28-25-18-40-55-30-80z\"/><path fill=\"#fff6dc\" d=\"M620 372c4-18 12-30 26-40 0 18-2 32-8 46z\"/><path fill=\"#ffab4c\" d=\"M304 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M464 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M318 548v-10M330 548v-10M342 548v-10M478 548v-10M490 548v-10M502 548v-10\"/><circle fill=\"#e07b12\" cx=\"330\" cy=\"356\" r=\"16\"/><circle fill=\"#e07b12\" cx=\"384\" cy=\"342\" r=\"11\"/><circle fill=\"#e07b12\" cx=\"280\" cy=\"392\" r=\"12\"/><circle fill=\"#e07b12\" cx=\"400\" cy=\"384\" r=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"574\" cy=\"398\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"362\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"357\" r=\"4.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M600 412q14 9 28 0\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"644\" cy=\"398\" r=\"2.6\"/></g>"},
+  {"id":"stegosaurus","name":"stegosaurus","vb":"49 235 634 323","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#ffb3c4\" d=\"M252 381 231 365 201 374 208 405 232 415z\"/><path fill=\"#ff7a9c\" d=\"M289 342 272 312 233 305 227 344 249 370z\"/><path fill=\"#ffb3c4\" d=\"M348 321 345 280 307 253 281 291 293 331z\"/><path fill=\"#ff7a9c\" d=\"M417 323 429 283 403 245 365 272 362 313z\"/><path fill=\"#ffb3c4\" d=\"M476 349 497 322 488 284 450 293 435 323z\"/><path fill=\"#ff7a9c\" d=\"M520 393 543 381 547 349 517 343 497 360z\"/><path fill=\"#fff6dc\" d=\"M96 404 76 360l40 34z\"/><path fill=\"#fff6dc\" d=\"M132 412l-8-50 32 42z\"/><path fill=\"#5f9ae6\" d=\"M262 430h44v96q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#5f9ae6\" d=\"M488 430h44v96q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#7fb7ff\" d=\"M232 418c-60 0-110-8-162-24-12-4-16 12-4 18 54 28 114 42 176 46z\"/><path fill=\"#7fb7ff\" d=\"M520 398c40 0 70 10 92 22l-12 36c-20-4-40-6-70-4z\"/><path fill=\"#7fb7ff\" d=\"M210 460c-10-130 120-160 210-145 80 15 140 65 140 145z\"/><path fill=\"#7fb7ff\" d=\"M585 405c25-15 65-10 83 10 12 15 0 35-20 37-28 4-53-2-63-12-10-10-10-25 0-35z\"/><path fill=\"#7fb7ff\" d=\"M282 446h52v90q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"#7fb7ff\" d=\"M470 446h52v90q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M296 548v-10M308 548v-10M320 548v-10M484 548v-10M496 548v-10M508 548v-10\"/><circle fill=\"#4f8ee8\" cx=\"330\" cy=\"380\" r=\"15\"/><circle fill=\"#4f8ee8\" cx=\"400\" cy=\"360\" r=\"11\"/><circle fill=\"#4f8ee8\" cx=\"460\" cy=\"400\" r=\"13\"/><circle fill=\"#4f8ee8\" cx=\"270\" cy=\"420\" r=\"10\"/><ellipse fill=\"#ff8fab\" cx=\"630\" cy=\"438\" rx=\"10\" ry=\"6\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"628\" cy=\"418\" rx=\"7\" ry=\"9\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"631\" cy=\"414\" r=\"3\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M646 440q8 6 16-2\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"662\" cy=\"420\" r=\"2.2\"/></g>"},
+  {"id":"dolphin","name":"dolphin","vb":"216 126 446 344","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#5aa9e6\" d=\"M378 198c7-33 22-53 50-64 0 21 4 38 18 50z\"/><path fill=\"#7fc4f5\" d=\"M296 366c-36 2-60 18-70 40 24-10 46-10 62-16-2 20 2 40 14 56 8-24 10-48 4-76z\"/><path fill=\"#7fc4f5\" d=\"M640 236c-14-8-32-10-50-10-10-8-20-14-30-16-20-40-90-50-140-30-70 30-120 100-140 180l20 10c20-60 70-100 130-108 50-6 90-4 130-10 30-2 60-4 80-16z\"/><path fill=\"#e6f6ff\" d=\"M290 366C318 292 370 238 434 228c54-8 110 2 162 4l4 15c-40 5-120 9-170 15-60 8-110 48-130 108z\"/><path fill=\"#5aa9e6\" d=\"M432 260c8 27 0 47-18 60 36-6 54-28 54-62z\"/><ellipse fill=\"#ff8fab\" cx=\"528\" cy=\"222\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"550\" cy=\"200\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"554\" cy=\"195\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M570 234q30 8 62 2\"/></g>"},
+  {"id":"monkey","name":"monkey","vb":"252 117 306 472","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#b9824f\" d=\"M466 436c70 0 94-50 76-90-12-26-46-24-48 0-1 12 14 16 18 6 2-8 14-6 16 6 10 34-14 62-62 62z\"/><ellipse fill=\"#b9824f\" cx=\"400\" cy=\"400\" rx=\"82\" ry=\"90\"/><ellipse fill=\"#f6d7b0\" cx=\"400\" cy=\"416\" rx=\"50\" ry=\"58\"/><path fill=\"#b9824f\" d=\"M344 470c-6 40-8 70-4 90h44c0-24 2-50 8-80zM456 470c6 40 8 70 4 90h-44c0-24-2-50-8-80z\"/><ellipse fill=\"#f6d7b0\" cx=\"352\" cy=\"562\" rx=\"30\" ry=\"16\"/><ellipse fill=\"#f6d7b0\" cx=\"448\" cy=\"562\" rx=\"30\" ry=\"16\"/><path fill=\"#b9824f\" d=\"M334 352c-34 30-46 80-42 122h30c-2-34 6-70 30-96zM466 352c34 30 46 80 42 122h-30c2-34-6-70-30-96z\"/><circle fill=\"#f6d7b0\" cx=\"307\" cy=\"480\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"493\" cy=\"480\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"300\" cy=\"226\" r=\"38\"/><circle fill=\"#b9824f\" cx=\"500\" cy=\"226\" r=\"38\"/><circle fill=\"#f6d7b0\" cx=\"300\" cy=\"226\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"500\" cy=\"226\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"400\" cy=\"236\" r=\"96\"/><path fill=\"#f6d7b0\" d=\"M400 196c36-34 84-14 72 30 20 34 2 84-72 86-74-2-92-52-72-86-12-44 36-64 72-30z\"/><ellipse fill=\"#ff8fab\" cx=\"350\" cy=\"276\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#ff8fab\" cx=\"450\" cy=\"276\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"372\" cy=\"234\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"376\" cy=\"229\" r=\"4\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"428\" cy=\"234\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"432\" cy=\"229\" r=\"4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"392\" cy=\"262\" r=\"3\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"408\" cy=\"262\" r=\"3\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M376 280q24 20 48 0\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M392 140q8-18 22-12\"/></g>"},
+  {"id":"bear","name":"bear","vb":"233 120 333 450","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><ellipse fill=\"#c48a5a\" cx=\"400\" cy=\"430\" rx=\"112\" ry=\"106\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"450\" rx=\"66\" ry=\"66\"/><ellipse fill=\"#c48a5a\" cx=\"298\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(24 298 420)\"/><ellipse fill=\"#c48a5a\" cx=\"502\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(-24 502 420)\"/><path fill=\"#ffb938\" d=\"M352 444c0-16 96-16 96 0 18 20 20 70-6 92-24 14-60 14-84 0-26-22-24-72-6-92z\"/><path fill=\"#ffd84d\" d=\"M352 444c0-16 96-16 96 0l-2 14c-8 6-12 2-14 14-4 10-14 8-14-2-2-8-12-8-16 0-4 14-16 14-18 2-2-10-10-12-18-6-8 4-12-6-14-22z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M372 508h56\"/><ellipse fill=\"#c48a5a\" cx=\"326\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#c48a5a\" cx=\"474\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#f3d2a8\" cx=\"326\" cy=\"532\" rx=\"22\" ry=\"15\"/><ellipse fill=\"#f3d2a8\" cx=\"474\" cy=\"532\" rx=\"22\" ry=\"15\"/><circle fill=\"#c48a5a\" cx=\"318\" cy=\"168\" r=\"38\"/><circle fill=\"#c48a5a\" cx=\"482\" cy=\"168\" r=\"38\"/><circle fill=\"#f3d2a8\" cx=\"318\" cy=\"168\" r=\"19\"/><circle fill=\"#f3d2a8\" cx=\"482\" cy=\"168\" r=\"19\"/><circle fill=\"#c48a5a\" cx=\"400\" cy=\"240\" r=\"100\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"282\" rx=\"50\" ry=\"38\"/><ellipse fill=\"#2d2440\" cx=\"400\" cy=\"266\" rx=\"18\" ry=\"12\"/><ellipse fill=\"#ff8fab\" cx=\"334\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"466\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"362\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"366\" cy=\"221\" r=\"4\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"438\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"442\" cy=\"221\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M400 278v12M380 296q20 16 40 0\"/></g>"},
+  {"id":"parasaurolophus","name":"parasaurolophus","vb":"45 166 605 384","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e8b84d\" d=\"M300 430h40v96q0 12-12 12h-18q-12 0-10-12z\"/><path fill=\"#e8b84d\" d=\"M476 420c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z\"/><path fill=\"#ffd166\" d=\"M250 380c-70 0-130 20-190 60-10 8-2 20 10 16 60-16 130-26 190-26z\"/><path fill=\"#ffd166\" d=\"M440 380c30-40 50-80 60-110l50 10c-10 50-30 100-60 140z\"/><path fill=\"#ff7a9c\" d=\"M504 238c-30-36-70-56-112-62-16-2-20 18-6 22 44 4 84 26 112 62z\"/><path fill=\"#ffd166\" d=\"M490 270c-5-35 25-55 55-50 25 5 45 20 65 30 30 10 40 32 22 42-22 8-62 8-92 6-30-2-48-8-50-28z\"/><ellipse fill=\"#ffd166\" cx=\"360\" cy=\"400\" rx=\"136\" ry=\"82\"/><path fill=\"#f4a23c\" d=\"M300 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#f4a23c\" d=\"M360 318c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#f4a23c\" d=\"M420 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#ffd166\" d=\"M276 430h72v98q0 12-12 12h-48q-12 0-12-12z\"/><path fill=\"#ffd166\" d=\"M456 436c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M294 540v-10M312 540v-10M330 540v-10\"/><ellipse fill=\"#ff8fab\" cx=\"568\" cy=\"276\" rx=\"12\" ry=\"7\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"560\" cy=\"246\" rx=\"9\" ry=\"11\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"563\" cy=\"242\" r=\"3.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M596 284q16 6 30-4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"632\" cy=\"268\" r=\"2.6\"/></g>"},
+  {"id":"whale","name":"whale","vb":"44 90 616 411","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#bfeaff\" d=\"M422 208c-4-34-18-54-40-64 16-12 32-2 44 12 0-26 8-46 20-56 10 16 8 36 2 56 14-16 32-20 46-12-20 10-36 28-44 64z\"/><path fill=\"#6c8cff\" d=\"M200 362c-46-8-74-50-82-100l24-6c8 42 30 68 66 76z\"/><path fill=\"#6c8cff\" d=\"M124 266c-30-10-58-32-70-62 32 2 54 14 70 28 0-30 10-52 34-68 6 30 2 62-14 102z\"/><path fill=\"#6c8cff\" d=\"M170 330c20-90 130-130 250-125 140 5 230 65 230 145 0 70-70 105-180 105-120 0-220-25-270-55-20-15-32-40-30-70z\"/><path fill=\"#dfe7ff\" d=\"M236 410c84-8 184-4 264-5 70 0 120-12 148-36-8 50-68 86-178 86-110 0-190-18-234-45z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M300 428q100 14 200 10M380 444q60 6 120 2\"/><path fill=\"#5470e0\" d=\"M400 410c-10 40-40 70-70 80 40 5 80-10 100-50z\"/><ellipse fill=\"#ff8fab\" cx=\"576\" cy=\"366\" rx=\"15\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"566\" cy=\"328\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"570\" cy=\"323\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M590 384q30 12 56-6\"/></g>"},
+  {"id":"elephant","name":"elephant","vb":"162 202 528 356","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#9aa6c2\" d=\"M240 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#9aa6c2\" d=\"M420 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M214 360c-20 10-30 30-34 56l8 2c4-20 12-36 28-46z\"/><path fill=\"#b8c2d9\" d=\"M176 410c-6 8-6 20 2 26 8-4 12-14 10-24z\"/><ellipse fill=\"#b8c2d9\" cx=\"350\" cy=\"380\" rx=\"148\" ry=\"104\"/><path fill=\"#b8c2d9\" d=\"M262 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M402 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M276 548v-10M290 548v-10M304 548v-10M416 548v-10M430 548v-10M444 548v-10\"/><path fill=\"#b8c2d9\" d=\"M600 320c26 30 34 70 32 110 0 22 22 30 34 14l14 10c-14 34-70 32-72-18-2-36-8-60-36-84z\"/><circle fill=\"#b8c2d9\" cx=\"540\" cy=\"296\" r=\"84\"/><path fill=\"#fffaf0\" d=\"M584 352c14 16 32 18 46 10-18-2-30-10-38-20z\"/><path fill=\"#b8c2d9\" d=\"M490 230c-50-20-100 10-100 70s50 100 100 80c30-12 40-50 36-80-4-34-10-60-36-70z\"/><path fill=\"#ffc4d0\" d=\"M488 256c-30-10-64 10-64 46s32 62 62 50c18-8 24-32 22-50-2-22-4-40-20-46z\"/><ellipse fill=\"#ff8fab\" cx=\"576\" cy=\"320\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"282\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"277\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M556 340q12 10 26 4\"/></g>"}
+];
+FRIENDS.forEach(function(f){
+  var b = f.vb.split(' ');
+  f.ratio = b[2] / b[3];
+  f.img = new Image();
+  f.img.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + f.vb + '" width="' + b[2] + '" height="' + b[3] + '">' + f.svg + '</svg>');
+});
+
+/* ---------- canvas and layout ---------- */
+var cv = document.getElementById('c'), ctx = cv.getContext('2d'), saEl = document.getElementById('sa');
+var W = 0, H = 0, DPR = 1, S = 1, L = null, back = document.createElement('canvas');
+var TRAY_W = 236, TRAY_H = 196;
+function resize(){
+  W = window.innerWidth || 800; H = window.innerHeight || 600;
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = back.width = Math.round(W * DPR); cv.height = back.height = Math.round(H * DPR);
+  var cs = getComputedStyle(saEl), sl = parseFloat(cs.paddingLeft) || 0, sr = parseFloat(cs.paddingRight) || 0, sb = parseFloat(cs.paddingBottom) || 0;
+  var top = Math.max(56, document.querySelector('.top').getBoundingClientRect().bottom) + 8;
+  var o = {o:H > W ? 't' : 'w'}, B = BOARDS[o.o], tall = o.o === 't';
+  var needW = tall ? B.w + 36 : B.w + TRAY_W + 56, needH = tall ? B.h + TRAY_H + 48 : B.h + 40;
+  var aw = W - sl - sr, ah = H - top - sb - 6;
+  S = Math.min(aw / needW, ah / needH);
+  var x0 = sl + (aw - needW * S) / 2, y0 = top + (ah - needH * S) / 2;
+  o.bx = x0 + (tall ? 18 : TRAY_W + 38) * S; o.by = y0 + 16 * S;
+  // the tray, in board units from the board's own corner
+  o.tray = tall ? {x:-6, y:B.h + 26, w:B.w + 12, h:TRAY_H} : {x:-TRAY_W - 20, y:-6, w:TRAY_W, h:B.h + 24};
+  var T = o.tray;
+  if (tall){
+    o.go = {x:T.x + T.w - 84, y:T.y + 124, r:62};
+    o.pill = {x:T.x + T.w - 84, y:T.y + 32, gap:54};
+  } else {
+    o.go = {x:T.x + T.w / 2, y:T.y + T.h - 78, r:64};
+    o.pill = {x:T.x + T.w / 2, y:T.y + 42, gap:74};
+  }
+  var turned = L && L.o !== o.o;
+  L = o;
+  if (!round) loadRound(roundIx, true); else if (turned) loadRound(roundIx, true);
+  else paintBack();
+}
+function toBoard(e){ return {x:(e.clientX - L.bx) / S, y:(e.clientY - L.by) / S}; }
+
+/* ---------- the game ---------- */
+var t = 0, last = performance.now(), acc = 0, touched = false;
+var roundIx = settings.round, round = null, lay = null, B = null;
+var fixed = [], pieces = [], segs = [], cup = {x:0}, start = {x:0, y:64}, ball = null;
+var phase = 'build', phaseT = 0, misses = 0, hint = null, trail = [], oldTrail = [], parts = [];
+var friend = FRIENDS[0], friendJump = 0, cupSq = 0, goPress = 0, roll = 0, rollN = 0, blink = 2, handT = 0;
+var drags = new Map();
+var INTRO = [
+  'The marble falls straight down. Where can you put the ramp?',
+  'The cup is on the other side now! Tap the ramp to flip it.',
+  'The cup is far away! Try the long ramp.',
+  'Two ramps! Can you zigzag the marble to the cup?',
+  'A tube! In the top, and out the side.',
+  'A ramp and a tube! Can you use both?',
+  'Boing! Can you bounce the marble over the wall?',
+  'It is rolling the wrong way! Can you bring it back?',
+  'Bounce and roll, over the wall!',
+  'Three pieces! This is the big one.'
+];
+function setHintText(s){ var el = document.getElementById('hintText'); if (el.textContent !== s) el.textContent = s; }
+function cupName(){ return 'the ' + friend.name; }
+
+function loadRound(ix, quiet){
+  roundIx = clamp(ix, 0, ROUNDS.length); settings.round = roundIx; save();
+  round = ROUNDS[roundIx] || FREE; lay = round[L.o]; B = BOARDS[L.o];
+  friend = FRIENDS[roundIx % FRIENDS.length];
+  fixed = (lay.fix || []).map(function(f){ return {k:f.k, x:f.x, y:f.y, h:f.h, d:f.d || 1, fixed:true, sx:f.d || 1, wob:0}; });
+  pieces = round.have.map(function(k){ return {k:k, x:0, y:0, d:1, sx:1, home:true, held:false, z:0, wob:0, px:0, py:0}; });
+  pieces.forEach(function(p){ var s = traySpot(p); p.px = s.x; p.py = s.y; p.z = s.z; });
+  drags.clear();
+  cup.x = lay.c; start.x = lay.s; misses = 0; hint = null; trail = []; oldTrail = []; handT = 0;
+  toBuild(); rebuild(); paintBack();
+  setHintText(round.free ? 'Build your own marble run' : 'Get the marble to the cup');
+  if (!quiet) say(introLine());
+}
+function introLine(){ return round.free ? 'Now build your own! You can move the cup, too.' : INTRO[roundIx]; }
+function toBuild(){ phase = 'build'; phaseT = 0; ball = newBall(start); }
+function onBoard(){ return pieces.filter(function(p){ return !p.home && !p.held; }); }
+function solid(){ return fixed.concat(onBoard()); }
+var live = [];
+function rebuild(){ live = solid(); segs = solids(B, live, cup); if (ball && ball.tube && live.indexOf(ball.tube.p) < 0) ball.tube = null; }
+
+// Where a piece waits in the tray: one cell for each kind that this round has.
+function trayCells(){
+  var kinds = round.have.filter(function(k, i, a){ return a.indexOf(k) === i; }), T = L.tray, n = kinds.length;
+  return kinds.map(function(k, i){
+    if (L.o === 't'){ var w = (T.w - 176) / n, cw = Math.min(w - 10, 210); return {k:k, x:T.x + 14 + w * (i + 0.5), y:T.y + T.h / 2, w:cw, h:T.h - 34}; }
+    var top = T.y + 84, h = (T.h - 84 - 168) / n, ch = Math.min(h - 10, 130);
+    return {k:k, x:T.x + T.w / 2, y:top + h * (i + 0.5), w:T.w - 30, h:ch};
+  });
+}
+function traySpot(p){
+  var c = trayCells().find(function(c){ return c.k === p.k; }), K = KINDS[p.k];
+  // leave room under it for the dots that count how many are left
+  var many = round.have.indexOf(p.k) !== round.have.lastIndexOf(p.k) ? 18 : 0;
+  return {x:c.x, y:c.y - many / 2, z:Math.min(1, (c.w - 26) / (K.hw * 2 + 24), (c.h - 16 - many) / (K.hd * 2 + 30))};
+}
+function settle(p){
+  var K = KINDS[p.k];
+  // close to the dotted spot counts as on it
+  if (hint && hint.k === p.k && Math.hypot(p.x - hint.x, p.y - hint.y) < 80){
+    p.x = hint.x; p.y = hint.y; p.d = hint.d; hint = null; SFX.sparkle();
+  } else {
+    p.x = clamp(Math.round(p.x / SNAP) * SNAP, K.hw * 0.7, B.w - K.hw * 0.7);
+    var lo = 100 + K.hd, hi = B.h - K.hd - 24;
+    p.y = clamp(Math.round(p.y / SNAP) * SNAP, lo, hi);
+    if (Math.abs(p.x - cup.x) < K.hw + 50) p.y = Math.min(p.y, B.h - CUP.h - K.hd - 34);
+    // never right on top of another piece
+    for (var n = 0; n < 8; n++){
+      var on = solid().find(function(q){ return q !== p && q.k !== 'wall' && Math.hypot(q.x - p.x, q.y - p.y) < 50; });
+      if (!on) break;
+      p.y += p.y + 80 < hi ? 80 : -160;
+      p.y = clamp(p.y, lo, hi);
+      if (n > 3) p.x = clamp(p.x + 80, K.hw * 0.7, B.w - K.hw * 0.7);
+    }
+  }
+  p.home = false; p.wob = 1;
+}
+function flip(p){ p.d = -p.d; p.wob = 1; SFX.flip(); rebuild(); touchUp(); }
+// Moving a piece after a win or a miss means trying again.
+function touchUp(){ if (phase === 'won' || phase === 'miss') { toBuild(); friendJump = 0; } }
+
+function pressGo(){
+  goPress = 1;
+  if (phase === 'won'){ SFX.tap(); loadRound(roundIx + 1 > ROUNDS.length ? 0 : roundIx + 1); return; }
+  if (phase === 'roll' || phase === 'miss'){ SFX.tap(); hush(); toBuild(); return; }
+  phase = 'roll'; phaseT = 0; ball = newBall(start); trail = []; oldTrail = []; roll = 0; rollN = 0; acc = 0;
+  rebuild(); SFX.drop();
+  say(pick(['Will it reach the cup? Let\'s see!', 'Ready, set, go!', 'Go, marble, go!', 'Watch it roll!']));
+}
+function win(){
+  phase = 'won'; phaseT = 0; friendJump = 1; cupSq = 1; misses = 0; hint = null;
+  SFX.hooray(); confetti();
+  say(roundIx === ROUNDS.length - 1 ? 'Hooray! You did them all! Now build your own!'
+    : pick(['Hooray! It\'s in the cup!', 'You did it! ' + cap(cupName()) + ' got the marble!', 'Yes! Right in the cup!', 'It worked! What a great marble run!']));
+}
+function miss(){
+  phase = 'miss'; phaseT = 0; misses++; oldTrail = trail.slice(); SFX.aww();
+  var way = cup.x - start.x, off = ball.x - cup.x, line, onIt = ball.on && !ball.on.floor;
+  if (!onBoard().length) line = 'Oh, that missed! Drag a piece onto the board to help it.';
+  else if (onIt && ball.y < B.h - CUP.h - 30) line = 'It got stuck! Let\'s move something.';
+  else if (Math.abs(way) < 40) line = 'Oops! It rolled away. Try moving a piece.';
+  else if (off * way < 0) line = pick(['Almost! It needs to go farther.', 'Not far enough! Move the pieces and try again.']);
+  else line = pick(['Whoa, too far! Move the pieces and try again.', 'It went right past the cup! Try again.']);
+  if (misses >= 2 && !round.free){ findHint(); if (hint) line = 'So close! Try putting the ' + KINDS[hint.k].say + ' on the dotted spot.'; }
+  say(line);
+}
+// The first piece of the answer that is not on the board yet.
+function findHint(){
+  var used = [];
+  hint = (lay.ans || []).find(function(a){
+    var p = onBoard().find(function(q){ return used.indexOf(q) < 0 && q.k === a.k && q.d === a.d && Math.hypot(q.x - a.x, q.y - a.y) < 15; });
+    if (p) used.push(p);
+    return !p;
+  }) || null;
+}
+function touchEv(name, p, v){
+  if (p) p.wob = Math.max(p.wob, name === 'boing' ? 1 : 0.4);
+  if (name === 'boing') SFX.boing();
+  else if (name === 'in') SFX.slide();
+  else if (name === 'out') SFX.pop();
+  else if (name === 'tink') SFX.tink();
+  else if (name === 'cup') win();
+  else if (name === 'stop') miss();
+  else SFX.knock(v);
+}
+
+/* ---------- confetti ---------- */
+var CONF = ['#ff6b70', '#ffd43b', '#57a5f3', '#7fd36a', '#ff8fb8', '#b48cf2', '#ff9f43'];
+function confetti(){
+  for (var i = 0; i < 90; i++) parts.push({x:cup.x + rnd(-30, 30), y:B.h - CUP.h, vx:rnd(-330, 330), vy:rnd(-720, -260), r:rnd(0, 6), vr:rnd(-8, 8), s:rnd(9, 17), c:pick(CONF), life:rnd(1.6, 2.8)});
+}
+
+/* ---------- input ---------- */
+function hitPiece(q){
+  var best = null, bd = 1e9;
+  pieces.forEach(function(p){
+    if (p.home || p.held) return;
+    var K = KINDS[p.k], pad = Math.max(16, 26 / S), dx = Math.abs(q.x - p.x), dy = Math.abs(q.y - p.y), d = Math.hypot(dx, dy);
+    if (dx < K.hw + pad && dy < K.hd + pad && d < bd){ best = p; bd = d; }
+  });
+  return best;
+}
+function near(q, x, y, r){ return Math.hypot(q.x - x, q.y - y) < r; }
+cv.addEventListener('pointerdown', function(e){
+  if (e.button) return;
+  e.preventDefault(); initAudio(); wake();
+  var first = !touched; touched = true;
+  var q = toBoard(e), P = L.pill;
+  if (near(q, L.go.x, L.go.y, L.go.r + 10)){ pressGo(); return; }
+  for (var s = -1; s <= 1; s += 2) if (near(q, P.x + s * P.gap, P.y, 40)){
+    SFX.tap(); loadRound((roundIx + s + ROUNDS.length + 1) % (ROUNDS.length + 1)); return;
+  }
+  var p = null, c = trayCells().find(function(c){ return Math.abs(q.x - c.x) < c.w / 2 + 6 && Math.abs(q.y - c.y) < c.h / 2 + 6; });
+  if (c) p = pieces.find(function(p){ return p.k === c.k && p.home && !p.held; });
+  else p = hitPiece(q);
+  if (!p && round.free){
+    if (near(q, cup.x, B.h - CUP.h / 2, 74)) p = cup; else if (near(q, start.x, start.y - 10, 60)) p = start;
+  }
+  if (p){
+    var bin = !!p.home, mover = p === cup || p === start;
+    touchUp();
+    drags.set(e.pointerId, {p:p, bin:bin, mover:mover, sx:e.clientX, sy:e.clientY, dx:bin ? 0 : p.x - q.x, dy:bin ? 0 : p.y - q.y, moved:false});
+    if (!mover){ p.held = true; p.x = bin ? p.px : p.x; p.y = bin ? p.py : p.y; pieces.splice(pieces.indexOf(p), 1); pieces.push(p); }
+    try { cv.setPointerCapture(e.pointerId); } catch (er) {}
+    SFX.grab();
+    return;
+  }
+  if (phase === 'build' && near(q, start.x, start.y, 60)){ pressGo(); return; }
+  if (near(q, cup.x, B.h - CUP.h / 2, 74)){ cupSq = 1; SFX.tink(); if (first) say(introLine()); return; }
+  if (first) say(introLine());
+}, {passive:false});
+cv.addEventListener('pointermove', function(e){
+  var g = drags.get(e.pointerId); if (!g) return;
+  var q = toBoard(e);
+  if (!g.moved && Math.hypot(e.clientX - g.sx, e.clientY - g.sy) > 9) g.moved = true;
+  if (!g.moved) return;
+  if (g.mover){
+    g.p.x = clamp(Math.round((q.x + g.dx) / SNAP) * SNAP, 70, B.w - 70);
+    if (phase !== 'roll') toBuild();
+    oldTrail = []; rebuild();
+  } else { g.p.x = q.x + g.dx; g.p.y = q.y + g.dy; }
+}, {passive:true});
+function endDrag(e){
+  var g = drags.get(e.pointerId); if (!g) return;
+  drags.delete(e.pointerId);
+  var p = g.p;
+  if (g.mover) return;
+  p.held = false;
+  var inside = p.x > -20 && p.x < B.w + 20 && p.y > -10 && p.y < B.h + 10;
+  if (!g.moved && !g.bin){ flip(p); return; }
+  if (!g.moved){ p.x = B.w / 2; p.y = B.h * 0.45; settle(p); SFX.place(); }
+  else if (inside){ settle(p); SFX.place(); }
+  else { p.home = true; p.d = 1; SFX.back(); }
+  rebuild();
+}
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function(n){ cv.addEventListener(n, endDrag); });
+cv.addEventListener('touchstart', function(e){ if (e.cancelable) e.preventDefault(); }, {passive:false});
+document.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+// Any key lets the marble go, so mashing the keyboard plays too.
+document.addEventListener('keydown', function(e){
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || /^(Tab|Escape|Shift|F\d+)$/.test(e.key)) return;
+  if ((e.key === 'Enter' || e.key === ' ') && document.activeElement && document.activeElement.closest('.ctrl')) return;
+  e.preventDefault(); initAudio(); touched = true;
+  if (phase === 'build' || (phase === 'won' && phaseT > 1.5)) pressGo();
+});
+document.addEventListener('visibilitychange', function(){
+  if (document.visibilityState === 'visible'){ if (AC && AC.resume) AC.resume(); wake(); last = performance.now(); }
+  else { hush(); if (AC && AC.suspend) AC.suspend(); }
+});
+
+/* ---------- top bar ---------- */
+var soundBtn = document.getElementById('soundBtn'), fsBtn = document.getElementById('fsBtn');
+function setSound(on){
+  settings.sound = on; save(); if (AC) applyVolumes();
+  soundBtn.setAttribute('aria-pressed', String(on));
+  soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+  if (!on) hush();
+}
+setSound(settings.sound);
+soundBtn.addEventListener('click', function(){ initAudio(); wake(); setSound(!settings.sound); if (settings.sound){ SFX.sparkle(); say('Sound on!'); } });
+// ---------- Full screen ----------
+var fsOk = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+if (!fsOk) fsBtn.hidden = true;
+fsBtn.addEventListener('click', function(){
+  initAudio(); wake();
+  var el = document.documentElement;
+  try {
+    if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else if (el.requestFullscreen) el.requestFullscreen().catch(function(){});
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+  } catch (e) {}
+});
+['fullscreenchange', 'webkitfullscreenchange'].forEach(function(ev){
+  document.addEventListener(ev, function(){
+    var on = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+    setTimeout(resize, 120);
+  });
+});
+
+/* ---------- update ---------- */
+function update(dt){
+  t += dt; phaseT += dt; musicTick();
+  blink -= dt; if (blink < -0.14) blink = rnd(2, 5);
+  goPress = Math.max(0, goPress - dt * 5); cupSq = Math.max(0, cupSq - dt * 2.4);
+  if (phase === 'build') handT += dt;
+  if (phase === 'roll'){
+    acc += dt;
+    while (acc >= 1 / 240 && phase === 'roll'){
+      acc -= 1 / 240;
+      stepBall(ball, B, live, segs, cup, 1 / 240, touchEv);
+      if (ball.on && ball.on.p && !ball.on.tramp){
+        roll += Math.hypot(ball.vx, ball.vy) / 240;
+        if (roll > 30){ roll = 0; SFX.xylo(rollN++); }
+      }
+    }
+    var lp = trail[trail.length - 1];
+    if (!ball.tube && ball.y > start.y + 36 && (!lp || Math.hypot(ball.x - lp.x, ball.y - lp.y) > 26)) trail.push({x:ball.x, y:ball.y});
+  }
+  if (phase === 'miss' && phaseT > 1.6) toBuild();
+  pieces.forEach(function(p){
+    var s = p.home && !p.held ? traySpot(p) : {x:p.x, y:p.held ? p.y - 14 : p.y, z:1}, k = 1 - Math.pow(p.held ? 1e-12 : 1e-6, dt);
+    p.px += (s.x - p.px) * k; p.py += (s.y - p.py) * k; p.z += (s.z - p.z) * (1 - Math.pow(1e-5, dt));
+    p.sx += (p.d - p.sx) * (1 - Math.pow(1e-6, dt));
+    p.wob = Math.max(0, p.wob - dt * 2.6);
+  });
+  fixed.forEach(function(p){ p.wob = Math.max(0, p.wob - dt * 2.6); });
+  for (var i = parts.length - 1; i >= 0; i--){
+    var c = parts[i]; c.life -= dt; c.vy += 620 * dt; c.vx *= 1 - 0.9 * dt; c.vy *= 1 - 0.8 * dt;
+    c.x += c.vx * dt; c.y += c.vy * dt; c.r += c.vr * dt;
+    if (c.life < 0) parts.splice(i, 1);
+  }
+}
+
+/* ---------- drawing ---------- */
+var INK = '#2d2440', FONT = '"Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif', g = ctx;
+function rr(x, y, w, h, r){ r = Math.max(0, Math.min(r, w / 2, h / 2)); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function el(x, y, a, b, r){ g.beginPath(); g.ellipse(x, y, Math.max(0.01, a), Math.max(0.01, b === undefined ? a : b), r || 0, 0, TAU); }
+function ink(fill, w){ if (fill){ g.fillStyle = fill; g.fill(); } g.strokeStyle = INK; g.lineWidth = w || 4; g.lineJoin = g.lineCap = 'round'; g.stroke(); }
+function fill(c){ g.fillStyle = c; g.fill(); }
+function face(x, y, s, shut, open){
+  [-1, 1].forEach(function(k){
+    if (shut){ g.beginPath(); g.moveTo(x + k * s - s * 0.28, y); g.lineTo(x + k * s + s * 0.28, y); g.strokeStyle = INK; g.lineWidth = s * 0.2; g.lineCap = 'round'; g.stroke(); }
+    else { el(x + k * s, y, s * 0.27, s * 0.34); fill(INK); el(x + k * s + s * 0.09, y - s * 0.12, s * 0.1); fill('#fff'); }
+    el(x + k * s * 1.65, y + s * 0.62, s * 0.36, s * 0.22); fill('rgba(255,120,150,.6)');
+  });
+  g.beginPath();
+  if (open){ g.arc(x, y + s * 0.5, s * 0.5, 0, Math.PI); g.closePath(); fill('#a8324e'); g.strokeStyle = INK; g.lineWidth = s * 0.16; g.stroke(); }
+  else { g.moveTo(x - s * 0.45, y + s * 0.55); g.quadraticCurveTo(x, y + s * 1.05, x + s * 0.45, y + s * 0.55); g.strokeStyle = INK; g.lineWidth = s * 0.2; g.lineCap = 'round'; g.stroke(); }
+}
+function boardSpace(c){ c.setTransform(DPR * S, 0, 0, DPR * S, L.bx * DPR, L.by * DPR); }
+
+// The room, the board and the empty tray do not move, so they are painted once.
+function paintBack(){
+  g = back.getContext('2d');
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.fillStyle = '#e6dcfb'; g.fillRect(0, 0, W, H);
+  var sw = Math.max(36, W / 22);
+  g.fillStyle = '#efe8fd'; for (var x = 0; x < W; x += sw * 2) g.fillRect(x, 0, sw, H);
+  var fl = H * 0.84;
+  g.fillStyle = '#e9bd86'; g.fillRect(0, fl, W, H - fl);
+  g.fillStyle = '#d9a567'; for (var y = fl + 34; y < H; y += 44) g.fillRect(0, y, W, 3);
+  g.fillStyle = INK; g.fillRect(0, fl - 17, W, 20); g.fillStyle = '#fffdf8'; g.fillRect(0, fl - 14, W, 14);
+  boardSpace(g);
+  rr(-16, -8, B.w + 32, B.h + 34, 30); fill('rgba(45,36,64,.16)');
+  rr(-16, -16, B.w + 32, B.h + 34, 28); ink('#c98b52', 5);
+  rr(-2, -2, B.w + 4, B.h + 6, 16); ink('#fff6e2', 4);
+  g.fillStyle = '#ecdcbb';
+  for (var py = 40; py < B.h - 20; py += 40) for (var px = 40; px < B.w; px += 40){ g.beginPath(); g.arc(px, py, 4, 0, TAU); g.fill(); }
+  // a little grass for the cup to stand on
+  g.save(); rr(-2, -2, B.w + 4, B.h + 6, 16); g.clip();
+  g.beginPath(); g.moveTo(-4, B.h + 8); g.lineTo(-4, B.h - 12);
+  for (var i = 0; i * 32 < B.w; i++) g.quadraticCurveTo(i * 32 + 16, B.h - 30, i * 32 + 32, B.h - 12);
+  g.lineTo(B.w + 8, B.h + 8); g.closePath(); ink('#8fd46a', 4); g.restore();
+  var T = L.tray;
+  rr(T.x, T.y + 8, T.w, T.h, 30); fill('rgba(45,36,64,.16)');
+  rr(T.x, T.y, T.w, T.h, 30); ink('#fffdf8', 5);
+  trayCells().forEach(function(c){ rr(c.x - c.w / 2, c.y - c.h / 2, c.w, c.h, 20); fill('#f1eafd'); });
+  g = ctx;
+}
+var COL = {ramp:['#ff6b70', '#ffb1b3'], long:['#57a5f3', '#b4d8ff'], tube:['#5fce9b', '#c4f2dc'], tramp:['#ffb52e', '#ffe39b'], old:['#b9a58c', '#ddd0bd']};
+function chevrons(n, gap, col){
+  g.strokeStyle = col; g.lineWidth = 4.5; g.lineCap = g.lineJoin = 'round';
+  for (var i = 0; i < n; i++){ var x = (i - (n - 1) / 2) * gap; g.beginPath(); g.moveTo(x - 4, -4.5); g.lineTo(x + 3, 0); g.lineTo(x - 4, 4.5); g.stroke(); }
+}
+// Pieces are drawn as if they send the marble right, then mirrored.
+function shape(p, x, y, z, sx, ghost){
+  var K = KINDS[p.k], c = p.fixed ? COL.old : COL[p.k];
+  g.save(); g.translate(x, y);
+  g.scale(z * (Math.abs(sx) < 0.08 ? 0.08 : sx), z);
+  if (p.wob && p.k !== 'tramp') g.translate(0, Math.sin(p.wob * 18) * 3 * p.wob);
+  if (ghost){ g.setLineDash([12, 12]); g.globalAlpha = 0.55 + 0.35 * Math.sin(t * 5); }
+  if (p.k === 'tube') tube(c, ghost);
+  else {
+    var len = Math.hypot(K.hw, K.hd);
+    g.rotate(Math.atan2(K.hd, K.hw));
+    if (p.k === 'tramp'){
+      if (!ghost){
+        g.beginPath(); for (var i = -2; i <= 2; i++){ var bx = i * 22; g.moveTo(bx - 7, 8); g.lineTo(bx + 7, 14); g.lineTo(bx - 7, 20); g.lineTo(bx + 7, 26); } g.strokeStyle = INK; g.lineWidth = 3.5; g.stroke();
+        rr(-len, 25, len * 2, 11, 5.5); ink('#8a7be0', 4);
+      }
+      var dip = p.wob * Math.sin(p.wob * 16) * 12;
+      g.beginPath(); g.moveTo(-len, -9); g.quadraticCurveTo(0, -9 + dip * 2, len, -9); g.lineTo(len, 9); g.quadraticCurveTo(0, 9 + dip * 2, -len, 9); g.closePath(); ink(ghost ? 'rgba(255,181,46,.25)' : c[0], 4);
+      if (!ghost){ g.translate(0, dip); chevrons(3, 26, '#fff'); }
+    } else {
+      rr(-len - 8, -8, len * 2 + 16, 18, 9); ink(ghost ? 'rgba(255,107,112,.2)' : c[0], 4);
+      if (!ghost){
+        chevrons(p.k === 'long' ? 6 : 4, 32, '#fff');
+        if (p.fixed) [-1, 1].forEach(function(k){ el(k * (len - 4), 1, 5); ink('#fffdf8', 3); });
+      }
+    }
+  }
+  g.restore();
+}
+function tube(c, ghost){
+  var q = {x:0, y:0, d:1};
+  function run(){ g.beginPath(); for (var i = 0; i <= TUBE_N; i++){ var a = tubePt(q, i / TUBE_N); if (i) g.lineTo(a.x, a.y); else g.moveTo(a.x, a.y); } }
+  g.lineJoin = 'round'; g.lineCap = 'butt';
+  var a = g.globalAlpha;
+  if (ghost){ g.globalAlpha = 1; run(); g.strokeStyle = 'rgba(45,36,64,' + a.toFixed(2) + ')'; g.lineWidth = 54; g.stroke(); g.setLineDash([]); run(); g.strokeStyle = '#dcf3df'; g.lineWidth = 46; g.stroke(); g.setLineDash([12, 12]); g.globalAlpha = a; rr(-94, -78, 76, 22, 10); ink(null, 4); return; }
+  // see-through, so the marble shows inside
+  run(); g.strokeStyle = INK; g.lineWidth = 54; g.globalAlpha = a * 0.9; g.stroke();
+  run(); g.strokeStyle = c[1]; g.lineWidth = 46; g.globalAlpha = a; g.stroke();
+  if (tube.ball) tube.ball();
+  run(); g.strokeStyle = c[0]; g.lineWidth = 46; g.globalAlpha = a * 0.42; g.stroke();
+  g.globalAlpha = a * 0.75; g.save(); g.translate(-9, -11); g.beginPath();
+  for (var i = 4; i <= TUBE_N - 5; i++){ var k = tubePt(q, i / TUBE_N); if (i > 4) g.lineTo(k.x, k.y); else g.moveTo(k.x, k.y); }
+  g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineCap = 'round'; g.stroke(); g.restore(); g.globalAlpha = a;
+  rr(-94, -78, 76, 24, 10); ink(c[0], 4);
+  rr(74, 24, 20, 60, 9); ink(c[0], 4);
+}
+function drawWall(p){
+  rr(p.x - 13, p.y - 11, 26, p.h + 14, 10); ink('#c98b52', 4);
+  g.strokeStyle = '#a86f38'; g.lineWidth = 3;
+  for (var y = p.y + 24; y < p.y + p.h - 20; y += 44){ g.beginPath(); g.moveTo(p.x - 11, y); g.lineTo(p.x + 11, y); g.stroke(); }
+}
+function drawMarble(x, y, r, rot, happy){
+  g.save(); g.translate(x, y);
+  el(0, 0, r); ink('#5b8cff', 4);
+  g.save(); el(0, 0, r - 2); g.clip(); g.rotate(rot);
+  g.beginPath(); g.moveTo(-r, -r * 0.2); g.quadraticCurveTo(-r * 0.2, -r * 1.1, r, -r * 0.6); g.lineTo(r, -r * 1.2); g.lineTo(-r, -r * 1.2); g.closePath(); fill('#ff8fd0');
+  g.beginPath(); g.moveTo(-r, r); g.quadraticCurveTo(0, r * 0.3, r, r); g.closePath(); fill('#ffe066');
+  face(0, -r * 0.08, r * 0.36, blink < 0, happy); g.restore();
+  el(-r * 0.42, -r * 0.5, r * 0.2, r * 0.13, -0.7); fill('rgba(255,255,255,.85)');
+  g.restore();
+}
+function drawCup(){
+  var y = B.h, q = Math.sin(cupSq * 12) * cupSq * 0.08;
+  g.save(); g.translate(cup.x, y - 4); g.scale(1 + q, 1 - q);
+  g.beginPath(); g.moveTo(-CUP.top, -CUP.h); g.lineTo(-CUP.bot + 4, -6); g.quadraticCurveTo(-CUP.bot + 6, 0, -CUP.bot + 14, 0); g.lineTo(CUP.bot - 14, 0); g.quadraticCurveTo(CUP.bot - 6, 0, CUP.bot - 4, -6); g.lineTo(CUP.top, -CUP.h); g.closePath(); ink('#9b6cf0', 5);
+  g.beginPath(); g.moveTo(-CUP.top + 5, -CUP.h + 12); g.lineTo(-CUP.top + 9, -CUP.h + 26); g.lineTo(CUP.top - 9, -CUP.h + 26); g.lineTo(CUP.top - 5, -CUP.h + 12); g.closePath(); fill('#ffd43b');
+  rr(-CUP.top - 7, -CUP.h - 5, CUP.top * 2 + 14, 14, 7); ink('#c3a4ff', 4.5);
+  face(0, -CUP.h * 0.46, 15, blink < 0, phase === 'won');
+  g.restore();
+}
+function drawFriend(){
+  var f = friend, h = 124, w = h * f.ratio; if (w > 176){ w = 176; h = w / f.ratio; }
+  var need = w + CUP.top + 20, right = cup.x >= start.x ? cup.x + need < B.w : !(cup.x - need > 0);
+  if (cup.x < start.x && cup.x - need <= 0) right = true; else if (cup.x >= start.x && !right) right = false;
+  var x = cup.x + (right ? 1 : -1) * (CUP.top + 14 + w / 2), wall = fixed.find(function(q){ return q.k === 'wall' && Math.abs(q.x - x) < w / 2 + 16; }),
+    jump = friendJump ? Math.abs(Math.sin(phaseT * 7)) * 34 : Math.max(0, Math.sin(t * 2)) * 2;
+  if (wall) x = wall.x + (right ? 1 : -1) * (w / 2 + 22);
+  g.save(); g.translate(x, B.h - 8 - jump); g.scale(right ? -1 : 1, 1);
+  if (f.img.complete && f.img.naturalWidth) g.drawImage(f.img, -w / 2, -h, w, h);
+  g.restore();
+}
+function drawStart(){
+  g.save(); g.translate(start.x, start.y);
+  // a little chute holds the marble until Go; its gate swings open
+  g.beginPath(); g.moveTo(-46, -52); g.lineTo(-27, -4); g.lineTo(-27, 22); g.lineTo(27, 22); g.lineTo(27, -4); g.lineTo(46, -52); g.closePath(); ink('#ffe9a8', 4.5);
+  g.restore();
+}
+function drawGate(){
+  var k = phase === 'roll' ? 1 : 0;
+  g.save(); g.translate(start.x - 27, start.y + 24); g.rotate(k * 1.35);
+  rr(-4, -5, 60, 10, 5); ink('#ff9f43', 4); g.restore();
+}
+function drawTrail(list, a){ g.globalAlpha = a; list.forEach(function(p){ el(p.x, p.y, 5); fill('#5b8cff'); }); g.globalAlpha = 1; }
+function label(s, x, y, size, col){ g.font = '700 ' + size + 'px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = col; g.fillText(s, x, y); }
+function drawTray(){
+  // round number with an arrow on each side
+  var P = L.pill, big = L.o === 'w';
+  [-1, 1].forEach(function(s){
+    var x = P.x + s * P.gap; el(x, P.y, big ? 26 : 23); fill('#e9defc');
+    g.beginPath(); g.moveTo(x - s * 5, P.y - 10); g.lineTo(x + s * 6, P.y); g.lineTo(x - s * 5, P.y + 10); g.strokeStyle = '#6d46c9'; g.lineWidth = 6; g.lineCap = g.lineJoin = 'round'; g.stroke();
+  });
+  if (round.free) star(P.x, P.y, 22); else label(String(roundIx + 1), P.x, P.y + 3, 40, INK);
+  // how many of each piece are left
+  trayCells().forEach(function(c){
+    var all = pieces.filter(function(p){ return p.k === c.k; }), left = all.filter(function(p){ return p.home && !p.held; }).length;
+    if (all.length > 1) for (var i = 0; i < all.length; i++){ el(c.x + (i - (all.length - 1) / 2) * 16, c.y + c.h / 2 - 11, 5); fill(i < left ? '#9b6cf0' : '#d8c9f5'); }
+  });
+  var G = L.go, won = phase === 'won', idle = phase === 'build' || won, z = 1 - goPress * 0.1 + (won ? Math.sin(t * 7) * 0.05 : 0);
+  g.save(); g.translate(G.x, G.y); g.scale(z, z);
+  el(0, 7, G.r); fill(won ? '#c98a00' : idle ? '#2f8f3a' : '#7b55cf'); g.strokeStyle = INK; g.lineWidth = 5; g.stroke();
+  el(0, 0, G.r); ink(won ? '#ffc93c' : idle ? '#5cc85a' : '#a988f2', 5);
+  if (won){ g.beginPath(); g.moveTo(-26, 0); g.lineTo(20, 0); g.moveTo(2, -22); g.lineTo(26, 0); g.lineTo(2, 22); g.strokeStyle = '#fff'; g.lineWidth = 13; g.lineCap = g.lineJoin = 'round'; g.stroke(); }
+  else if (idle) label('Go!', 0, 4, 48, '#fff');
+  else { g.beginPath(); g.arc(0, 2, 24, -2.2, 2.6); g.strokeStyle = '#fff'; g.lineWidth = 10; g.lineCap = 'round'; g.stroke(); g.beginPath(); g.moveTo(-30, -30); g.lineTo(-28, -6); g.lineTo(-4, -16); g.closePath(); fill('#fff'); }
+  g.restore();
+}
+function star(x, y, r){ g.beginPath(); for (var i = 0; i < 10; i++){ var a = -Math.PI / 2 + i * Math.PI / 5, k = i % 2 ? r * 0.48 : r; g.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k); } g.closePath(); ink('#ffd43b', 4); }
+// Before the first drag, a hand shows how: from the tray to the board.
+function drawHand(){
+  if (roundIx !== 0 || phase !== 'build' || handT < 1.2 || !pieces[0].home || pieces[0].held) return;
+  var f = ((handT - 1.2) % 3) / 3, k = clamp((f - 0.15) / 0.55, 0, 1), s = traySpot(pieces[0]), a = lay.ans[0];
+  k = k * k * (3 - 2 * k);
+  var x = lerp(s.x, a.x, k), y = lerp(s.y, B.h * 0.5, k);
+  g.globalAlpha = clamp(Math.min(f * 8, (1 - f) * 5), 0, 1);
+  if (k > 0){ g.globalAlpha *= 0.55; shape({k:'ramp'}, x, y, lerp(s.z, 1, k), 1); g.globalAlpha = clamp(Math.min(f * 8, (1 - f) * 5), 0, 1); }
+  g.save(); g.translate(x + 6, y + 8); g.rotate(-0.25);
+  g.beginPath(); g.moveTo(-9, 34); g.lineTo(-9, 2); g.arc(0, 2, 9, Math.PI, 0); g.lineTo(9, 26); g.quadraticCurveTo(38, 24, 38, 44); g.quadraticCurveTo(38, 78, 12, 78); g.quadraticCurveTo(-8, 78, -24, 52); g.quadraticCurveTo(-26, 38, -9, 44); g.closePath(); ink('#fffdf8', 4.5);
+  g.restore(); g.globalAlpha = 1;
+}
+function render(){
+  g = ctx;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(back, 0, 0);
+  boardSpace(g);
+  drawStart();
+  drawFriend();
+  if (phase !== 'roll') drawTrail(oldTrail, 0.3); else drawTrail(trail, 0.28);
+  if (hint) shape({k:hint.k}, hint.x, hint.y, 1, hint.d, true);
+  fixed.forEach(function(p){ if (p.k === 'wall') drawWall(p); else if (p.k !== 'tube') shape(p, p.x, p.y, 1, p.sx); });
+  onBoard().forEach(function(p){ if (p.k !== 'tube') shape(p, p.px, p.py, p.z, p.sx); });
+  var bx = ball.x, by = ball.y, inTube = ball.tube, show = true, rot = ball.rot;
+  if (phase === 'won'){ bx = cup.x; by = B.h - CUP.h - 6 - Math.abs(Math.sin(phaseT * 7)) * 16 * Math.max(0.25, 1 - phaseT / 3); rot = 0; }
+  if (phase === 'miss' && phaseT > 1){ var k = clamp((phaseT - 1) / 0.6, 0, 1); bx = lerp(ball.x, start.x, k); by = lerp(ball.y, start.y, k) - Math.sin(k * Math.PI) * 60; rot = ball.rot * (1 - k); }
+  if (!inTube) drawMarble(bx, by, BR, rot, phase === 'won');
+  onBoard().forEach(function(p){
+    if (p.k !== 'tube') return;
+    tube.ball = inTube && inTube.p === p ? function(){
+      var q = tubePt({x:0, y:0, d:1}, Math.min(1, inTube.f)); drawMarble(q.x, q.y, BR, ball.rot + inTube.f * 6, false);
+    } : null;
+    shape(p, p.px, p.py, p.z, p.sx); tube.ball = null;
+  });
+  drawGate(); drawCup(); drawTray();
+  pieces.forEach(function(p){ if (p.home && !p.held) shape(p, p.px, p.py, p.z, p.sx); });
+  pieces.forEach(function(p){ if (p.held) shape(p, p.px, p.py, p.z * 1.06, p.sx); });
+  drawHand();
+  parts.forEach(function(c){ g.save(); g.globalAlpha = clamp(c.life * 2, 0, 1); g.translate(c.x, c.y); g.rotate(c.r); g.fillStyle = c.c; g.fillRect(-c.s / 2, -c.s * 0.3, c.s, c.s * 0.6); g.restore(); });
+}
+
+/* ---------- loop ---------- */
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', function(){ setTimeout(resize, 200); });
+resize();
+function frame(now){
+  var dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+  update(dt); render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// exposed for automated checks only
+window.__marble = {ROUNDS:ROUNDS, KINDS:KINDS, get L(){ return L; }, get S(){ return S; }, get phase(){ return phase; }, get round(){ return roundIx; },
+  get pieces(){ return pieces; }, get ball(){ return ball; }, get hint(){ return hint; }, get cup(){ return cup; }, load:loadRound, update:update, render:render, traySpot:traySpot};
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
