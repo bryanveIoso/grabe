@@ -1,0 +1,38 @@
+{
+  "name": "Bobble Bay",
+  "short_name": "Bobble Bay",
+  "description": "Pick a friend and a ride, then sail, dive and fly across a bay that never ends.",
+  "id": "/bay/",
+  "start_url": "/bay/",
+  "scope": "/bay/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#8f7fd0",
+  "theme_color": "#8f7fd0",
+  "icons": [
+    {
+      "src": "/bay/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/bay/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/bay/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/bay/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
