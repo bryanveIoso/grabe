@@ -1,0 +1,771 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- no-zoom: stops pinch, double-tap and ctrl/wheel zoom, iOS Safari included. Keep this block in every game page. -->
+<style>html{touch-action:pan-x pan-y}</style>
+<script>
+(function(){
+  function stop(e){ if (e.cancelable) e.preventDefault(); }
+  ['gesturestart','gesturechange','gestureend','dblclick'].forEach(function(t){ document.addEventListener(t, stop, {passive:false}); });
+  document.addEventListener('touchmove', function(e){ if (e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) stop(e); }, {passive:false});
+  document.addEventListener('wheel', function(e){ if (e.ctrlKey) stop(e); }, {passive:false});
+  document.addEventListener('keydown', function(e){ if ((e.ctrlKey || e.metaKey) && /^[=+\-_0]$/.test(e.key)) stop(e); });
+})();
+</script>
+<title>Magnet Magic · What will the magnet pick up?</title>
+<meta name="description" content="A first science game for little ones: guess what the magnet will pick up, then pull it down and find out. Spoons, socks, keys, bananas and more.">
+<meta name="theme-color" content="#dff3ec">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%23ff5a5f'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%23c22f3d'%3EM%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/magnet/apple-touch-icon.png">
+<link rel="manifest" href="/magnet/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Magnet Magic">
+<meta name="application-name" content="Magnet Magic">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/magnet/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/magnet/">
+<meta property="og:title" content="Magnet Magic · What will the magnet pick up?">
+<meta property="og:description" content="Will it stick or will it stay? Guess, then try the magnet!">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* Things ride in on a belt, one at a time. Hue guesses by tapping a basket: red for "it sticks",
+   blue for "it stays". Then she pulls the magnet down to find out. After six things they all
+   tumble onto the floor and the magnet can pick up a whole bunch. Nothing to lose. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --rim: #ff5a5f;
+  --rim-dark: #c22f3d;
+  --stay: #3f9bea;
+  --stay-dark: #2269ab;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#dff3ec;
+  touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;
+  -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+body{position:fixed;inset:0;color:var(--ink);font-family:var(--font-ui)}
+
+/* Top bar (same as the other games), floating over the playroom */
+.stage {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 3; pointer-events: none;
+  padding-top: max(12px, env(safe-area-inset-top, 0px));
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+}
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.top > * { pointer-events: auto; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: var(--ink); font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+}
+@media (max-height: 480px) {
+  .hint .say { display: none; }
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+}
+[hidden] { display: none !important; }
+
+/* The workshop. Everything in it is placed by layout() and moved by the loop. */
+#world { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab;
+  background: radial-gradient(circle, #ffffff 0 5px, transparent 6px) 0 0 / 76px 76px,
+    radial-gradient(circle, #c9e9dd 0 5px, transparent 6px) 38px 38px / 76px 76px, #dff3ec; }
+#world.grab { cursor: grabbing; }
+#world > * { position: absolute; left: 0; top: 0; }
+#world svg { display: block; width: 100%; height: 100%; overflow: visible; }
+#floor { right: 0; bottom: 0; top: auto; z-index: 0; background: #f3c98f; border-top: 8px solid #fbdcae;
+  background-image: repeating-linear-gradient(90deg, transparent 0 150px, #e2b176 150px 153px); }
+#belt { z-index: 1; border-radius: 0 999px 999px 0; background: #5d5877; box-shadow: 0 8px 0 #403b57; transition: transform .7s ease; }
+#belt i { position: absolute; left: 0; right: .5em; top: 0; height: 26%; border-radius: 0 999px 0 0;
+  background: repeating-linear-gradient(100deg, #8a84a8 0 22px, #766f96 22px 44px); background-position-x: var(--roll, 0px); }
+#belt b { position: absolute; top: 40%; height: 44%; aspect-ratio: 1; border-radius: 50%; background: #ffd15c; box-shadow: inset 0 0 0 4px #e2a92c; }
+
+.basket { transition: transform .7s ease; }
+.back { z-index: 2; border-radius: 16px 16px 0 0; }
+.front { z-index: 6; border: 0; padding: 0; background: none; cursor: pointer; font: 700 20px/1 var(--font-display); color: #fff; }
+.front .box { position: absolute; left: 0; right: 0; bottom: 0; top: 34%; border-radius: 12px 12px 26px 26px; display: flex; align-items: center; justify-content: center; gap: 6%;
+  background: var(--c); box-shadow: 0 6px 0 var(--d), inset 0 10px 0 rgba(255,255,255,.28); }
+.front .sign { height: 74%; aspect-ratio: 1; border-radius: 50%; background: var(--face); padding: 2%; box-sizing: border-box; }
+.front .guess { position: absolute; top: 12%; right: -1%; width: 34%; aspect-ratio: 1; transform: scale(0) rotate(-60deg); transition: transform .35s cubic-bezier(.3,1.7,.5,1); }
+.front.mine .guess { transform: scale(1) rotate(8deg); }
+.tall .front .box { flex-direction: column; gap: 5%; }
+.tall .front .sign { height: 60%; }
+.red { --c: var(--rim); --d: var(--rim-dark); }
+.blue { --c: var(--stay); --d: var(--stay-dark); }
+.back.red { background: #a3262f; } .back.blue { background: #1c5790; }
+.front.ask .box { animation: ask 1.5s ease-in-out infinite; }
+.front.blue.ask .box { animation-delay: .75s; }
+.front.now .box { animation: now .45s ease; }
+.front.right .guess { animation: right .5s ease 2; }
+@keyframes ask { 0%, 50%, 100% { transform: none; } 25% { transform: translateY(-9%) scale(1.04); } }
+@keyframes now { 40% { transform: scale(1.1, .9); } 70% { transform: scale(.95, 1.06); } }
+@keyframes right { 50% { transform: scale(1.35) rotate(24deg); } }
+.party #belt, .party .basket { transform: translateY(110vh) !important; }
+
+.thing { z-index: 4; pointer-events: none; will-change: transform; }
+#rope { z-index: 3; width: 8px; margin-left: -4px; height: 100vh; border-radius: 4px; pointer-events: none;
+  background: repeating-linear-gradient(160deg, #d79a5a 0 9px, #b97b3d 9px 14px); }
+#magnet { z-index: 3; pointer-events: none; will-change: transform; }
+#pull { z-index: 3; pointer-events: none; opacity: 0; }
+#pull path { fill: none; stroke: #ff9a3d; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 9 9; animation: pull .5s linear infinite; }
+@keyframes pull { to { stroke-dashoffset: 18; } }
+#hand { z-index: 7; pointer-events: none; opacity: 0; transition: opacity .3s; }
+
+.big { position: absolute; z-index: 8; display: grid; place-items: center; width: clamp(92px, 24vmin, 170px); aspect-ratio: 1; padding: 0;
+  border: 0; border-radius: 50%; background: #3fbf6f; color: #fff; box-shadow: 0 9px 0 #26864a; cursor: pointer; animation: beat 1.3s ease-in-out infinite; }
+#world .big svg { width: 52%; height: auto; }
+#go { left: 50%; top: 55%; translate: -50% -50%; }
+#next { left: 50%; top: auto; bottom: max(26px, calc(env(safe-area-inset-bottom, 0px) + 14px)); translate: -50% 0; width: clamp(76px, 17vmin, 124px); }
+@keyframes beat { 50% { transform: scale(1.07); } }
+#confetti { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+@media (prefers-reduced-motion: reduce) { .front.ask .box, .big, #pull path { animation: none; } }
+</style>
+</head>
+<body>
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">★</i><span class="say" id="hintText">Tap to start!</span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+</div>
+<main id="world" aria-label="Magnet workshop">
+  <div id="floor"></div>
+  <div id="belt" aria-hidden="true"><i></i></div>
+  <div class="basket back red" id="redBack"></div>
+  <div class="basket back blue" id="blueBack"></div>
+  <div id="rope" aria-hidden="true"></div>
+  <div id="pull" aria-hidden="true"><svg viewBox="0 0 120 60"><path d="M26 4C22 22 30 38 48 54"/><path d="M60 4V54"/><path d="M94 4C98 22 90 38 72 54"/></svg></div>
+  <div id="magnet" aria-hidden="true"></div>
+  <button class="basket front red" id="redBtn" type="button" aria-label="It sticks"><span class="box"><span class="sign"></span><span class="word">Sticks</span></span><span class="guess"></span></button>
+  <button class="basket front blue" id="blueBtn" type="button" aria-label="It stays"><span class="box"><span class="sign"></span><span class="word">Stays</span></span><span class="guess"></span></button>
+  <div id="hand" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M38 92C26 78 14 66 14 57c0-7 9-9 15-3l8 8V17c0-11 15-11 15 0v26c2-6 13-5 14 2 3-5 12-3 13 3 4-3 11 0 11 6v18c0 12-6 20-14 20z" fill="#fff" stroke="#2d2440" stroke-width="5" stroke-linejoin="round"/></svg></div>
+  <button class="big" id="go" type="button" aria-label="Start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg></button>
+  <button class="big" id="next" type="button" aria-label="New things" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 5l7 7-7 7"/></svg></button>
+</main>
+<canvas id="confetti" aria-hidden="true"></canvas>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const pick = a => a[Math.random() * a.length | 0];
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- The things ----------
+  // Drawn in a 100 by 100 box, standing on the bottom. top = where the drawing starts, so the
+  // magnet touches the thing itself and not the box. wide = reaches both tips of the magnet;
+  // everything else hangs from one tip. Only iron and steel stick: gold is metal
+  // too, but it stays, and that is the surprise saved for the later rounds.
+  const eyes = (x1, x2, y, r = 3.4) => `<g fill="#2d2440"><circle cx="${x1}" cy="${y}" r="${r}"/><circle cx="${x2}" cy="${y}" r="${r}"/></g>`;
+  const grin = (x, y, w) => `<path d="M${x - w} ${y}q${w} ${w * 1.1} ${w * 2} 0" fill="none" stroke="#2d2440" stroke-width="2.6" stroke-linecap="round"/>`;
+  const THINGS = [
+    // these stick
+    { id: 'spoon', a: 'A spoon', the: 'The spoon', sticks: true, why: 'It is made of steel.', top: 6,
+      art: '<path d="M50 44v46" stroke="#7d8aa0" stroke-width="13" stroke-linecap="round"/><path d="M50 44v46" stroke="#c3cddb" stroke-width="7" stroke-linecap="round"/><ellipse cx="50" cy="28" rx="19" ry="23" fill="#c3cddb" stroke="#7d8aa0" stroke-width="3.5"/><ellipse cx="50" cy="29" rx="12" ry="16" fill="#e4eaf2"/><path d="M43 21q3-6 8-7" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none"/>' },
+    { id: 'key', a: 'An iron key', the: 'The key', sticks: true, why: 'It is made of iron.', top: 5,
+      art: '<g stroke="#4d566b" stroke-width="3.5" stroke-linejoin="round" fill="#8794ab"><path d="M45 44h10v50H45z"/><path d="M55 66h17v9H64v5h8v10H55z"/><path fill-rule="evenodd" d="M50 5a21 21 0 1 0 0 42 21 21 0 0 0 0-42zm0 12a9 9 0 1 1 0 18 9 9 0 0 1 0-18z"/></g><path d="M36 20q4-8 12-9" stroke="#cfd7e4" stroke-width="4" stroke-linecap="round" fill="none"/>' },
+    { id: 'car', a: 'A toy car', the: 'The toy car', sticks: true, why: 'It is made of steel.', top: 34, wide: true,
+      art: '<path d="M24 60l9-20q3-6 10-6h20q6 0 9 5l12 21z" fill="#ffcf3f" stroke="#c88a10" stroke-width="3.5" stroke-linejoin="round"/><path d="M34 58l6-14q1-2 4-2h6v16zM55 42h7q3 0 5 3l8 13H55z" fill="#bfe8ff"/><path d="M4 76q0-17 15-18h62q15 1 15 18v4q0 4-4 4H8q-4 0-4-4z" fill="#ffcf3f" stroke="#c88a10" stroke-width="3.5"/><circle cx="90" cy="69" r="4" fill="#fff6cf"/><g fill="#3b3550" stroke="#fff" stroke-width="0"><circle cx="26" cy="84" r="12"/><circle cx="74" cy="84" r="12"/></g><g fill="#d5dbe6"><circle cx="26" cy="84" r="5"/><circle cx="74" cy="84" r="5"/></g>' },
+    { id: 'clip', a: 'A paper clip', the: 'The paper clip', sticks: true, why: 'It is made of steel wire.', top: 5,
+      art: '<path d="M37 32v40a13 13 0 0 0 26 0V22a16 16 0 0 0-32 0" fill="none"/><path d="M63 30v44a15 15 0 0 1-30 0V24a12 12 0 0 1 24 0v44a4 4 0 0 1-8 0V34" transform="translate(2 2)" fill="none" stroke="#2f6fc0" stroke-width="9" stroke-linecap="round"/><path d="M63 30v44a15 15 0 0 1-30 0V24a12 12 0 0 1 24 0v44a4 4 0 0 1-8 0V34" transform="translate(2 2)" fill="none" stroke="#6db2ff" stroke-width="4.5" stroke-linecap="round"/>' },
+    { id: 'bell', a: 'A bell', the: 'The bell', sticks: true, why: 'Ding ding! It is made of steel.', top: 5,
+      art: '<path d="M43 14a7 7 0 1 1 14 0" fill="none" stroke="#66728a" stroke-width="5"/><circle cx="50" cy="87" r="9" fill="#66728a"/><path d="M50 14c20 0 26 16 27 34 1 14 4 20 11 28 3 4 1 8-4 8H16c-5 0-7-4-4-8 7-8 10-14 11-28 1-18 7-34 27-34z" fill="#b9c5d6" stroke="#66728a" stroke-width="3.5"/><path d="M33 50c0-14 4-23 11-27" fill="none" stroke="#f1f5fa" stroke-width="6" stroke-linecap="round"/><path d="M17 70h66" stroke="#ff5a5f" stroke-width="6"/>' },
+    { id: 'pan', a: 'A frying pan', the: 'The frying pan', sticks: true, why: 'It is made of iron.', top: 4,
+      art: '<path d="M50 6v36" stroke="#2f2b40" stroke-width="13" stroke-linecap="round"/><path d="M50 8v8" stroke="#77718f" stroke-width="4" stroke-linecap="round"/><circle cx="50" cy="66" r="30" fill="#4b465f" stroke="#2f2b40" stroke-width="4"/><circle cx="50" cy="66" r="22" fill="#5f5977"/><path d="M36 62c2-8 11-10 16-6 7-3 15 2 13 10-1 9-10 12-16 9-8 2-15-5-13-13z" fill="#fff"/><circle cx="50" cy="66" r="7.5" fill="#ffc83d"/>' },
+    { id: 'shoe', a: 'A horseshoe', the: 'The horseshoe', sticks: true, why: 'Neigh! It is made of iron.', top: 9,
+      art: '<path d="M22 94c-16-34-12-85 28-85s44 51 28 85l-15-3c10-26 11-66-13-66s-23 40-13 66z" fill="#8f9bb3" stroke="#4d566b" stroke-width="3.5" stroke-linejoin="round"/><g fill="#4d566b"><circle cx="21" cy="46" r="3"/><circle cx="22" cy="62" r="3"/><circle cx="28" cy="29" r="3"/><circle cx="79" cy="46" r="3"/><circle cx="78" cy="62" r="3"/><circle cx="72" cy="29" r="3"/></g>' },
+    { id: 'can', a: 'A soup can', the: 'The soup can', sticks: true, why: 'It is made of steel.', top: 12, wide: true,
+      art: '<path d="M22 20v66c0 6 12 10 28 10s28-4 28-10V20z" fill="#c3cddb" stroke="#7d8aa0" stroke-width="3.5"/><path d="M22 34c0 5 12 9 28 9s28-4 28-9v40c0 5-12 9-28 9s-28-4-28-9z" fill="#ff7a59"/><ellipse cx="50" cy="20" rx="28" ry="8.5" fill="#e4eaf2" stroke="#7d8aa0" stroke-width="3.5"/><circle cx="50" cy="62" r="12" fill="#ffe9c9"/><path d="M50 56c-9 0-9 12 0 12s9-12 0-12z" fill="#e5383b"/><path d="M50 57q0-5 5-6" stroke="#3f9d4f" stroke-width="3" fill="none" stroke-linecap="round"/>' },
+    { id: 'screw', a: 'A big screw', the: 'The screw', sticks: true, why: 'It is made of steel.', top: 6,
+      art: '<path d="M41 24h18v52l-9 19-9-19z" fill="#b9c5d6" stroke="#66728a" stroke-width="3.5" stroke-linejoin="round"/><path d="M38 40l24-7M38 52l24-7M38 64l24-7M39 76l22-7" stroke="#66728a" stroke-width="5" stroke-linecap="round"/><path d="M26 25q0-19 24-19t24 19z" fill="#d6deea" stroke="#66728a" stroke-width="3.5" stroke-linejoin="round"/><path d="M50 8v9" stroke="#66728a" stroke-width="5"/>' },
+    { id: 'robot', a: 'A tin robot', the: 'The robot', sticks: true, why: 'Beep boop! It has steel inside.', top: 3,
+      art: '<path d="M50 6v12" stroke="#66728a" stroke-width="4"/><circle cx="50" cy="8" r="5" fill="#ff5a5f"/><path d="M20 58v16M80 58v16M38 84v10M62 84v10" stroke="#66728a" stroke-width="9" stroke-linecap="round"/><rect x="26" y="52" width="48" height="35" rx="7" fill="#7fd0c3" stroke="#3c8b80" stroke-width="3.5"/><rect x="28" y="17" width="44" height="32" rx="9" fill="#b9e8df" stroke="#3c8b80" stroke-width="3.5"/><g fill="#fff" stroke="#2d2440" stroke-width="2.5"><circle cx="41" cy="31" r="6"/><circle cx="59" cy="31" r="6"/></g>' + eyes(41, 59, 31, 2.6) + grin(50, 41, 6) + '<circle cx="40" cy="67" r="4.5" fill="#ffcf3f"/><circle cx="52" cy="67" r="4.5" fill="#ff7a59"/><path d="M36 78h28" stroke="#3c8b80" stroke-width="3" stroke-linecap="round"/>' },
+    // these stay
+    { id: 'sock', a: 'A sock', the: 'The sock', why: 'Socks are soft cloth.', top: 6,
+      art: '<path d="M34 8h30v44c0 5 3 8 9 13l10 8c10 9 2 23-11 21-20-2-38-16-38-34z" fill="#ff9ec4" stroke="#cf5f8d" stroke-width="3.5" stroke-linejoin="round"/><path d="M34 26h30M34 40h30" stroke="#fff" stroke-width="7"/><path d="M32 8h34v11H32z" fill="#fff" stroke="#cf5f8d" stroke-width="3.5" stroke-linejoin="round"/><path d="M69 93c-4-8 2-18 12-20" fill="none" stroke="#cf5f8d" stroke-width="3"/>' },
+    { id: 'banana', a: 'A banana', the: 'The banana', why: 'Bananas are food!', top: 16,
+      art: '<path d="M18 24c1 40 30 66 70 58 5-1 6-8 1-10-26-4-46-24-54-52z" fill="#ffd93b" stroke="#d09a10" stroke-width="3.5" stroke-linejoin="round"/><path d="M27 26c5 28 24 47 50 52" fill="none" stroke="#f0b81e" stroke-width="3.5" stroke-linecap="round"/><path d="M17 25l1-8 13-1 4 5z" fill="#8a6a2a"/><path d="M88 82q6-5 1-10" fill="none" stroke="#8a6a2a" stroke-width="5" stroke-linecap="round"/>' },
+    { id: 'duck', a: 'A rubber duck', the: 'The rubber duck', why: 'Quack! Ducks are rubber.', top: 10,
+      art: '<path d="M8 54c8 4 18 4 28 2 4-10 40-6 54-14 8 26-8 52-42 52C22 94 8 78 8 54z" fill="#ffd93b" stroke="#d09a10" stroke-width="3.5" stroke-linejoin="round" transform="matrix(-1 0 0 1 100 0)"/><circle cx="62" cy="33" r="22" fill="#ffd93b" stroke="#d09a10" stroke-width="3.5"/><path d="M80 31c10-3 16 0 16 4s-8 8-17 6z" fill="#ff8a3d" stroke="#cf5f16" stroke-width="2.5" stroke-linejoin="round"/><circle cx="68" cy="28" r="4" fill="#2d2440"/><circle cx="69.5" cy="26.5" r="1.4" fill="#fff"/><path d="M28 64c8 14 26 14 32 0" fill="#ffc51f" stroke="#d09a10" stroke-width="3" stroke-linecap="round"/>' },
+    { id: 'block', a: 'A wooden block', the: 'The wooden block', why: 'It is made of wood.', top: 20,
+      art: '<path d="M14 34l12-14h62v58L76 92z" fill="#c98a4b" stroke="#91582a" stroke-width="3.5" stroke-linejoin="round"/><path d="M14 34h62v58H14z" fill="#f0bd80" stroke="#91582a" stroke-width="3.5" stroke-linejoin="round"/><path d="M76 34l12-14" stroke="#91582a" stroke-width="3.5"/><path d="M31 82l14-37 14 37M36 70h18" fill="none" stroke="#e5484d" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>' },
+    { id: 'teddy', a: 'A teddy bear', the: 'The teddy bear', why: 'Teddy is soft and fluffy.', top: 4,
+      art: '<g fill="#c98a5a" stroke="#8a5630" stroke-width="3.5"><circle cx="29" cy="15" r="10"/><circle cx="71" cy="15" r="10"/><ellipse cx="22" cy="64" rx="9" ry="14" transform="rotate(25 22 64)"/><ellipse cx="78" cy="64" rx="9" ry="14" transform="rotate(-25 78 64)"/><ellipse cx="50" cy="72" rx="26" ry="23"/><ellipse cx="29" cy="87" rx="13" ry="10"/><ellipse cx="71" cy="87" rx="13" ry="10"/><circle cx="50" cy="32" r="26"/></g><ellipse cx="50" cy="73" rx="14" ry="13" fill="#f0cfa6"/><ellipse cx="50" cy="41" rx="12" ry="9" fill="#f0cfa6"/>' + eyes(39, 61, 29) + '<ellipse cx="50" cy="37" rx="4" ry="3" fill="#2d2440"/>' + grin(50, 42, 5) },
+    { id: 'apple', a: 'An apple', the: 'The apple', why: 'Apples are food!', top: 8,
+      art: '<path d="M50 32c-12-10-38-6-38 22 0 22 16 42 28 42 5 0 6-2 10-2s5 2 10 2c12 0 28-20 28-42 0-28-26-32-38-22z" fill="#f0474d" stroke="#ae2430" stroke-width="3.5"/><path d="M50 33c0-10 2-17 7-23" fill="none" stroke="#7a4a22" stroke-width="5" stroke-linecap="round"/><path d="M57 21c5-12 18-13 25-10-3 10-14 16-25 10z" fill="#6cc551" stroke="#3f8f2e" stroke-width="2.5"/><path d="M24 52c0-9 4-14 10-15" stroke="#ff9a9c" stroke-width="6" stroke-linecap="round" fill="none"/>' },
+    { id: 'crayon', a: 'A crayon', the: 'The crayon', why: 'Crayons are made of wax.', top: 4,
+      art: '<path d="M40 26l6-20h8l6 20z" fill="#9b6bf0" stroke="#5f35b0" stroke-width="3.5" stroke-linejoin="round"/><rect x="34" y="25" width="32" height="70" rx="5" fill="#b48cf7" stroke="#5f35b0" stroke-width="3.5"/><path d="M34 38h32M34 82h32" stroke="#5f35b0" stroke-width="4"/><ellipse cx="50" cy="60" rx="9" ry="15" fill="#fff" opacity=".75"/>' },
+    { id: 'leaf', a: 'A leaf', the: 'The leaf', why: 'It fell from a tree.', top: 8,
+      art: '<path d="M50 8c30 18 40 50 4 74h-8C10 58 20 26 50 8z" fill="#7fd05f" stroke="#3f8f2e" stroke-width="3.5" stroke-linejoin="round"/><path d="M50 24v72M50 46l16-10M50 46L34 36M50 64l18-11M50 64L32 53" stroke="#3f8f2e" stroke-width="3.5" stroke-linecap="round" fill="none"/>' },
+    { id: 'book', a: 'A book', the: 'The book', why: 'Books are made of paper.', top: 10,
+      art: '<path d="M20 18q0-8 8-8h54v76H28q-8 0-8 8z" fill="#3f9bea" stroke="#2269ab" stroke-width="3.5" stroke-linejoin="round"/><path d="M82 86H28q-8 0-8 5t8 5h54z" fill="#fffaf0" stroke="#2269ab" stroke-width="3.5" stroke-linejoin="round"/><path d="M52 28l5.5 11 12 1.7-8.7 8.5 2 12L52 55.5 41.2 61.200l2-12-8.7-8.5 12-1.700z" fill="#ffd93b"/>' },
+    { id: 'feather', a: 'A feather', the: 'The feather', why: 'It came from a bird.', top: 5,
+      art: '<path d="M72 5C40 10 22 38 32 78c28-4 52-34 40-73z" fill="#7fe0d8" stroke="#2f9a92" stroke-width="3.5" stroke-linejoin="round"/><path d="M64 20C48 40 36 62 26 96" stroke="#2f9a92" stroke-width="4" stroke-linecap="round" fill="none"/><path d="M43 55l-14-4M52 40l-15-5M44 54l19-3M53 39l20-6" stroke="#2f9a92" stroke-width="2.5" stroke-linecap="round"/>' },
+    { id: 'coin', a: 'A gold coin', the: 'The gold coin', tricky: true, why: 'Gold is shiny, but magnets do not pull gold.', top: 14,
+      art: '<circle cx="50" cy="55" r="40" fill="#ffc72e" stroke="#c98a0c" stroke-width="4"/><circle cx="50" cy="55" r="30" fill="#ffdc6b" stroke="#e5a71c" stroke-width="3"/><path d="M50 36l6 12.5 13.5 2-9.8 9.5 2.3 13.500L50 67l-12 6.5 2.3-13.5-9.8-9.5 13.5-2z" fill="#f0a91c"/>' },
+    { id: 'crown', a: 'A gold crown', the: 'The gold crown', tricky: true, why: 'Gold is shiny, but magnets do not pull gold.', top: 20,
+      art: '<path d="M12 84L7 38l22 18 21-34 21 34 22-18-5 46z" fill="#ffc72e" stroke="#c98a0c" stroke-width="4" stroke-linejoin="round"/><rect x="10" y="80" width="80" height="15" rx="6" fill="#ffdc6b" stroke="#c98a0c" stroke-width="3.5"/><g stroke="#c98a0c" stroke-width="2.5"><circle cx="8" cy="36" r="5.5" fill="#ff7a9c"/><circle cx="50" cy="22" r="6" fill="#5fc9ff"/><circle cx="92" cy="36" r="5.5" fill="#ff7a9c"/></g><circle cx="50" cy="66" r="6.5" fill="#e5484d"/>' },
+  ];
+  const byId = Object.fromEntries(THINGS.map(d => [d.id, d]));
+  const draw = art => `<svg viewBox="0 0 100 100">${art}</svg>`;
+
+  const MAGNET = '<circle cx="60" cy="8" r="8" fill="none" stroke="#8d94a8" stroke-width="6"/>'
+    + '<path d="M10 104V62a50 50 0 0 1 100 0v42H76V62a16 16 0 0 0-32 0v42z" fill="#ff5a5f" stroke="#b32636" stroke-width="4" stroke-linejoin="round"/>'
+    + '<path d="M21 60a39 39 0 0 1 17-31" fill="none" stroke="#ffb0ae" stroke-width="7" stroke-linecap="round"/>'
+    + '<path d="M10 92h34v26H10zM76 92h34v26H76z" fill="#e4eaf2" stroke="#7d8aa0" stroke-width="4" stroke-linejoin="round"/>';
+  $('magnet').innerHTML = '<svg viewBox="0 0 120 120">' + MAGNET + '<g id="eyes"><ellipse cx="50" cy="29" rx="4.5" ry="5.5" fill="#2d2440"/><ellipse cx="72" cy="29" rx="4.5" ry="5.5" fill="#2d2440"/><circle cx="51.5" cy="27" r="1.7" fill="#fff"/><circle cx="73.5" cy="27" r="1.7" fill="#fff"/></g><path d="M56 35q5 6 10 0" fill="none" stroke="#2d2440" stroke-width="3" stroke-linecap="round"/></svg>';
+  const sign = (id, x, y, m) => `<svg viewBox="0 0 100 100"><g transform="translate(${50 - m * 60} 4) scale(${m})">${MAGNET}</g><g transform="translate(${x} ${y}) scale(.42)">${byId[id].art}</g></svg>`;
+  $('redBtn').querySelector('.sign').innerHTML = sign('car', 29, 41, .46);
+  $('blueBtn').querySelector('.sign').innerHTML = sign('sock', 29, 55, .36);
+  document.querySelectorAll('.guess').forEach(g => g.innerHTML = '<svg viewBox="0 0 100 100"><path d="M50 6l13 27 30 4-22 21 6 30-27-15-27 15 6-30L7 37l30-4z" fill="#ffd93b" stroke="#d09a10" stroke-width="6" stroke-linejoin="round"/>' + eyes(41, 59, 48, 4.4) + grin(50, 58, 8) + '</svg>');
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('magnet-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine', to = 0) {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .012);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  const clink = () => { tone(2093, 0, .35, .12, 'triangle'); tone(3136, .02, .3, .07, 'triangle'); tone(180, 0, .1, .14); };
+  const boink = () => { tone(300, 0, .18, .16, 'triangle', 150); tone(210, .12, .16, .08, 'triangle', 130); };
+  const plop = () => { tone(420, 0, .14, .14, 'sine', 190); tone(150, .05, .14, .1); };
+  const pop = () => tone(520, 0, .13, .13, 'sine', 880);
+  const twinkle = () => [1046.5, 1318.5, 1568].forEach((f, k) => tone(f, k * .08, .28, .09));
+  const fanfare = () => [0, 4, 7, 12, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .13, .5, .13));
+
+  // ---------- Voice ----------
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null, talk = null, quietAt = 0;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name)) || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // The newest line wins. talking() stays true until it has been said (or, with the sound off,
+  // until there was time to look), and the game waits for that before it moves on.
+  function say(text) {
+    const now = performance.now();
+    if (!soundOn || !canSpeak) { talk = null; quietAt = now + 700; return; }
+    try {
+      speechSynthesis.cancel();
+      const u = talk = new SpeechSynthesisUtterance(text);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = .88; u.pitch = 1.2;
+      u.onend = u.onerror = () => { if (talk === u) { talk = null; quietAt = 0; } };
+      quietAt = now + 1200 + text.length * 110; // some phones forget to say they are done
+      speechSynthesis.speak(u);
+    } catch { talk = null; quietAt = now + 700; }
+  }
+  const talking = () => performance.now() < quietAt;
+  const hint = text => { $('hintText').textContent = text; };
+
+  function setSound(on) {
+    soundOn = on;
+    $('soundBtn').setAttribute('aria-pressed', String(on));
+    $('soundBtn').querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on && canSpeak) { try { speechSynthesis.cancel(); } catch {} talk = null; quietAt = 0; }
+    try { localStorage.setItem('magnet-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  $('soundBtn').addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) twinkle(); });
+
+  // ---------- Layout ----------
+  // S = size of a thing, M = size of the magnet. The magnet's spot is the middle of its two tips.
+  const world = $('world'), magnetEl = $('magnet');
+  let W = 0, H = 0, S = 100, M = 120, L = {};
+  function box(el, x, y, w, h) { el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.width = w + 'px'; el.style.height = h + 'px'; }
+  function layout() {
+    const oldW = W, oldH = H;
+    W = world.clientWidth; H = world.clientHeight;
+    const tall = H > W, bar = document.querySelector('.top').getBoundingClientRect().bottom;
+    S = clamp(Math.min(W * .27, H * .185), 58, 170);
+    M = S * 1.22;
+    const beltY = H * (tall ? .54 : .57), beltH = clamp(S * .34, 20, 54);
+    const top = beltY + beltH + 14, room = H - top - 18;
+    const bw = Math.min(W * .44, 330, Math.max(H * .5, 170)), bh = Math.min(room, bw * (tall ? 1.2 : .86));
+    world.classList.toggle('tall', tall);
+    const by = top + (room - bh) * (tall ? .4 : .9), off = Math.max(W * .02, W * .5 - bw * 1.75);
+    const rx = off + bw / 2, bx = W - off - bw / 2;
+    L = { tall, beltY, beltH, bw, bh, by, rx, bx, end: bx - bw * .2, mid: W / 2,
+      rest: (tall ? bar + 26 : Math.max(14, H * .045)) + M * .98, floor: H * .9, back: H * (tall ? .74 : .9) };
+    box($('floor'), 0, 0, W, H * (tall ? .3 : .24)); $('floor').style.top = 'auto';
+    box($('belt'), 0, beltY, L.end, beltH);
+    document.querySelectorAll('#belt b').forEach(b => b.remove());
+    for (let x = beltH; x < L.end - beltH * .5; x += beltH * 2.6) { const b = document.createElement('b'); b.style.left = x + 'px'; $('belt').append(b); }
+    for (const [id, x] of [['red', rx], ['blue', bx]]) {
+      box($(id + 'Btn'), x - bw / 2, by, bw, bh);
+      box($(id + 'Back'), x - bw / 2 + 6, by + bh * .22, bw - 12, bh * .4);
+      $(id + 'Btn').style.fontSize = clamp(bw * .17, 15, 44) + 'px';
+    }
+    box(magnetEl, -M / 2, -M * .98, M, M); magnetEl.style.transformOrigin = '50% 5%';
+    box($('pull'), -M / 2, 0, M, M / 2);
+    box($('hand'), 0, 0, S * .7, S * .7);
+    things.forEach(sizeThing);
+    if (oldW && (oldW !== W || oldH !== H)) {
+      mag.x *= W / oldW; mag.y *= H / oldH; drag = null;
+      if (phase === 'party' || phase === 'done') things.forEach((o, k) => { if (o.mode !== 'held') spill(o, k, true); });
+      else things.forEach(o => { if (o.mode === 'belt') { o.x = L.mid; o.y = L.beltY - S / 2; } else if (o.mode !== 'held') settle(o); });
+    }
+  }
+
+  // ---------- Things on the screen ----------
+  // mode: ride (belt is bringing it), belt (waiting under the magnet), held (on the magnet),
+  // fall (dropping into a basket), in (in a basket), away (belt is taking it), loose (on the floor)
+  let things = [], cur = null, phase = 'wait', round = 0, dealt = [], roll = 0;
+  const mag = { x: 0, y: 0, vx: 0, vy: 0, tilt: 0 };
+  let drag = null, auto = false, idle = 0, nudged = 0, held = 0, asked = false, wait = null, T = 0;
+
+  function sizeThing(o) { box(o.el, -S / 2, -S / 2, S, S); }
+  function make(def) {
+    const el = document.createElement('div');
+    el.className = 'thing'; el.innerHTML = draw(def.art); el.setAttribute('aria-hidden', 'true');
+    world.append(el);
+    const o = { def, el, x: -S, y: L.beltY - S / 2, vx: 0, vy: 0, rot: 0, size: 1, squash: 0, mode: 'ride', slot: 0, told: false };
+    sizeThing(o); things.push(o);
+    return o;
+  }
+  const topOf = o => o.y + (o.def.top / 100 - .5) * S * o.size;
+  // Do fn once at least `min` seconds have passed and the voice has finished.
+  function later(min, fn) { wait = { at: T + min, fn }; }
+
+  function settle(o) { // its place in the basket, peeking over the edge
+    const red = o.def.sticks, n = o.slot;
+    o.mode = 'in'; o.size = .6; o.vx = o.vy = 0;
+    o.x = (red ? L.rx : L.bx) + [-.27, .25, 0, -.13, .14][n % 5] * L.bw;
+    o.y = L.by + L.bh * .34 - S * [.13, .13, .2, .2, .2][n % 5];
+    o.rot = [-12, 10, 3, 16, -14][n % 5];
+    o.el.style.zIndex = n < 2 ? 5 : 4;
+  }
+
+  // ---------- A round: six things ----------
+  function deal() {
+    round++;
+    things.forEach(o => o.el.remove());
+    things = []; cur = null;
+    if (round === 1) queue = ['spoon', 'sock', 'car', 'banana', 'key', 'duck'].map(id => byId[id]);
+    else {
+      // Things from the last rounds wait their turn. From round 3 on there is one gold surprise.
+      const fresh = (list, n) => shuffle(list.slice()).sort((a, b) => dealt.lastIndexOf(a.id) - dealt.lastIndexOf(b.id)).slice(0, n);
+      const n = pick([3, 3, 4]), gold = round > 2 ? 1 : 0;
+      queue = shuffle([...fresh(THINGS.filter(d => d.sticks), n), ...fresh(THINGS.filter(d => !d.sticks && !d.tricky), 6 - n - gold), ...fresh(THINGS.filter(d => d.tricky), gold)]);
+    }
+    dealt = dealt.concat(queue.map(d => d.id)).slice(-60);
+    $('next').hidden = true;
+    world.classList.remove('party');
+    bring();
+  }
+  let queue = [];
+
+  function bring() {
+    clearGuess();
+    if (!queue.length) { party(); return; }
+    cur = make(queue.shift());
+    phase = 'ride'; asked = false; auto = false; nudged = 0;
+    hint('Here comes something!');
+  }
+  function clearGuess() { for (const b of [$('redBtn'), $('blueBtn')]) b.classList.remove('mine', 'ask', 'right', 'now'); }
+  function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+
+  function ask(again) {
+    phase = 'guess'; idle = 0;
+    $('redBtn').classList.add('ask'); $('blueBtn').classList.add('ask');
+    say((again ? '' : cur.def.a + '! ') + (round === 1 || again ? 'Will it stick to the magnet, or will it stay?' : 'Will it stick, or will it stay?'));
+    hint('Will it stick or stay? Tap a basket!');
+  }
+  function guess(sticks) {
+    if (phase !== 'guess' && phase !== 'try') return;
+    phase = 'try'; idle = 0; nudged = 0;
+    clearGuess();
+    cur.guess = sticks;
+    const b = $(sticks ? 'redBtn' : 'blueBtn');
+    b.classList.add('mine'); restart(b, 'now');
+    pop();
+    say((sticks ? 'You think it sticks!' : 'You think it stays!') + ' Pull the magnet down and see!');
+    hint('Pull the magnet down!');
+  }
+
+  function reveal(sticks) {
+    const d = cur.def, right = cur.guess === sticks, guessed = cur.guess !== undefined;
+    $('redBtn').classList.remove('ask'); $('blueBtn').classList.remove('ask');
+    if (right) { $(sticks ? 'redBtn' : 'blueBtn').classList.add('right'); twinkle(); }
+    say(`${guessed && !right ? 'Surprise! ' : ''}${d.the} ${sticks ? 'sticks' : 'stays'}! ${d.why}${right ? ' You guessed it!' : ''}`);
+    hint(`${d.the} ${sticks ? 'sticks!' : 'stays!'}`);
+    idle = 0; auto = false;
+  }
+  function stick() {
+    phase = 'stuck'; cur.mode = 'held'; held = 0; clink(); sparks(mag.x, mag.y); reveal(true);
+  }
+  function stay() {
+    phase = 'stay'; cur.squash = 1; mag.vy = -H * 1.6; drag = null; boink(); reveal(false);
+    later(1.2, () => { phase = 'away'; cur.mode = 'away'; hint('Into the blue basket!'); });
+  }
+  function drop() { // the magnet lets go over the red basket
+    phase = 'drop'; cur.mode = 'fall'; cur.vx = 0; cur.vy = 0; drag = null; pop();
+  }
+  function landed(o) {
+    o.slot = things.filter(p => p !== o && p.mode === 'in' && !!p.def.sticks === !!o.def.sticks).length;
+    settle(o); plop();
+    restart($(o.def.sticks ? 'redBtn' : 'blueBtn'), 'now');
+    phase = 'next';
+    later(.7, bring);
+  }
+
+  // ---------- The end of a round: everything on the floor, pick up a bunch ----------
+  function spill(o, k, still) {
+    const n = things.length, half = Math.ceil(n / 2);
+    o.mode = 'loose'; o.size = 1; o.told = false;
+    // Upright phones get two rows of three, everyone else one row of six.
+    const row = L.tall ? (k < half ? 0 : 1) : 0, col = L.tall ? k % half : k, per = L.tall ? half : n;
+    o.hx = W * (.5 + ((col + .5) / per - .5) * .94);
+    o.fy = (L.tall && !row ? L.back : L.floor) - S * .42;
+    o.el.style.zIndex = L.tall && !row ? 1 : 2;
+    if (still) { o.x = o.hx; o.y = o.fy; o.vy = 0; o.rot = 0; }
+    else { o.vy = -H * (.9 + Math.random() * .5); o.rot = (Math.random() - .5) * 300; }
+  }
+  function party() {
+    phase = 'party'; cur = null; idle = 0; nudged = 0; auto = false;
+    world.classList.add('party');
+    shuffle(things).forEach((o, k) => spill(o, k));
+    [0, .08, .16, .24].forEach(t => tone(300 + t * 1800, t, .16, .1, 'sine', 700));
+    say('Oh no, they all fell out! Pick them up with the magnet!');
+    hint('Drag the magnet over the things!');
+  }
+  const NUM = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'];
+  const onMagnet = () => things.filter(o => o.mode === 'held');
+  function collect(o) {
+    o.slot = onMagnet().length; o.mode = 'held'; o.el.style.zIndex = 5; clink(); sparks(o.x, topOf(o)); idle = 0;
+    const n = o.slot + 1, all = things.filter(p => p.def.sticks).length;
+    if (n < all) { say(NUM[n] + '!'); hint(`${n} on the magnet!`); return; }
+    phase = 'done'; auto = false;
+    fanfare(); confetti();
+    say(`${NUM[n]}! Hooray! The magnet picked up all the iron and steel!`);
+    hint('Hooray! You got them all!');
+    later(2, () => { $('next').hidden = false; idle = 0; });
+  }
+  function letGo() { // a tap on the magnet: everything falls off, to do it all again
+    const list = onMagnet();
+    if (!list.length) return;
+    list.forEach(o => { o.mode = 'loose'; o.vy = 0; o.told = false; o.el.style.zIndex = 2; });
+    pop(); say('Whee! Down they go!'); hint('Pick them up again!');
+    phase = 'party'; idle = 0; wait = null; auto = false; rested = T + 1; $('next').hidden = true;
+  }
+  let rested = 0; // the magnet doesn't grab again until this moment
+
+  const TIP = .283; // from the middle of the magnet to one tip, in magnet sizes
+  // Where each thing hangs in the bunch, in thing sizes from the tips.
+  const HANG = [[-.345, 0, 8], [.345, 0, -8], [0, .62, 0], [-.55, .82, 14], [.55, .82, -14], [0, 1.25, 0]];
+
+  // ---------- The loop ----------
+  function target() {
+    if (drag) return [drag.px + drag.dx, drag.py + drag.dy];
+    if (phase === 'stuck' && held > 1.1 && !talking()) return [L.rx, L.rest + S * .1];
+    if (phase === 'party' && auto) {
+      const o = things.find(p => p.def.sticks && p.mode === 'loose');
+      if (o) return [o.x, topOf(o)];
+    }
+    if (auto && cur) return [cur.x, topOf(cur) + S * .1];
+    const bob = calm ? 0 : Math.sin(T * 2) * S * .04;
+    if (phase === 'done') return [L.mid, L.rest + H * .06 + bob];
+    return [L.mid, L.rest + bob];
+  }
+
+  function step(dt) {
+    T += dt; idle += dt;
+    if (wait && T > wait.at && !talking()) { const f = wait.fn; wait = null; f(); }
+
+    // the magnet follows the finger, but never goes through the floor or a thing that stays
+    let [tx, ty] = target();
+    const loose = phase === 'party' || phase === 'done';
+    tx = clamp(tx, M * .4, W - M * .4);
+    ty = clamp(ty, M * .7, loose ? L.floor - S * .5 : L.beltY - S * .3);
+    if (cur && cur.mode === 'belt' && !cur.def.sticks && Math.abs(mag.x - cur.x) < S * .7) ty = Math.min(ty, topOf(cur) + 2);
+    if (cur && cur.mode === 'held') ty = Math.min(ty, L.beltY - S * .75);
+    const k = drag ? 260 : 70, c = drag ? 30 : 14;
+    mag.vx += ((tx - mag.x) * k - mag.vx * c) * dt; mag.vy += ((ty - mag.y) * k - mag.vy * c) * dt;
+    mag.x += mag.vx * dt; mag.y += mag.vy * dt;
+    mag.tilt += (clamp(mag.vx * .02, -18, 18) - mag.tilt) * Math.min(1, dt * 10);
+
+    let near = 0;
+    if (cur) {
+      const o = cur;
+      if (o.mode === 'ride') {
+        const v = Math.min(W * .75, (L.mid - o.x) * 4 + 40);
+        o.x += v * dt; roll += v * dt;
+        if (o.x >= L.mid - 1) { o.x = L.mid; o.mode = 'belt'; ask(); }
+      } else if (o.mode === 'away') {
+        const v = W * .55; o.x += v * dt;
+        if (o.x < L.end) roll += v * dt; else { o.mode = 'fall'; o.vx = v * .3; o.vy = 0; }
+      } else if (o.mode === 'fall') {
+        const x = o.def.sticks ? L.rx : L.bx;
+        o.vy += H * 3 * dt; o.y += o.vy * dt; o.x += (x - o.x) * Math.min(1, dt * 7);
+        o.size += (.6 - o.size) * Math.min(1, dt * 6); o.rot += 120 * dt;
+        if (o.y > L.by + L.bh * .3) landed(o);
+      } else if (o.mode === 'belt' && (phase === 'guess' || phase === 'try')) {
+        const dx = Math.abs(mag.x - o.x), dy = topOf(o) - mag.y;
+        if (o.def.sticks) {
+          near = clamp(1.6 - Math.hypot(dx, dy) / S, 0, 1) * (drag || auto ? 1 : 0);
+          if (near && Math.hypot(dx, dy) < S * .55) stick();
+        } else if (dx < S * .6 && dy < S * .1) stay();
+      } else if (o.mode === 'held' && phase === 'stuck') {
+        held = drag ? 0 : held + dt;
+        if (Math.abs(mag.x - L.rx) < L.bw * .3 && Math.abs(mag.vx) < W && !talking()) drop();
+      }
+      if (o.mode === 'held') hang(o, o.def.wide ? 0 : TIP * M, (.5 - o.def.top / 100) * S - S * .05, 0, dt);
+      o.shake = near * 3;
+    }
+    if (loose) for (const o of things) {
+      if (o.mode === 'held') {
+        const h = HANG[o.slot]; hang(o, h[0] * S, (h[1] + .5 - o.def.top / 100) * S - S * .05, h[2], dt); continue;
+      }
+      if (o.mode !== 'loose') continue;
+      o.vy += H * 3.2 * dt; o.y += o.vy * dt; o.x += (o.hx - o.x) * Math.min(1, dt * 4);
+      o.rot += -o.rot * Math.min(1, dt * 5);
+      if (o.y > o.fy) { o.y = o.fy; if (o.vy > H * .5) { o.vy *= -.35; o.squash = .6; } else o.vy = 0; }
+      const dx = Math.abs(mag.x - o.x), dy = topOf(o) - mag.y;
+      if (phase !== 'party' || T < rested || !(drag || auto) || o.vy < 0) { o.shake = 0; continue; }
+      if (o.def.sticks) {
+        const d = Math.hypot(dx, Math.max(0, dy)); // the bunch below the tips can pass over it
+        o.shake = clamp(1.5 - d / S, 0, 1) * 3;
+        if (dx < S * .75 && dy < S * .7 && dy > -S * .9) collect(o);
+      } else if (!o.told && dx < S * .5 && dy < S * .12 && dy > -S * .9) {
+        o.told = true; o.squash = 1; boink(); say(o.def.the + ' stays!');
+      }
+    }
+
+    $('pull').style.opacity = near ? .4 + near * .6 : 0;
+    remind();
+  }
+  function hang(o, dx, dy, rot, dt) {
+    const x = mag.x + dx, y = mag.y + dy, e = Math.min(1, dt * 16);
+    o.x += (x - o.x) * e; o.y += (y - o.y) * e; o.size += (1 - o.size) * e;
+    o.rot += (rot - mag.tilt * 1.2 - o.rot) * Math.min(1, dt * 9);
+    o.shake = 0;
+  }
+
+  // ---------- A little help when nothing happens ----------
+  function remind() {
+    let hx = 0, hy = 0, on = false;
+    if (phase === 'guess' && idle > 9) { if (nudged++ < 3) ask(true); idle = nudged > 2 ? -20 : 0; }
+    if (phase === 'try') {
+      if (idle > 2.5 && !drag && !auto) { // the hand shows how to pull
+        const k = (T % 1.6) / 1.6;
+        on = true; hx = mag.x - S * .1; hy = mag.y - M * .4 + clamp(k * 1.5, 0, 1) * (L.beltY - S - L.rest + M * .2);
+      }
+      if (idle > 9) { idle = 2.5; if (nudged++) auto = true; else say('Pull the magnet down!'); }
+    }
+    if (phase === 'party' && idle > 11 && !drag) { idle = 0; if (nudged++) auto = true; else say('Drag the magnet over the things!'); }
+    if (phase === 'done' && !$('next').hidden && idle > 14) deal();
+    $('hand').style.opacity = on ? 1 : 0;
+    if (on) $('hand').style.transform = `translate(${hx}px,${hy}px)`;
+  }
+
+  function render() {
+    magnetEl.style.transform = `translate(${mag.x}px,${mag.y}px) rotate(${-mag.tilt}deg)`;
+    $('rope').style.transform = `translate(${mag.x}px,calc(${mag.y - M * .94}px - 100vh))`;
+    $('pull').style.transform = `translate(${mag.x}px,${mag.y}px)`;
+    $('belt').firstElementChild.style.setProperty('--roll', (roll % 44.7).toFixed(1) + 'px');
+    $('eyes').setAttribute('transform', T % 4.2 < .12 ? 'translate(0 26) scale(1 .1)' : `translate(${clamp(mag.vx * .006, -3, 3)} 0)`);
+    for (const o of things) {
+      if (o.squash > .01) o.squash *= .9; else o.squash = 0;
+      const q = Math.sin(o.squash * 9) * o.squash * .22, j = o.shake ? (Math.random() - .5) * o.shake : 0;
+      o.el.style.transform = `translate(${o.x + j}px,${o.y + q * S * .5}px) rotate(${o.rot + j * 2}deg) scale(${o.size * (1 + q)},${o.size * (1 - q)})`;
+    }
+  }
+
+  // ---------- Fingers ----------
+  const onMag = (x, y) => Math.abs(x - mag.x) < M * .75 && y > mag.y - M * 1.35 && y < mag.y + M * .4;
+  world.addEventListener('pointerdown', e => {
+    if (e.button || drag || e.target.closest('button')) return;
+    wake();
+    const x = e.clientX, y = e.clientY, grabbed = onMag(x, y);
+    if (phase === 'guess') {
+      // Guess first! The baskets ask once more. If she wants the magnet anyway, that's fine too.
+      if (!grabbed || !asked) { if (grabbed) { asked = true; mag.vy += H * .3; } pop(); ask(!grabbed ? undefined : true); return; }
+    } else if (!['try', 'stuck', 'party', 'done'].includes(phase)) return;
+    idle = 0; auto = false;
+    // The tips stay where they were under the finger; from anywhere else the magnet comes to the finger.
+    drag = { id: e.pointerId, px: x, py: y, sx: x, sy: y, t: performance.now(), grabbed,
+      dx: grabbed ? mag.x - x : 0, dy: grabbed ? mag.y - y : M * .1 };
+    try { world.setPointerCapture(e.pointerId); } catch {}
+    world.classList.add('grab');
+  });
+  world.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag.px = e.clientX; drag.py = e.clientY; idle = 0;
+  });
+  function up(e) {
+    if (drag && e.pointerId === drag.id) {
+      const tap = performance.now() - drag.t < 350 && Math.hypot(drag.px - drag.sx, drag.py - drag.sy) < 14;
+      if (tap && e.type === 'pointerup') {
+        if (phase === 'try' || phase === 'guess') auto = true; // a tap is enough: it goes down by itself
+        else if (drag.grabbed && (phase === 'party' || phase === 'done')) letGo();
+      }
+      drag = null;
+    }
+    if (!drag) world.classList.remove('grab');
+  }
+  world.addEventListener('pointerup', up);
+  world.addEventListener('pointercancel', up);
+
+  function start() { if (phase !== 'wait') return; wake(); $('go').hidden = true; deal(); }
+  const again = () => { if (phase === 'done') { wake(); twinkle(); deal(); } };
+  $('go').addEventListener('click', start);
+  $('next').addEventListener('click', again);
+  $('redBtn').addEventListener('click', () => { wake(); guess(true); });
+  $('blueBtn').addEventListener('click', () => { wake(); guess(false); });
+
+  // Any key plays the next step. Left arrow guesses "sticks", right arrow "stays".
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('button, a')) return;
+    if (e.key === 'Tab' || e.key === 'Escape' || /^F\d+$/.test(e.key)) return;
+    e.preventDefault(); wake();
+    if (phase === 'wait') start();
+    else if (phase === 'guess') guess(e.key === 'ArrowLeft' ? true : e.key === 'ArrowRight' ? false : Math.random() < .5);
+    else if (phase === 'try' || phase === 'party') auto = true;
+    else if (phase === 'done' && !$('next').hidden) again();
+  });
+
+  // ---------- Sparks and confetti ----------
+  const cv = $('confetti'), cx = cv.getContext('2d');
+  const COLORS = ['#ff5a5f', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+  let bits = [];
+  function sizeCanvas() { const d = Math.min(devicePixelRatio || 1, 2); cv.width = W * d; cv.height = H * d; cx.setTransform(d, 0, 0, d, 0, 0); }
+  function sparks(x, y) {
+    for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28, v = S * (1.5 + Math.random()); bits.push({ star: true, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 0, vr: 0, w: S * .06, c: '#ffc21f', life: .5 }); }
+  }
+  function confetti() {
+    if (calm) return;
+    for (let i = 0; i < 110; i++) bits.push({ x: Math.random() * W, y: -20 - Math.random() * H * .6, vx: (Math.random() - .5) * 90, vy: 130 + Math.random() * 170, r: Math.random() * 6.3, vr: (Math.random() - .5) * 9, w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(COLORS), life: 8 });
+  }
+  function drawBits(dt) {
+    if (!bits.length) return;
+    cx.clearRect(0, 0, W, H);
+    for (const b of bits) {
+      b.x += b.vx * dt; b.y += b.vy * dt; b.r += b.vr * dt; b.life -= dt;
+      cx.save(); cx.translate(b.x, b.y); cx.fillStyle = b.c;
+      if (b.star) { cx.globalAlpha = clamp(b.life * 3, 0, 1); cx.beginPath(); cx.arc(0, 0, b.w, 0, 6.3); cx.fill(); }
+      else { cx.rotate(b.r); cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); }
+      cx.restore();
+    }
+    bits = bits.filter(b => b.life > 0 && b.y < H + 40);
+    if (!bits.length) cx.clearRect(0, 0, W, H);
+  }
+
+  // ---------- Full screen ----------
+  const fsBtn = $('fsBtn');
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && canSpeak) { try { speechSynthesis.cancel(); } catch {} talk = null; quietAt = 0; } });
+
+  layout(); sizeCanvas();
+  mag.x = L.mid; mag.y = L.rest;
+  addEventListener('resize', () => { layout(); sizeCanvas(); });
+  let last = performance.now();
+  function frame(now) {
+    let dt = Math.min(.1, (now - last) / 1000); last = now;
+    drawBits(dt);
+    for (; dt > 0; dt -= 1 / 120) step(Math.min(dt, 1 / 120)); // small steps keep the spring steady on slow phones
+    render();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  window.__magnet = { THINGS, start, guess, auto: () => { auto = true; }, state: () => ({ phase, round, cur: cur && cur.def.id, mode: cur && cur.mode, x: mag.x, y: mag.y, things: things.map(o => [o.def.id, o.mode, Math.round(o.x), Math.round(o.y)]), left: queue.length }),
+    // jump to the end of a round with these things
+    party: ids => { $('go').hidden = true; round++; things.forEach(o => o.el.remove()); things = []; ids.forEach(id => make(byId[id])); party(); } };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>

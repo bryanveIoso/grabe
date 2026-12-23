@@ -1,0 +1,38 @@
+{
+  "name": "Magnet Magic",
+  "short_name": "Magnet Magic",
+  "description": "Guess what the magnet will pick up, then try it and see.",
+  "id": "/magnet/",
+  "start_url": "/magnet/",
+  "scope": "/magnet/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#dff3ec",
+  "theme_color": "#dff3ec",
+  "icons": [
+    {
+      "src": "/magnet/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/magnet/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/magnet/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/magnet/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
