@@ -1,0 +1,38 @@
+{
+  "name": "Tooth Brushing Buddy",
+  "short_name": "Brushing",
+  "description": "Brush the silly sugar bugs off Hippo's teeth while the voice counts to twenty, then rinse and pick a snack.",
+  "id": "/brush/",
+  "start_url": "/brush/",
+  "scope": "/brush/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#d9f2fb",
+  "theme_color": "#d9f2fb",
+  "icons": [
+    {
+      "src": "/brush/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brush/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brush/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/brush/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
