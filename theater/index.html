@@ -1,0 +1,913 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- no-zoom: stops pinch, double-tap and ctrl/wheel zoom, iOS Safari included. Keep this block in every game page. -->
+<style>html{touch-action:pan-x pan-y}</style>
+<script>
+(function(){
+  function stop(e){ if (e.cancelable) e.preventDefault(); }
+  ['gesturestart','gesturechange','gestureend','dblclick'].forEach(function(t){ document.addEventListener(t, stop, {passive:false}); });
+  document.addEventListener('touchmove', function(e){ if (e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) stop(e); }, {passive:false});
+  document.addEventListener('wheel', function(e){ if (e.ctrlKey) stop(e); }, {passive:false});
+  document.addEventListener('keydown', function(e){ if ((e.ctrlKey || e.metaKey) && /^[=+\-_0]$/.test(e.key)) stop(e); });
+})();
+</script>
+<title>Shadow Theater · Make the shadows grow</title>
+<meta name="description" content="A light and shadow game for little ones: move the flashlight to make shadows grow and shrink, and find the animals hiding in the shadows of toys.">
+<meta name="theme-color" content="#2b2350">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%23ffcf4a'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%23b98200'%3ES%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/theater/apple-touch-icon.png">
+<link rel="manifest" href="/theater/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Shadow Theater">
+<meta name="application-name" content="Shadow Theater">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/theater/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/theater/">
+<meta property="og:title" content="Shadow Theater · Make the shadows grow">
+<meta property="og:description" content="Move the flashlight. Shadows grow, shrink and turn into surprise animals!">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* A dark little theater. Hue holds the flashlight: slide it and the shadows on the sheet slide the
+   other way, push it close and they grow, pull it back and they shrink. Every other show is a pile
+   of toys whose shadows line up into a surprise animal: guess first, then shine and see. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #2b2350;
+  --rim: #ffcf4a;
+  --rim-dark: #b98200;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg);
+  touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+body { position: fixed; inset: 0; color: var(--ink); font-family: var(--font-ui); }
+#stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+[hidden] { display: none !important; }
+
+/* Top bar (same as the other games) */
+.top {
+  position: absolute; inset: 0 0 auto; z-index: 5; pointer-events: none;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px;
+  margin-top: calc(10px + env(safe-area-inset-top, 0px));
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+}
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 16px 6px 6px; border-radius: 999px; background: var(--face);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: var(--ink); font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; pointer-events: auto; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: var(--face);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap; text-decoration: none;
+}
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+button:focus-visible, a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+}
+
+/* Guess cards, shown on the dark sheet before the light goes on */
+#cards {
+  position: absolute; left: 0; right: 0; z-index: 4; pointer-events: none;
+  display: flex; align-items: center; justify-content: center; gap: clamp(10px, 2.4vw, 30px); padding: 0 6vw;
+}
+.card {
+  position: relative; flex: 0 1 var(--card, 190px); aspect-ratio: 1; padding: clamp(8px, 1.4vw, 16px); border: 0; border-radius: 26%;
+  background: var(--face); box-shadow: inset 0 0 0 5px var(--rim), 0 7px 0 var(--rim-dark);
+  cursor: pointer; pointer-events: auto; touch-action: manipulation; animation: arrive .5s cubic-bezier(.3, 1.6, .5, 1) backwards;
+  animation-delay: calc(var(--i) * .12s);
+}
+.card svg, #guess svg { width: 100%; height: 100%; display: block; }
+.card:active { transform: translateY(5px); }
+@keyframes arrive { from { transform: scale(.2); opacity: 0; } }
+/* The guess, kept in the corner of the sheet */
+#guess {
+  position: absolute; z-index: 4; width: 68px; height: 68px; padding: 7px; border-radius: 50%;
+  background: var(--face); box-shadow: inset 0 0 0 4px var(--rim); pointer-events: none; animation: arrive .4s backwards;
+}
+#guess::after {
+  content: "?"; position: absolute; right: -6px; bottom: -6px; width: 28px; height: 28px; border-radius: 50%;
+  background: #7a6cf0; color: #fff; font: 700 20px/28px var(--font-display); text-align: center;
+}
+#guess.yes::after { content: "★"; background: #ff8a3c; }
+
+#name {
+  position: absolute; z-index: 4; pointer-events: none; animation: arrive .4s backwards;
+  left: max(16px, env(safe-area-inset-left, 0px)); bottom: calc(26px + env(safe-area-inset-bottom, 0px));
+  padding: .22em .8em; border-radius: 999px; background: var(--face); box-shadow: 0 5px 0 rgba(0, 0, 0, .25);
+  font: 700 clamp(22px, 5vmin, 44px)/1.15 var(--font-display); white-space: nowrap;
+}
+#next {
+  position: absolute; z-index: 5; right: max(18px, env(safe-area-inset-right, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  width: clamp(72px, 14vmin, 112px); aspect-ratio: 1; border: 0; border-radius: 50%; padding: 0; cursor: pointer;
+  background: #ff6f9f; box-shadow: 0 7px 0 #c23f6d; animation: beat 1.1s ease-in-out infinite; touch-action: manipulation;
+}
+#next svg { width: 56%; height: 56%; display: block; margin: auto; }
+@keyframes beat { 50% { transform: scale(1.1); } }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media (prefers-reduced-motion: reduce) { .card, #guess, #name, #next { animation: none; } }
+</style>
+</head>
+<body>
+<canvas id="stage" role="img" aria-label="A dark theater with a flashlight, toys and their shadows on a sheet"></canvas>
+<header class="top">
+  <p class="hint"><i aria-hidden="true">★</i><span class="say" id="hintText">Tap the flashlight!</span></p>
+  <div class="controls">
+    <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+      <span>All games</span>
+    </a>
+    <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+        <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+      </svg>
+      <span>Sound on</span>
+    </button>
+    <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+        <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+      </svg>
+      <span>Full screen</span>
+    </button>
+  </div>
+</header>
+<div id="cards" role="group" aria-label="What will the shadow be?" hidden></div>
+<div id="guess" aria-hidden="true" hidden></div>
+<div id="name" hidden></div>
+<button id="next" type="button" aria-label="Next show" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M12.500 5l7 7-7 7"/></svg></button>
+<p class="sr" id="live" aria-live="polite"></p>
+
+<script>
+(() => {
+  'use strict';
+
+  const $ = id => document.getElementById(id);
+  const cv = $('stage'), c = cv.getContext('2d');
+  const cardsEl = $('cards'), guessEl = $('guess'), nameEl = $('name'), nextBtn = $('next');
+  const hintText = $('hintText'), live = $('live'), soundBtn = $('soundBtn'), fsBtn = $('fsBtn');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const pick = a => a[Math.random() * a.length | 0];
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  // ---------- The friends ----------
+  // Drawn like the Coloring pictures (same shapes), already colored in.
+  const FRIENDS = [
+    {"id":"turtle","label":"Baby turtle","vb":"171 290 511 256","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#5fd3b0\" d=\"M240 452 196 448q-8 4 0 10l46 16z\"/><path fill=\"#46b996\" d=\"M268 462c-34 4-66 24-84 46-8 12 4 22 18 16 30-12 62-28 86-46z\"/><path fill=\"#46b996\" d=\"M500 460c30-4 62 6 88 26 10 8 2 20-10 16-30-8-58-18-82-30z\"/><path fill=\"#5fd3b0\" d=\"M478 456c14-24 32-46 48-60-10-50 24-98 76-96 52 2 78 52 68 92-8 34-40 56-74 58-22 2-40-4-56-14-14 10-30 20-44 30z\"/><path fill=\"#ffe28a\" d=\"M222 446q153 52 306 0q14 22-6 32q-147 46-294 0q-20-10-6-32z\"/><path fill=\"#ff9f43\" d=\"M222 446c0-140 306-140 306 0q-153 40-306 0z\"/><path fill=\"#ffd43b\" d=\"M338 340h76l32 46-28 46h-84l-28-46z\"/><path fill=\"#ffd43b\" d=\"M296 356 324 386 300 434q-28-2-56-10c2-30 22-56 52-68z\"/><path fill=\"#ffd43b\" d=\"M454 356 426 386 450 434q28-2 56-10c-2-30-22-56-52-68z\"/><path fill=\"#5fd3b0\" d=\"M452 466c40-10 96 14 126 50 10 12-2 24-16 18-36-12-76-24-108-40z\"/><ellipse fill=\"#ff8fab\" cx=\"600\" cy=\"398\" rx=\"17\" ry=\"10\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"626\" cy=\"362\" rx=\"14\" ry=\"17\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"631\" cy=\"355\" r=\"5.5\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"622\" cy=\"370\" r=\"2.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M636 398q14 12 28-2\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"664\" cy=\"368\" r=\"2.6\"/></g>"},
+    {"id":"brachiosaurus","label":"Brachiosaurus","vb":"55 90 618 468","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#58b86a\" d=\"M282 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#58b86a\" d=\"M452 420h44v100q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M436 372c34-60 66-136 80-206h58c-6 86-36 172-80 252z\"/><path fill=\"#7ed957\" d=\"M505 160c-5-40 25-60 60-56 20-8 45-4 55 8 30 4 48 24 42 44-6 20-42 28-82 26-35 0-68-2-75-22z\"/><path fill=\"#7ed957\" d=\"M262 398c-70 10-122 40-192 72-10 6-4 18 8 14 72-14 142-24 202-34z\"/><ellipse fill=\"#7ed957\" cx=\"380\" cy=\"410\" rx=\"136\" ry=\"82\"/><path fill=\"#7ed957\" d=\"M300 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#7ed957\" d=\"M440 446h50v90q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M314 548v-10M325 548v-10M336 548v-10M454 548v-10M465 548v-10M476 548v-10\"/><circle fill=\"#4fae4a\" cx=\"342\" cy=\"368\" r=\"17\"/><circle fill=\"#4fae4a\" cx=\"396\" cy=\"352\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"296\" cy=\"398\" r=\"12\"/><circle fill=\"#4fae4a\" cx=\"430\" cy=\"384\" r=\"10\"/><ellipse fill=\"#ff8fab\" cx=\"594\" cy=\"160\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"604\" cy=\"132\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"608\" cy=\"127\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M622 160q12 8 24-4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"650\" cy=\"134\" r=\"2.6\"/></g>"},
+    {"id":"triceratops","label":"Triceratops","vb":"79 209 589 349","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e88f2e\" d=\"M286 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#e88f2e\" d=\"M466 430h44v94q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M252 398c-70 12-120 40-160 70-8 8 2 18 12 12 46-16 106-26 166-36z\"/><ellipse fill=\"#ffab4c\" cx=\"372\" cy=\"402\" rx=\"146\" ry=\"88\"/><path fill=\"#b48cf2\" d=\"M620 330A21 21 0 0 1 609 373A21 21 0 0 1 580 406A21 21 0 0 1 539 421A21 21 0 0 1 495 416A21 21 0 0 1 459 391A21 21 0 0 1 439 352A21 21 0 0 1 439 308A21 21 0 0 1 459 269A21 21 0 0 1 495 244A21 21 0 0 1 539 239A21 21 0 0 1 580 254A21 21 0 0 1 609 287A21 21 0 0 1 620 330z\"/><circle fill=\"#ffd84d\" cx=\"464\" cy=\"320\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"480\" cy=\"284\" r=\"11\"/><circle fill=\"#ffd84d\" cx=\"512\" cy=\"264\" r=\"11\"/><path fill=\"#fff6dc\" d=\"M506 318c4-30 18-56 42-78-2 30-6 56-14 82z\"/><path fill=\"#fff6dc\" d=\"M538 322c10-32 28-60 54-82-4 30-12 60-24 88z\"/><path fill=\"#ffab4c\" d=\"M480 330c20-30 80-30 110 0 25 20 50 45 65 70 10 20-5 40-30 38-35-2-85-8-115-28-25-18-40-55-30-80z\"/><path fill=\"#fff6dc\" d=\"M620 372c4-18 12-30 26-40 0 18-2 32-8 46z\"/><path fill=\"#ffab4c\" d=\"M304 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"#ffab4c\" d=\"M464 452h52v84q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M318 548v-10M330 548v-10M342 548v-10M478 548v-10M490 548v-10M502 548v-10\"/><circle fill=\"#e07b12\" cx=\"330\" cy=\"356\" r=\"16\"/><circle fill=\"#e07b12\" cx=\"384\" cy=\"342\" r=\"11\"/><circle fill=\"#e07b12\" cx=\"280\" cy=\"392\" r=\"12\"/><circle fill=\"#e07b12\" cx=\"400\" cy=\"384\" r=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"574\" cy=\"398\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"362\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"357\" r=\"4.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M600 412q14 9 28 0\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"644\" cy=\"398\" r=\"2.6\"/></g>"},
+    {"id":"stegosaurus","label":"Stegosaurus","vb":"49 235 634 323","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#ffb3c4\" d=\"M252 381 231 365 201 374 208 405 232 415z\"/><path fill=\"#ff7a9c\" d=\"M289 342 272 312 233 305 227 344 249 370z\"/><path fill=\"#ffb3c4\" d=\"M348 321 345 280 307 253 281 291 293 331z\"/><path fill=\"#ff7a9c\" d=\"M417 323 429 283 403 245 365 272 362 313z\"/><path fill=\"#ffb3c4\" d=\"M476 349 497 322 488 284 450 293 435 323z\"/><path fill=\"#ff7a9c\" d=\"M520 393 543 381 547 349 517 343 497 360z\"/><path fill=\"#fff6dc\" d=\"M96 404 76 360l40 34z\"/><path fill=\"#fff6dc\" d=\"M132 412l-8-50 32 42z\"/><path fill=\"#5f9ae6\" d=\"M262 430h44v96q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#5f9ae6\" d=\"M488 430h44v96q0 12-12 12h-20q-12 0-12-12z\"/><path fill=\"#7fb7ff\" d=\"M232 418c-60 0-110-8-162-24-12-4-16 12-4 18 54 28 114 42 176 46z\"/><path fill=\"#7fb7ff\" d=\"M520 398c40 0 70 10 92 22l-12 36c-20-4-40-6-70-4z\"/><path fill=\"#7fb7ff\" d=\"M210 460c-10-130 120-160 210-145 80 15 140 65 140 145z\"/><path fill=\"#7fb7ff\" d=\"M585 405c25-15 65-10 83 10 12 15 0 35-20 37-28 4-53-2-63-12-10-10-10-25 0-35z\"/><path fill=\"#7fb7ff\" d=\"M282 446h52v90q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"#7fb7ff\" d=\"M470 446h52v90q0 12-12 12h-28q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M296 548v-10M308 548v-10M320 548v-10M484 548v-10M496 548v-10M508 548v-10\"/><circle fill=\"#4f8ee8\" cx=\"330\" cy=\"380\" r=\"15\"/><circle fill=\"#4f8ee8\" cx=\"400\" cy=\"360\" r=\"11\"/><circle fill=\"#4f8ee8\" cx=\"460\" cy=\"400\" r=\"13\"/><circle fill=\"#4f8ee8\" cx=\"270\" cy=\"420\" r=\"10\"/><ellipse fill=\"#ff8fab\" cx=\"630\" cy=\"438\" rx=\"10\" ry=\"6\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"628\" cy=\"418\" rx=\"7\" ry=\"9\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"631\" cy=\"414\" r=\"3\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M646 440q8 6 16-2\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"662\" cy=\"420\" r=\"2.2\"/></g>"},
+    {"id":"monkey","label":"Monkey","vb":"252 117 306 472","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#b9824f\" d=\"M466 436c70 0 94-50 76-90-12-26-46-24-48 0-1 12 14 16 18 6 2-8 14-6 16 6 10 34-14 62-62 62z\"/><ellipse fill=\"#b9824f\" cx=\"400\" cy=\"400\" rx=\"82\" ry=\"90\"/><ellipse fill=\"#f6d7b0\" cx=\"400\" cy=\"416\" rx=\"50\" ry=\"58\"/><path fill=\"#b9824f\" d=\"M344 470c-6 40-8 70-4 90h44c0-24 2-50 8-80zM456 470c6 40 8 70 4 90h-44c0-24-2-50-8-80z\"/><ellipse fill=\"#f6d7b0\" cx=\"352\" cy=\"562\" rx=\"30\" ry=\"16\"/><ellipse fill=\"#f6d7b0\" cx=\"448\" cy=\"562\" rx=\"30\" ry=\"16\"/><path fill=\"#b9824f\" d=\"M334 352c-34 30-46 80-42 122h30c-2-34 6-70 30-96zM466 352c34 30 46 80 42 122h-30c2-34-6-70-30-96z\"/><circle fill=\"#f6d7b0\" cx=\"307\" cy=\"480\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"493\" cy=\"480\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"300\" cy=\"226\" r=\"38\"/><circle fill=\"#b9824f\" cx=\"500\" cy=\"226\" r=\"38\"/><circle fill=\"#f6d7b0\" cx=\"300\" cy=\"226\" r=\"20\"/><circle fill=\"#f6d7b0\" cx=\"500\" cy=\"226\" r=\"20\"/><circle fill=\"#b9824f\" cx=\"400\" cy=\"236\" r=\"96\"/><path fill=\"#f6d7b0\" d=\"M400 196c36-34 84-14 72 30 20 34 2 84-72 86-74-2-92-52-72-86-12-44 36-64 72-30z\"/><ellipse fill=\"#ff8fab\" cx=\"350\" cy=\"276\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#ff8fab\" cx=\"450\" cy=\"276\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"372\" cy=\"234\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"376\" cy=\"229\" r=\"4\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"428\" cy=\"234\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"432\" cy=\"229\" r=\"4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"392\" cy=\"262\" r=\"3\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"408\" cy=\"262\" r=\"3\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M376 280q24 20 48 0\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M392 140q8-18 22-12\"/></g>"},
+    {"id":"bear","label":"Bear","vb":"233 120 333 450","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><ellipse fill=\"#c48a5a\" cx=\"400\" cy=\"430\" rx=\"112\" ry=\"106\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"450\" rx=\"66\" ry=\"66\"/><ellipse fill=\"#c48a5a\" cx=\"298\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(24 298 420)\"/><ellipse fill=\"#c48a5a\" cx=\"502\" cy=\"420\" rx=\"34\" ry=\"58\" transform=\"rotate(-24 502 420)\"/><path fill=\"#ffb938\" d=\"M352 444c0-16 96-16 96 0 18 20 20 70-6 92-24 14-60 14-84 0-26-22-24-72-6-92z\"/><path fill=\"#ffd84d\" d=\"M352 444c0-16 96-16 96 0l-2 14c-8 6-12 2-14 14-4 10-14 8-14-2-2-8-12-8-16 0-4 14-16 14-18 2-2-10-10-12-18-6-8 4-12-6-14-22z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M372 508h56\"/><ellipse fill=\"#c48a5a\" cx=\"326\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#c48a5a\" cx=\"474\" cy=\"528\" rx=\"48\" ry=\"32\"/><ellipse fill=\"#f3d2a8\" cx=\"326\" cy=\"532\" rx=\"22\" ry=\"15\"/><ellipse fill=\"#f3d2a8\" cx=\"474\" cy=\"532\" rx=\"22\" ry=\"15\"/><circle fill=\"#c48a5a\" cx=\"318\" cy=\"168\" r=\"38\"/><circle fill=\"#c48a5a\" cx=\"482\" cy=\"168\" r=\"38\"/><circle fill=\"#f3d2a8\" cx=\"318\" cy=\"168\" r=\"19\"/><circle fill=\"#f3d2a8\" cx=\"482\" cy=\"168\" r=\"19\"/><circle fill=\"#c48a5a\" cx=\"400\" cy=\"240\" r=\"100\"/><ellipse fill=\"#f3d2a8\" cx=\"400\" cy=\"282\" rx=\"50\" ry=\"38\"/><ellipse fill=\"#2d2440\" cx=\"400\" cy=\"266\" rx=\"18\" ry=\"12\"/><ellipse fill=\"#ff8fab\" cx=\"334\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#ff8fab\" cx=\"466\" cy=\"270\" rx=\"14\" ry=\"9\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"362\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"366\" cy=\"221\" r=\"4\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"438\" cy=\"226\" rx=\"11\" ry=\"13\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"442\" cy=\"221\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M400 278v12M380 296q20 16 40 0\"/></g>"},
+    {"id":"parasaurolophus","label":"Parasaurolophus","vb":"45 166 605 384","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#e8b84d\" d=\"M300 430h40v96q0 12-12 12h-18q-12 0-10-12z\"/><path fill=\"#e8b84d\" d=\"M476 420c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z\"/><path fill=\"#ffd166\" d=\"M250 380c-70 0-130 20-190 60-10 8-2 20 10 16 60-16 130-26 190-26z\"/><path fill=\"#ffd166\" d=\"M440 380c30-40 50-80 60-110l50 10c-10 50-30 100-60 140z\"/><path fill=\"#ff7a9c\" d=\"M504 238c-30-36-70-56-112-62-16-2-20 18-6 22 44 4 84 26 112 62z\"/><path fill=\"#ffd166\" d=\"M490 270c-5-35 25-55 55-50 25 5 45 20 65 30 30 10 40 32 22 42-22 8-62 8-92 6-30-2-48-8-50-28z\"/><ellipse fill=\"#ffd166\" cx=\"360\" cy=\"400\" rx=\"136\" ry=\"82\"/><path fill=\"#f4a23c\" d=\"M300 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#f4a23c\" d=\"M360 318c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#f4a23c\" d=\"M420 326c10 15 12 30 6 45l-12-3c4-14 2-27-6-38z\"/><path fill=\"#ffd166\" d=\"M276 430h72v98q0 12-12 12h-48q-12 0-12-12z\"/><path fill=\"#ffd166\" d=\"M456 436c10 28 16 52 10 76-2 10 12 14 18 6 12-26 4-58-8-86z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M294 540v-10M312 540v-10M330 540v-10\"/><ellipse fill=\"#ff8fab\" cx=\"568\" cy=\"276\" rx=\"12\" ry=\"7\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"560\" cy=\"246\" rx=\"9\" ry=\"11\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"563\" cy=\"242\" r=\"3.5\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M596 284q16 6 30-4\"/><circle fill=\"#2d2440\" stroke=\"none\" cx=\"632\" cy=\"268\" r=\"2.6\"/></g>"},
+    {"id":"elephant","label":"Elephant","vb":"162 202 528 356","svg":"<g stroke=\"#2d2440\" stroke-width=\"9\" stroke-linejoin=\"round\"><path fill=\"#9aa6c2\" d=\"M240 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#9aa6c2\" d=\"M420 440h50v84q0 12-12 12h-26q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M214 360c-20 10-30 30-34 56l8 2c4-20 12-36 28-46z\"/><path fill=\"#b8c2d9\" d=\"M176 410c-6 8-6 20 2 26 8-4 12-14 10-24z\"/><ellipse fill=\"#b8c2d9\" cx=\"350\" cy=\"380\" rx=\"148\" ry=\"104\"/><path fill=\"#b8c2d9\" d=\"M262 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"#b8c2d9\" d=\"M402 450h56v86q0 12-12 12h-32q-12 0-12-12z\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M276 548v-10M290 548v-10M304 548v-10M416 548v-10M430 548v-10M444 548v-10\"/><path fill=\"#b8c2d9\" d=\"M600 320c26 30 34 70 32 110 0 22 22 30 34 14l14 10c-14 34-70 32-72-18-2-36-8-60-36-84z\"/><circle fill=\"#b8c2d9\" cx=\"540\" cy=\"296\" r=\"84\"/><path fill=\"#fffaf0\" d=\"M584 352c14 16 32 18 46 10-18-2-30-10-38-20z\"/><path fill=\"#b8c2d9\" d=\"M490 230c-50-20-100 10-100 70s50 100 100 80c30-12 40-50 36-80-4-34-10-60-36-70z\"/><path fill=\"#ffc4d0\" d=\"M488 256c-30-10-64 10-64 46s32 62 62 50c18-8 24-32 22-50-2-22-4-40-20-46z\"/><ellipse fill=\"#ff8fab\" cx=\"576\" cy=\"320\" rx=\"13\" ry=\"8\"/><ellipse fill=\"#2d2440\" stroke=\"none\" cx=\"572\" cy=\"282\" rx=\"10\" ry=\"12\"/><circle fill=\"#fff\" stroke=\"none\" cx=\"576\" cy=\"277\" r=\"4\"/><path fill=\"none\" stroke=\"#2d2440\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M556 340q12 10 26 4\"/></g>"}
+  ];
+
+  // ---------- Toys ----------
+  // Each is drawn around 0,0 inside a 200 x 200 box. Its shadow is the same drawing in one color.
+  const INK = 'stroke="#2d2440" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"';
+  const TOYS = {
+    ball: { one: 'a ball', many: 'balls', svg: `<circle r="50" fill="#ff6b6b" ${INK}/><path d="M-49-8Q0 22 49-8Q46-44 0-50Q-46-44-49-8z" fill="#fff"/><path d="M-20-46Q-24-10-12 7Q0 10 12 7Q24-10 20-46Q0-54-20-46z" fill="#4cb8f0"/><circle r="50" fill="none" ${INK}/>` },
+    orange: { one: 'an orange', many: 'oranges', svg: `<circle r="50" fill="#ff9f43" ${INK}/><path d="M0-34q4-8 14-8" fill="none" ${INK}/><circle cx="-18" cy="8" r="3" fill="#d9771c"/><circle cx="14" cy="22" r="3" fill="#d9771c"/><circle cx="22" cy="-6" r="3" fill="#d9771c"/>` },
+    plate: { one: 'a plate', many: 'plates', svg: `<circle r="50" fill="#e4f3ff" ${INK}/><circle r="32" fill="#fff" stroke="#8cc4ee" stroke-width="5"/>` },
+    cookie: { one: 'a cookie', many: 'cookies', svg: `<circle r="50" fill="#dca25f" ${INK}/><g fill="#6b3f22"><circle cx="-20" cy="-16" r="8"/><circle cx="14" cy="-24" r="7"/><circle cx="24" cy="10" r="8"/><circle cx="-8" cy="16" r="8"/><circle cx="-28" cy="14" r="5"/><circle cx="6" cy="34" r="6"/></g>` },
+    spoon: { one: 'a spoon', many: 'spoons', svg: `<path d="M-6 6h12l3 66q0 10-9 10t-9-10z" fill="#b9c4d8" ${INK}/><ellipse cy="-30" rx="21" ry="42" fill="#d5deec" ${INK}/><ellipse cy="-30" rx="11" ry="28" fill="#eef3fa"/>` },
+    lemon: { one: 'a lemon', many: 'lemons', svg: `<path d="M-78 0Q-66-6-60-16C-36-58 36-58 60-16Q66-6 78 0Q66 6 60 16C36 58-36 58-60 16Q-66 6-78 0z" fill="#ffe14d" ${INK}/><path d="M-34-22Q-10-36 16-32" fill="none" stroke="#fff6b8" stroke-width="8" stroke-linecap="round"/>` },
+    pizza: { one: 'a slice of pizza', many: 'slices of pizza', svg: `<path d="M0 52L-46-38Q0-58 46-38z" fill="#ffd257" ${INK}/><path d="M-50-34Q0-56 50-34L46-50Q0-72-46-50z" fill="#d98b42" ${INK}/><circle cx="-14" cy="-24" r="9" fill="#e8502f"/><circle cx="16" cy="-18" r="9" fill="#e8502f"/><circle cx="0" cy="10" r="8" fill="#e8502f"/>` },
+    chip: { one: 'a tortilla chip', many: 'tortilla chips', svg: `<path d="M0-48Q6-48 10-40L46 34Q50 46 36 46H-36Q-50 46-46 34L-10-40Q-6-48 0-48z" fill="#ffc65c" ${INK}/><g fill="#d98f2a"><circle cx="-14" cy="22" r="4"/><circle cx="12" cy="8" r="4"/><circle cx="18" cy="30" r="4"/><circle cx="-2" cy="-14" r="4"/></g>` },
+    heart: { one: 'a heart pillow', many: 'heart pillows', svg: `<path d="M0 50C-30 26-56 4-56-20C-56-50-16-58 0-28C16-58 56-50 56-20C56 4 30 26 0 50z" fill="#ff7aa8" ${INK}/><path d="M-38-20Q-36-34-24-34" fill="none" stroke="#ffc4d8" stroke-width="8" stroke-linecap="round"/>` },
+    carrot: { one: 'a carrot', many: 'carrots', svg: `<path d="M-4-58Q-22-78-12-84Q-2-82 0-66Q4-86 14-82Q20-72 6-58z" fill="#5bbf5a" ${INK}/><path d="M-15-52Q0-66 15-52Q18-10 0 76Q-18-10-15-52z" fill="#ff8a3c" ${INK}/><path d="M-13-30h10M12-10H2M-9 10h7" fill="none" stroke="#c95f16" stroke-width="4" stroke-linecap="round"/>` },
+    sock: { one: 'a sock', many: 'socks', svg: `<path d="M34-66H72V22Q72 46 48 46H-66Q-88 46-86 28Q-84 16-64 14Q0 12 34-10z" fill="#7fc97a" ${INK}/><path d="M34-66H72V-44H34z" fill="#fff" ${INK}/><path d="M34-26H72M34-10Q50-2 72-6" fill="none" stroke="#fff" stroke-width="7"/>` },
+    melon: { one: 'a slice of watermelon', many: 'slices of watermelon', svg: `<path d="M-72-34H72Q66 38 0 38T-72-34z" fill="#4fae4a" ${INK}/><path d="M-56-32H56Q50 22 0 22T-56-32z" fill="#ff6b78"/><g fill="#2d2440"><circle cx="-26" cy="-14" r="4"/><circle cx="0" cy="-2" r="4"/><circle cx="26" cy="-14" r="4"/></g><path d="M-72-34H72" ${INK}/>` },
+    bowl: { one: 'a bowl', many: 'bowls', svg: `<path d="M-70 36C-70-60 70-60 70 36z" fill="#5aa9ff" ${INK}/><path d="M-60 10Q0-8 60 10" fill="none" stroke="#fff" stroke-width="8"/><path d="M-22-38H22" stroke="#2d2440" stroke-width="10" stroke-linecap="round"/>` },
+    cup: { one: 'a cup', many: 'cups', svg: `<path d="M-38 40L-28-40H28L38 40z" fill="#8c6cf0" ${INK}/><path d="M-44 40H44" stroke="#2d2440" stroke-width="13" stroke-linecap="round"/><path d="M-42 40H42" stroke="#b9a5ff" stroke-width="5" stroke-linecap="round"/><path d="M-32-6H32" stroke="#ffd43b" stroke-width="9"/>` },
+    block: { one: 'a block', many: 'blocks', svg: `<rect x="-44" y="-44" width="88" height="88" rx="14" fill="#ffd43b" ${INK}/><rect x="-26" y="-26" width="52" height="52" rx="8" fill="#fff3b8"/>` },
+  };
+
+  // ---------- Surprise animals ----------
+  // Measured from the middle of the floor under the animal, up is minus, about 200 tall.
+  // `box`: left, top, width, height of the drawing. `bits`: [toy, x, y, size, turn, near]. near = 1 stands close to the flashlight, 0 near the sheet.
+  const eye = (x, y, r = 7) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 1.2}" fill="#2d2440"/><circle cx="${x + r * .3}" cy="${y - r * .45}" r="${r * .38}" fill="#fff"/>`;
+  const cheek = (x, y, r = 8) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * .62}" fill="#ff8fab"/>`;
+  const line = d => `<path d="${d}" fill="none" ${INK}/>`;
+  const SURPRISES = [
+    { id: 'fish', name: 'Fish', box: [-128, -152, 234, 152], bits: [['lemon', 18, -88, 1.05, 0, 1], ['pizza', -76, -88, .95, -90, 0]],
+      art: `<path d="M-44-88C-70-96-98-130-124-126Q-110-88-124-50C-98-46-70-80-44-88z" fill="#ff8a3c" ${INK}/><path d="M-64-88Q-50-96-45-104C-20-150 56-150 81-104Q88-94 100-88Q88-82 81-72C56-26-20-26-45-72Q-50-80-64-88z" fill="#ffb23e" ${INK}/><path d="M12-124Q28-88 12-52M-14-118Q0-88-14-58" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/>${eye(58, -98, 8)}${cheek(54, -76)}${line('M72-80q8 6 16-2')}` },
+    { id: 'snail', name: 'Snail', box: [-84, -164, 186, 164], bits: [['sock', 12, -48, 1, 0, 0], ['cookie', -26, -86, 1.05, 0, 1]],
+      art: `${line('M52-112L44-146M78-112L90-146')}<circle cx="44" cy="-148" r="7" fill="#ffd166" ${INK}/><circle cx="90" cy="-148" r="7" fill="#ffd166" ${INK}/><path d="M44-108Q66-124 86-108V-26Q86-2 60-2H-54Q-78-2-74-20Q-70-32-52-34Q12-36 46-58z" fill="#ffd98a" ${INK}/><circle cx="-26" cy="-86" r="53" fill="#c98bf0" ${INK}/><path d="M-26-86q0-12 12-12t14 16-22 24-34-18 14-44 44 4" fill="none" stroke="#7d47b0" stroke-width="7" stroke-linecap="round"/>${eye(58, -92, 6)}${eye(76, -92, 6)}${line('M60-74q8 8 16 0')}` },
+    { id: 'bunny', name: 'Bunny', box: [-75, -210, 150, 210], bits: [['ball', 0, -60, 1.15, 0, 1], ['spoon', -26, -138, 1, -8, 0], ['spoon', 26, -138, 1, 8, 0]],
+      art: `<g transform="translate(-26 -138) rotate(-8)"><path d="M-21-30C-21-86 21-86 21-30L14 50H-14z" fill="#fff" ${INK}/><path d="M-9-28C-9-62 9-62 9-28L6 30H-6z" fill="#ffb3c8"/></g><g transform="translate(26 -138) rotate(8)"><path d="M-21-30C-21-86 21-86 21-30L14 50H-14z" fill="#fff" ${INK}/><path d="M-9-28C-9-62 9-62 9-28L6 30H-6z" fill="#ffb3c8"/></g><circle cy="-60" r="58" fill="#fff" ${INK}/>${eye(-22, -70)}${eye(22, -70)}${cheek(-36, -48)}${cheek(36, -48)}<path d="M-7-56h14l-7 8z" fill="#ff7aa8" ${INK}/>${line('M-14-42q7 8 14 0q7 8 14 0')}` },
+    { id: 'mouse', name: 'Mouse', box: [-95, -166, 190, 166], bits: [['plate', 0, -62, 1.2, 0, 1], ['cookie', -56, -128, .68, 0, 0], ['cookie', 56, -128, .68, 0, 0]],
+      art: `<circle cx="-56" cy="-128" r="34" fill="#a9b4cc" ${INK}/><circle cx="56" cy="-128" r="34" fill="#a9b4cc" ${INK}/><circle cx="-56" cy="-128" r="19" fill="#ffc4d0"/><circle cx="56" cy="-128" r="19" fill="#ffc4d0"/><circle cy="-62" r="60" fill="#c3cce0" ${INK}/>${eye(-22, -74)}${eye(22, -74)}${cheek(-38, -50)}${cheek(38, -50)}<circle cy="-54" r="8" fill="#ff7aa8" ${INK}/>${line('M-14-38q14 14 28 0M-30-54l-26-6M-30-46l-26 4M30-54l26-6M30-46l26 4')}` },
+    { id: 'turtle', name: 'Baby turtle', box: [-96, -108, 228, 108], bits: [['bowl', -12, -52, 1.15, 0, 1], ['lemon', 86, -62, .5, 0, 0], ['block', -56, -16, .36, 0, 0], ['block', 32, -16, .36, 0, 0]],
+      art: `<rect x="-73" y="-36" width="34" height="36" rx="10" fill="#46b996" ${INK}/><rect x="15" y="-36" width="34" height="36" rx="10" fill="#46b996" ${INK}/><path d="M50-40Q70-90 100-84Q128-78 124-56Q118-36 90-40L56-20z" fill="#5fd3b0" ${INK}/><path d="M-92-12C-92-122 68-122 68-12z" fill="#ff9f43" ${INK}/><path d="M-32-80H8L24-52 8-28H-32L-48-52z" fill="#ffd43b" ${INK}/>${eye(98, -66, 6)}${cheek(88, -52, 6)}${line('M104-52q8 4 12-2')}` },
+    { id: 'cat', name: 'Cat', box: [-75, -168, 150, 168], bits: [['ball', 0, -62, 1.2, 0, 1], ['chip', -36, -122, .62, -14, 0], ['chip', 36, -122, .62, 14, 0]],
+      art: `<g transform="translate(-36 -122) rotate(-14) scale(.62)"><path d="M0-50L50 56H-50z" fill="#ffab4c" stroke="#2d2440" stroke-width="8" stroke-linejoin="round"/><path d="M0-22L24 40H-24z" fill="#ffc4d0"/></g><g transform="translate(36 -122) rotate(14) scale(.62)"><path d="M0-50L50 56H-50z" fill="#ffab4c" stroke="#2d2440" stroke-width="8" stroke-linejoin="round"/><path d="M0-22L24 40H-24z" fill="#ffc4d0"/></g><circle cy="-62" r="60" fill="#ffab4c" ${INK}/><path d="M0-119v22M-18-116v14M18-116v14" fill="none" stroke="#d9771c" stroke-width="7" stroke-linecap="round"/>${eye(-23, -72)}${eye(23, -72)}${cheek(-38, -48)}${cheek(38, -48)}<path d="M-7-58h14l-7 8z" fill="#ff7aa8" ${INK}/>${line('M-14-44q7 8 14 0q7 8 14 0M-34-56l-24-4M-34-48l-24 6M34-56l24-4M34-48l24 6')}` },
+    { id: 'butterfly', name: 'Butterfly', box: [-130, -190, 260, 190], bits: [['heart', -50, -104, 1.12, -78, 1], ['heart', 50, -104, 1.12, 78, 1], ['carrot', 0, -96, .95, 0, 0]],
+      art: `<g transform="translate(-50 -104) rotate(-78) scale(1.12)"><path d="M0 50C-30 26-56 4-56-20C-56-50-16-58 0-28C16-58 56-50 56-20C56 4 30 26 0 50z" fill="#b48cf2" ${INK}/><circle cx="-28" cy="-20" r="13" fill="#ffd43b"/><circle cx="28" cy="-20" r="13" fill="#ff8fab"/></g><g transform="translate(50 -104) rotate(78) scale(1.12)"><path d="M0 50C-30 26-56 4-56-20C-56-50-16-58 0-28C16-58 56-50 56-20C56 4 30 26 0 50z" fill="#b48cf2" ${INK}/><circle cx="-28" cy="-20" r="13" fill="#ff8fab"/><circle cx="28" cy="-20" r="13" fill="#ffd43b"/></g>${line('M-6-156Q-10-180-24-184M6-156Q10-180 24-184')}<path d="M-16-146Q0-168 16-146Q19-104 0-24Q-19-104-16-146z" fill="#ffd98a" ${INK}/>${eye(-6, -140, 4)}${eye(6, -140, 4)}${line('M-5-128q5 5 10 0')}` },
+    { id: 'duck', name: 'Duck', box: [-95, -152, 208, 152], bits: [['melon', -10, -42, 1.1, 0, 1], ['orange', 42, -108, .74, 0, 0], ['chip', 88, -106, .4, 90, 0]],
+      art: `<path d="M68-120L108-106 68-90z" fill="#ff8a3c" ${INK}/><path d="M-90-80Q-60-66-20-78H70Q62 0-10 0T-90-80z" fill="#ffd43b" ${INK}/><circle cx="42" cy="-108" r="38" fill="#ffe14d" ${INK}/><path d="M22-74Q42-66 62-74" stroke="#ffe14d" stroke-width="12" fill="none"/><path d="M-42-54Q-10-66 14-48Q2-22-24-26Q-40-34-42-54z" fill="#ffb938" ${INK}/>${eye(52, -116, 7)}${cheek(44, -96)}` },
+    { id: 'snowman', name: 'Snowman', box: [-58, -220, 116, 220], bits: [['ball', 0, -52, 1.05, 0, 1], ['orange', 0, -130, .78, 0, 0], ['cup', 0, -186, .68, 0, 1]],
+      art: `<circle cy="-52" r="53" fill="#fff" ${INK}/><circle cy="-130" r="40" fill="#fff" ${INK}/><path d="M-26-160L-19-213H19L26-160z" fill="#8c6cf0" ${INK}/><path d="M-32-160H32" stroke="#2d2440" stroke-width="13" stroke-linecap="round"/><path d="M-34-98Q0-80 34-98L36-86Q0-68-36-86z" fill="#ff6b6b" ${INK}/>${eye(-13, -138, 5)}${eye(13, -138, 5)}<path d="M-2-130L20-124-2-120z" fill="#ff8a3c" ${INK}/>${line('M-14-112q12 7 24 0')}<circle cy="-52" r="5" fill="#2d2440"/><circle cy="-30" r="5" fill="#2d2440"/>` },
+    { id: 'stegosaurus', name: 'Stegosaurus', box: [-162, -166, 300, 166], bits: [['bowl', -8, -62, 1.1, 0, 1], ['chip', -62, -100, .46, -34, 0], ['chip', -28, -122, .54, -12, 0], ['chip', 14, -122, .54, 12, 0], ['chip', 48, -100, .46, 34, 0], ['lemon', 92, -56, .52, 0, 0], ['carrot', -106, -40, .72, 80, 0], ['block', -52, -16, .38, 0, 0], ['block', 36, -16, .38, 0, 0]],
+      art: `<path d="M-78-72L-74-126-30-90zM-54-94L-32-152-2-94zM-10-94L18-152 42-90zM20-88L60-126 62-66z" fill="#ff7a9c" ${INK}/><path d="M-70-54Q-110-50-152-32Q-160-24-150-20Q-106-14-60-24z" fill="#7fb7ff" ${INK}/><rect x="-70" y="-38" width="36" height="38" rx="10" fill="#5f9ae6" ${INK}/><rect x="18" y="-38" width="36" height="38" rx="10" fill="#5f9ae6" ${INK}/><path d="M50-54Q70-82 98-80Q134-76 132-54Q126-32 94-32L52-26z" fill="#7fb7ff" ${INK}/><path d="M-86-22C-86-128 70-128 70-22z" fill="#7fb7ff" ${INK}/><circle cx="-32" cy="-64" r="10" fill="#5f9ae6"/><circle cx="4" cy="-76" r="8" fill="#5f9ae6"/><circle cx="20" cy="-48" r="9" fill="#5f9ae6"/>${eye(104, -62, 6)}${cheek(94, -46, 6)}${line('M110-46q8 4 13-3')}` },
+  ];
+  const SHEET = '-165 -225 330 235';
+  const surpriseSvg = (s, view = s.box.join(' ')) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view}" width="1320" height="940" aria-hidden="true">${s.art}</svg>`;
+
+  // Turn drawings into pictures: one in color, one flat shadow. Drawing these is much cheaper
+  // than drawing the shapes on every frame.
+  const SHADE = '#332a5c';
+  function paint(svg, w, h) {
+    const color = document.createElement('canvas'), shade = document.createElement('canvas');
+    color.width = shade.width = w; color.height = shade.height = h;
+    return new Promise(done => {
+      const im = new Image();
+      im.onload = () => {
+        color.getContext('2d').drawImage(im, 0, 0, w, h);
+        const g = shade.getContext('2d');
+        g.drawImage(im, 0, 0, w, h);
+        g.globalCompositeOperation = 'source-in';
+        g.fillStyle = SHADE; g.fillRect(0, 0, w, h);
+        done({ color, shade, w, h });
+      };
+      im.onerror = () => done({ color, shade, w, h });
+      im.src = 'data:image/svg+xml,' + encodeURIComponent(svg);
+    });
+  }
+  const pics = {}; // 'toy:ball', 'friend:bear', 'surprise:fish'
+  async function paintAll() {
+    const jobs = [];
+    for (const k in TOYS) jobs.push(paint(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -100 200 200" width="480" height="480">${TOYS[k].svg}</svg>`, 480, 480).then(p => { pics['toy:' + k] = p; }));
+    for (const f of FRIENDS) {
+      const [x, y, w, h] = f.vb.split(' ').map(Number);
+      f.ratio = w / h;
+      const W = Math.round(Math.min(1000, 800 * f.ratio)), H = Math.round(W / f.ratio);
+      jobs.push(paint(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" width="${W}" height="${H}">${f.svg}</svg>`, W, H).then(p => { pics['friend:' + f.id] = p; }));
+    }
+    for (const s of SURPRISES) jobs.push(paint(surpriseSvg(s, SHEET), 1320, 940).then(p => { pics['surprise:' + s.id] = p; }));
+    await Promise.all(jobs);
+  }
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('theater-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  // One note; `to` slides it to another pitch.
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine', to = 0) {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  const click = () => { tone(1500, 0, .04, .12, 'square'); tone(700, .05, .06, .1, 'square'); };
+  const twinkle = () => [1046.5, 1318.5, 1568].forEach((f, k) => tone(f, k * .07, .25, .09));
+  const tada = () => { [0, 4, 7, 12].forEach((s, k) => tone(523.25 * 2 ** (s / 12), k * .09, .6, .12, 'triangle')); tone(300, 0, .3, .12, 'sine', 1200); };
+  const giggle = (base = 880) => [0, .13, .26].forEach((at, k) => tone(base * 1.12 * .92 ** k, at, .11, .13, 'triangle', base * .92 ** k));
+  const roar = () => { tone(170, 0, .8, .16, 'sawtooth', 70); tone(120, .05, .8, .14, 'triangle', 55); };
+  const squeak = () => [0, .16].forEach(at => tone(1300, at, .12, .1, 'sine', 1900));
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  function say(text) {
+    live.textContent = text;
+    if (!soundOn || !canSpeak) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = .85; u.pitch = 1.2;
+      speechSynthesis.speak(u);
+    } catch {}
+  }
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on && canSpeak) { try { speechSynthesis.cancel(); } catch {} }
+    try { localStorage.setItem('theater-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) twinkle(); });
+
+  // ---------- The room ----------
+  // Seen from above and in front: the sheet hangs at the back, the floor comes toward us. `d` is
+  // how far something stands from the sheet. A shadow is real geometry: with the light at distance
+  // L, a toy at distance d throws a shadow L / (L - d) times its size.
+  const NEAR = 2.7, FAR = 6;         // how close and how far the flashlight can go
+  const HERO_D = 1.9;                // where a single animal stands
+  const D = [.8, 2];                 // the two rows of toys in a surprise
+  const LIVE_D = 1.6;                // where a surprise animal "stands" once it is awake
+  const R = {};                      // screen measurements
+  const grow = (L, d) => L / (L - d);
+  const floorY = d => R.base + d * R.k;
+
+  function layout() {
+    const dpr = Math.min(2, devicePixelRatio || 1), old = R.w;
+    const oldW = R.w, oldMid = R.mid;
+    R.w = innerWidth; R.h = innerHeight;
+    cv.width = R.w * dpr; cv.height = R.h * dpr;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const safe = parseFloat(getComputedStyle(document.querySelector('.top')).marginTop) || 10;
+    R.top = safe + 44 + 14;
+    R.base = R.top + (R.h - R.top) * .57;
+    R.sheetH = R.base - R.top;
+    R.side = Math.max(16, R.w * .05);
+    R.left = R.side; R.right = R.w - R.side; R.sheetW = R.right - R.left;
+    R.mid = R.w / 2;
+        R.reach = Math.min(R.sheetW * .46, R.sheetH * 1.1);        // how far left and right the light goes
+    R.lamp = clamp(Math.min(R.w, R.h) * .1, 42, 84);           // width of the flashlight's head
+    R.k = (R.h - R.base - R.lamp * 1.15) / FAR;
+    cardsEl.style.top = R.top + 'px'; cardsEl.style.height = R.sheetH * .82 + 'px';
+    cardsEl.style.setProperty('--card', Math.min(210, R.sheetH * .6) + 'px');
+    guessEl.style.top = R.top + 12 + 'px'; guessEl.style.right = R.side + 10 + 'px';
+    if (old && show) { // keep the light in the same place on the new screen
+      const f = (light.x - oldMid) / oldW * R.w;
+      light.x = light.tx = R.mid + clamp(f, -R.reach, R.reach);
+      stageShow();
+    }
+  }
+
+  // ---------- The flashlight ----------
+  const light = { x: 0, L: 5, tx: 0, tL: 5, on: false, glow: 0 };
+  function aim(x, L) {
+    light.tx = clamp(x, R.mid - R.reach, R.mid + R.reach);
+    light.tL = clamp(L, NEAR, FAR);
+  }
+
+  // ---------- Shows ----------
+  // kinds: 'big' (reach the star), 'small' (fit in the little house), 'surprise'
+  let show = null, turn = 0, decks = { big: [], small: [], surprise: [] };
+  function deal(kind) {
+    if (!decks[kind].length) {
+      decks[kind] = kind === 'surprise' ? SURPRISES.slice() : FRIENDS.slice();
+      // The very first shows are easy ones; after that anything can come.
+      if (turn < 2 && kind === 'big') decks[kind] = [...shuffle(decks[kind].filter(f => f.id !== 'turtle')), FRIENDS.find(f => f.id === 'turtle')];
+      else if (turn < 2 && kind === 'surprise') decks[kind] = [...shuffle(decks[kind].slice(3)), ...decks[kind].slice(0, 3).reverse()];
+      else shuffle(decks[kind]);
+    }
+    return decks[kind].pop();
+  }
+
+  function newShow() {
+    const kind = turn % 2 ? 'surprise' : turn % 4 ? 'small' : 'big';
+    const what = deal(kind), first = turn === 0;
+    turn++;
+    show = {
+      kind, what, won: false, t: 0, inside: 0, wonAt: 0, hop: 0, wob: 0, guess: null, told: false, help: 0, toys: 1,
+      side: Math.random() < .5 ? -1 : 1, depth: 3.7 + Math.random() * .8, jig: .16 + Math.random() * .12,
+    };
+    nextBtn.hidden = nameEl.hidden = guessEl.hidden = cardsEl.hidden = true;
+    guessEl.classList.remove('yes');
+    stageShow();
+    if (kind === 'surprise') {
+      light.on = false;
+      aim(R.mid - show.side * R.reach * .8, 5.4);
+      askGuess();
+    } else {
+      light.on = !first;
+      aim(R.mid + show.side * R.reach * .3, kind === 'big' ? 5.4 : 2.8);
+      hintText.textContent = first ? 'Tap the flashlight!' : kind === 'big' ? 'Make the shadow reach the star' : 'Make the shadow fit in the house';
+      if (!first) sayGoal();
+    }
+    if (first) { light.x = light.tx; light.L = light.tL; }
+    idle();
+  }
+
+  const low = f => (f.label || f.name).toLowerCase();
+  const an = s => (/^[aeiou]/i.test(s) ? 'an ' : 'a ') + s;
+  function sayGoal() {
+    if (show.kind === 'big') say(`Move the flashlight close to the ${low(show.what)}. Can its shadow reach the star?`);
+    else if (show.kind === 'small') say(`Oh no, the ${low(show.what)}'s shadow is too big! Move the flashlight far away, so it fits in the little house.`);
+  }
+
+  // Work out where everything stands on this screen.
+  function stageShow() {
+    const s = show;
+    if (s.kind === 'surprise') {
+      const [, , wide, tall] = s.what.box;
+      R.u = Math.min(R.sheetH * .84 / tall, R.sheetW * .78 / wide, R.sheetH / 170); // one step of the drawing
+      s.goal = { x: R.mid + s.side * R.reach * s.jig * 2.2, L: s.depth };
+      s.bits = s.what.bits.map(([toy, x, y, size, turnBy, near]) => {
+        const d = D[near], z = grow(s.goal.L, d);
+        return { toy, d, turn: turnBy * Math.PI / 180, size: size * R.u / z, x: s.goal.x + (R.mid + x * R.u - s.goal.x) / z, h: -y * R.u / z };
+      }).sort((a, b) => a.d - b.d);
+      const top = Math.min(...s.bits.map(b => floorY(b.d) - b.h - 72 * b.size));
+      s.low = clamp(R.top + R.sheetH * .74 - top, 0, (R.h - R.base) * .5);
+      s.live0 = grow(s.goal.L, LIVE_D);
+      s.liveX = s.goal.x + (R.mid - s.goal.x) / s.live0;
+    } else {
+      const most = grow(NEAR, HERO_D), tall = Math.min(R.sheetH * .92, R.sheetW * .92 / s.what.ratio);
+      s.h = tall / most; s.w = s.h * s.what.ratio;
+      s.ox = R.mid + s.side * R.sheetW * .05;
+      if (s.kind === 'big') {
+        s.star = { x: s.ox, y: R.base - tall * .8, r: clamp(R.sheetH * .07, 15, 30) };
+        s.goal = { x: s.ox, L: NEAR + .1 };
+      } else {
+        const z = 1.78;
+        s.house = { x: s.ox - s.side * R.sheetW * .03, w: s.w * z * 1.12, h: s.h * z * 1.08 };
+        s.goal = { x: (grow(5.4, HERO_D) * s.ox - s.house.x) / (grow(5.4, HERO_D) - 1), L: 5.4 };
+      }
+    }
+  }
+  const heroShadow = () => { const z = grow(light.L, HERO_D); return { x: light.x + (show.ox - light.x) * z, w: show.w * z, h: show.h * z, z }; };
+
+  // ---------- Guessing ----------
+  function askGuess() {
+    const s = show, count = {};
+    s.what.bits.forEach(b => { count[b[0]] = (count[b[0]] || 0) + 1; });
+    const words = ['', '', 'two', 'three', 'four'];
+    const list = Object.keys(count).map(k => count[k] > 1 ? words[count[k]] + ' ' + TOYS[k].many : TOYS[k].one);
+    const text = list.length > 1 ? list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1] : list[0];
+    say(`Look! ${text[0].toUpperCase() + text.slice(1)}. What animal will their shadow make?`);
+    hintText.textContent = 'What will the shadow be?';
+    const options = shuffle([s.what, ...shuffle(SURPRISES.filter(o => o !== s.what)).slice(0, 2)]);
+    cardsEl.textContent = '';
+    options.forEach((o, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'card'; b.style.setProperty('--i', i);
+      b.setAttribute('aria-label', o.name);
+      b.innerHTML = surpriseSvg(o);
+      b.addEventListener('click', () => { wake(); guess(o); });
+      cardsEl.appendChild(b);
+    });
+    cardsEl.hidden = false;
+  }
+  function guess(o) {
+    if (show.kind !== 'surprise' || light.on) return;
+    show.guess = o;
+    guessEl.innerHTML = surpriseSvg(o);
+    guessEl.hidden = false;
+    lightsOn(`${an(o.name.toLowerCase()).replace(/^a/, 'A')}? Let's find out! Move the flashlight.`);
+  }
+  function lightsOn(words) {
+    if (light.on) return;
+    light.on = true;
+    cardsEl.hidden = true;
+    click();
+    idle();
+    if (show.kind === 'surprise') {
+      hintText.textContent = 'Move the flashlight and find the animal';
+      say(words || "Let's find out! Move the flashlight.");
+    } else {
+      hintText.textContent = 'Make the shadow reach the star';
+      setTimeout(sayGoal, 250);
+    }
+  }
+
+  // ---------- Is it there yet? ----------
+  // 0 = right on the spot, 1 = just close enough
+  function off() {
+    const s = show;
+    if (s.kind === 'surprise') return Math.hypot((light.x - s.goal.x) / Math.max(20, 26 * R.u), (light.L - s.goal.L) / .42);
+    const q = heroShadow();
+    if (s.kind === 'big') return Math.max((R.base - s.star.y) / q.h, Math.abs(q.x - s.star.x) / (q.w * .42));
+    return Math.max(q.h / s.house.h, Math.abs(q.x - s.house.x) / Math.max(1, (s.house.w - q.w) / 2 + s.house.w * .1));
+  }
+
+  function judge(dt) {
+    const s = show;
+    if (s.won || !light.on || s.t < .6) return;
+    const o = off();
+    // Right on the spot counts quickly. For a surprise, resting nearly there counts too.
+    s.inside = o <= 1 ? s.inside + dt * 5 : s.kind === 'surprise' && o < 1.9 ? s.inside + dt : 0;
+    if (s.kind === 'surprise' && !s.told && o < 3) { s.told = true; tone(660, 0, .2, .1); tone(880, .12, .3, .1); }
+    if (s.inside > .8) win();
+  }
+
+  function win() {
+    const s = show;
+    s.won = true; s.wonAt = s.t;
+    drag = null;
+    clearTimeout(idleT);
+    if (s.kind === 'surprise') aim(s.goal.x, s.goal.L);
+    else aim(light.x, light.L);
+    const wait = s.kind === 'surprise' ? 450 : 80;
+    setTimeout(() => {
+      if (show !== s) return;
+      s.alive = true; s.hop = 1;
+      const p = where();
+      sparkle(p.x, p.y, 34);
+      tada();
+      const n = low(s.what);
+      let words;
+      if (s.kind === 'surprise') {
+        const right = s.guess === s.what;
+        if (right) guessEl.classList.add('yes');
+        words = (right ? 'You guessed it! ' : 'Surprise! ') + `It's ${an(n)}!`;
+        nameEl.textContent = s.what.name + '!';
+        setTimeout(giggle, 500);
+      } else if (s.kind === 'big') {
+        words = `Roar! A giant ${n.replace('baby ', '')}!`;
+        nameEl.textContent = 'Giant ' + n.replace('baby ', '') + '!';
+        setTimeout(roar, 350);
+      } else {
+        words = `Teeny tiny ${n.replace('baby ', '')}! It fits in the house!`;
+        nameEl.textContent = 'Tiny ' + n.replace('baby ', '') + '!';
+        setTimeout(squeak, 350);
+      }
+      nameEl.hidden = false;
+      hintText.textContent = 'You did it!';
+      setTimeout(() => { if (show === s) say(words); }, 700);
+      setTimeout(() => { if (show === s) nextBtn.hidden = false; }, 1900);
+    }, wait);
+  }
+
+  // The middle of the thing on the sheet
+  function where() {
+    if (show.kind === 'surprise') {
+      const z = grow(light.L, LIVE_D);
+      return { x: light.x + (show.liveX - light.x) * z, y: R.base - 95 * R.u * z / show.live0 };
+    }
+    const q = heroShadow();
+    return { x: q.x, y: R.base - q.h / 2 };
+  }
+
+  nextBtn.addEventListener('click', () => { wake(); goNext(); });
+  function goNext() { if (show.won && !nextBtn.hidden) { tone(600, 0, .15, .12, 'sine', 900); newShow(); } }
+
+  // ---------- Fingers ----------
+  // On the floor the flashlight comes to the finger. On the sheet it moves along with the finger,
+  // so touching a shadow doesn't throw the light around.
+  let drag = null;
+  const toL = y => (y - R.lamp * .9 - R.base) / R.k;
+  cv.addEventListener('pointerdown', e => {
+    if (e.button || drag || !show) return;
+    e.preventDefault();
+    wake();
+    idle();
+    if (!light.on) { lightsOn(); return; }
+    const onFloor = e.clientY > R.base;
+    if (show.alive) {
+      const p = where();
+      if (!onFloor || Math.hypot(e.clientX - p.x, e.clientY - p.y) < 40) { greet(); }
+    } else if (!onFloor) { show.wob = 1; giggle(500); }
+    if (show.won && !show.alive) return;
+    drag = { id: e.pointerId, onFloor, dx: light.tx - e.clientX, dy: light.tL * R.k - e.clientY };
+    try { cv.setPointerCapture(e.pointerId); } catch {}
+    if (onFloor) aim(e.clientX, toL(e.clientY));
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!drag || drag.id !== e.pointerId) return;
+    if (drag.onFloor) aim(e.clientX, toL(e.clientY));
+    else aim(e.clientX + drag.dx, (e.clientY + drag.dy) / R.k);
+    if (!show.won) idle();
+  });
+  const drop = e => { if (drag && drag.id === e.pointerId) drag = null; };
+  addEventListener('pointerup', drop);
+  addEventListener('pointercancel', drop);
+  addEventListener('blur', () => { drag = null; });
+
+  function greet() {
+    show.hop = 1;
+    if (show.kind === 'big') roar(); else if (show.kind === 'small') squeak(); else giggle(760 + Math.random() * 300);
+    say(nameEl.textContent);
+  }
+
+  // Keys: arrows move the light, any other key moves it a bit toward the answer.
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || !show) return;
+    if (['Tab', 'Shift', 'Escape'].includes(e.key) || /^F\d+$/.test(e.key)) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('button, a')) return;
+    e.preventDefault();
+    wake();
+    const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!light.on) {
+      if (e.repeat) return;
+      const cards = cardsEl.children;
+      if (!cardsEl.hidden && cards.length) (cards[+e.key - 1] || pick([...cards])).click();
+      else lightsOn();
+      return;
+    }
+    if (arrow) { if (!show.won || show.alive) aim(light.tx + arrow[0] * R.w * .025, light.tL + arrow[1] * .22); if (!show.won) idle(); return; }
+    if (e.repeat) return;
+    if (show.won) { goNext(); return; }
+    idle();
+    const g = show.goal;
+    aim(light.tx + clamp(g.x - light.tx, -R.reach * .28, R.reach * .28), light.tL + clamp(g.L - light.tL, -.6, .6));
+  });
+
+  // ---------- A little help ----------
+  let idleT = 0;
+  function idle() {
+    clearTimeout(idleT);
+    idleT = setTimeout(() => {
+      if (!document.hidden && show && !show.won) {
+        if (!light.on) say(show.kind === 'surprise' ? 'What do you think it will be?' : 'Tap the flashlight!');
+        else if (show.kind === 'surprise') { say('Move the flashlight to the glowing star!'); }
+        else sayGoal();
+      }
+      idle();
+    }, 11000);
+  }
+
+  // ---------- Drawing ----------
+  let bits = [];
+  function sparkle(x, y, n) {
+    if (calm) return;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.28, v = 90 + Math.random() * 260;
+      bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 90, r: 5 + Math.random() * 9, life: 1, spin: Math.random() * 6, col: pick(['#ffe14d', '#ff8fab', '#7fd9ff', '#a5ec8c', '#fff']) });
+    }
+  }
+  function star(x, y, r, rot = 0) {
+    c.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = rot - Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * .52 : r;
+      c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q);
+    }
+    c.closePath();
+  }
+  function inkLine(w = 4) { c.lineWidth = w; c.lineJoin = c.lineCap = 'round'; c.strokeStyle = '#2d2440'; c.stroke(); }
+  // Draw a picture standing on (x, y), `w` wide, hopping and wobbling
+  function stand(img, x, y, w, h, hop = 0, tilt = 0) {
+    const up = Math.sin(hop * Math.PI) * h * .1, sq = 1 + Math.sin(hop * Math.PI * 2) * .06;
+    c.save();
+    c.translate(x, y - up); c.rotate(tilt); c.scale(2 - sq, sq);
+    c.drawImage(img, -w / 2, -h, w, h);
+    c.restore();
+  }
+
+  function drawSheet(t) {
+    const s = show, g = light.glow;
+    c.save();
+    c.beginPath(); c.rect(R.left, R.top, R.sheetW, R.sheetH); c.clip();
+    c.fillStyle = '#655c9c'; c.fillRect(R.left, R.top, R.sheetW, R.sheetH);
+    if (g > 0) { // the round pool of light, wider when the flashlight is further away
+      const r = R.sheetH * (.62 + .13 * light.L), y = R.base - R.sheetH * .42;
+      const gr = c.createRadialGradient(light.x, y, r * .1, light.x, y, r);
+      gr.addColorStop(0, '#fffbe6'); gr.addColorStop(.6, '#ffeeb0'); gr.addColorStop(.85, '#f6d98c'); gr.addColorStop(1, 'rgba(246,217,140,0)');
+      c.globalAlpha = g; c.fillStyle = gr; c.fillRect(R.left, R.top, R.sheetW, R.sheetH); c.globalAlpha = 1;
+    }
+    if (s.kind === 'small') drawHouse(s.house);
+    if (g > 0) {
+      c.globalAlpha = g;
+      const wob = Math.sin(s.wob * 18) * s.wob * .07;
+      const bob = calm ? 0 : Math.sin(t * 5) * .03;
+      if (s.kind === 'surprise') {
+        if (s.alive) {
+          const z = grow(light.L, LIVE_D) / s.live0, p = pics['surprise:' + s.what.id], x = where().x;
+          stand(p.color, x, R.base + 10 * R.u * z, 330 * R.u * z, 235 * R.u * z, s.hop, bob);
+        } else for (const b of s.bits) {
+          const z = grow(light.L, b.d), px = 200 * b.size * z;
+          c.save();
+          c.translate(light.x + (b.x - light.x) * z, R.base - b.h * z); c.rotate(b.turn + wob);
+          c.drawImage(pics['toy:' + b.toy].shade, -px / 2, -px / 2, px, px);
+          c.restore();
+        }
+      } else {
+        const q = heroShadow(), p = pics['friend:' + s.what.id];
+        stand(s.alive ? p.color : p.shade, q.x, R.base, q.w, q.h, s.hop, s.alive ? bob : wob);
+      }
+      c.globalAlpha = 1;
+    }
+    if (s.kind === 'big') {
+      const k = s.star, big = s.alive ? 1.5 : 1 + (calm ? 0 : Math.sin(t * 4) * .1), y = s.alive ? Math.max(R.top + k.r * 1.8, k.y - k.r) : k.y;
+      c.shadowColor = '#ffd84d'; c.shadowBlur = 22;
+      star(k.x, y, k.r * big, s.alive && !calm ? t * 1.5 : 0); c.fillStyle = s.alive ? '#ffe14d' : '#ffc22e'; c.fill();
+      c.shadowBlur = 0; inkLine(3.5);
+    }
+    // soft folds in the cloth
+    c.globalAlpha = .06; c.fillStyle = '#2d2440';
+    for (let i = 1; i < 6; i++) c.fillRect(R.left + R.sheetW * i / 6, R.top, 3, R.sheetH);
+    c.globalAlpha = 1;
+    c.restore();
+  }
+
+  function drawHouse(h) {
+    const x = h.x - h.w / 2, y = R.base - h.h, pad = Math.max(10, h.w * .09), roof = Math.max(18, h.h * .34);
+    c.beginPath(); c.rect(x - pad, y - pad, h.w + pad * 2, h.h + pad + 5); c.fillStyle = '#ff9d8a'; c.fill(); inkLine();
+    c.beginPath(); c.moveTo(x - pad * 2.3, y - pad); c.lineTo(h.x, y - pad - roof); c.lineTo(x + h.w + pad * 2.3, y - pad); c.closePath();
+    c.fillStyle = '#6fb8f2'; c.fill(); inkLine();
+    c.beginPath(); c.moveTo(x, R.base + 5); c.lineTo(x, y + 12); c.quadraticCurveTo(x, y, x + 12, y); c.lineTo(x + h.w - 12, y); c.quadraticCurveTo(x + h.w, y, x + h.w, y + 12); c.lineTo(x + h.w, R.base + 5); c.closePath();
+    c.fillStyle = '#fffbe6'; c.fill(); inkLine();
+  }
+
+  function drawRoom() {
+    // back wall and floor
+    c.fillStyle = '#2b2350'; c.fillRect(0, 0, R.w, R.h);
+    const f = c.createLinearGradient(0, R.base, 0, R.h);
+    f.addColorStop(0, '#8a5a4a'); f.addColorStop(1, '#5d3a43');
+    c.fillStyle = f; c.fillRect(0, R.base, R.w, R.h - R.base);
+    c.strokeStyle = 'rgba(45,36,64,.28)'; c.lineWidth = 3; c.beginPath();
+    for (let i = -8; i <= 8; i++) { c.moveTo(R.mid + i * R.w * .1, R.base); c.lineTo(R.mid + i * R.w * .16, R.h); }
+    c.stroke();
+  }
+  function drawCurtains() {
+    const w = R.side + 8;
+    for (const side of [0, 1]) {
+      c.save();
+      if (side) { c.translate(R.w, 0); c.scale(-1, 1); }
+      c.beginPath(); c.moveTo(0, R.top - 14); c.lineTo(w * 1.5, R.top - 14);
+      c.quadraticCurveTo(w * 1.35, R.top + R.sheetH * .5, w * .8, R.top + R.sheetH * .66);
+      c.quadraticCurveTo(w * 1.1, R.base, w * 1.05, R.base + 14); c.lineTo(0, R.base + 14); c.closePath();
+      c.fillStyle = '#d8435f'; c.fill(); inkLine();
+      c.beginPath(); c.moveTo(w * .45, R.top - 8); c.quadraticCurveTo(w * .5, R.top + R.sheetH * .4, w * .28, R.top + R.sheetH * .64);
+      c.moveTo(w * .95, R.top - 8); c.quadraticCurveTo(w * .9, R.top + R.sheetH * .4, w * .55, R.top + R.sheetH * .64);
+      c.strokeStyle = '#a82a45'; c.lineWidth = 4; c.stroke();
+      c.beginPath(); c.moveTo(0, R.top + R.sheetH * .67); c.lineTo(w * .82, R.top + R.sheetH * .66); c.strokeStyle = '#ffd43b'; c.lineWidth = 9; c.stroke();
+      c.restore();
+    }
+    // scalloped top
+    const n = Math.max(5, Math.round(R.w / 110)), sw = R.w / n;
+    c.beginPath(); c.moveTo(0, R.top - 16);
+    c.lineTo(0, R.top - 4);
+    for (let i = 0; i < n; i++) c.quadraticCurveTo(sw * (i + .5), R.top + 24, sw * (i + 1), R.top - 4);
+    c.lineTo(R.w, R.top - 16); c.closePath(); c.fillStyle = '#ef5a76'; c.fill(); inkLine();
+  }
+
+  function drawToys(t) {
+    const s = show, g = light.glow, lensY = floorY(light.L);
+    if (g > 0) { // the beam across the floor
+      const r = Math.min(R.sheetW * .5, R.sheetH * (.4 + .1 * light.L));
+      const b = c.createLinearGradient(0, lensY, 0, R.base);
+      b.addColorStop(0, 'rgba(255,240,170,.62)'); b.addColorStop(1, 'rgba(255,240,170,.2)');
+      c.globalAlpha = g; c.fillStyle = b; c.beginPath();
+      c.moveTo(light.x - R.lamp * .42, lensY); c.lineTo(light.x - r, R.base); c.lineTo(light.x + r, R.base); c.lineTo(light.x + R.lamp * .42, lensY);
+      c.closePath(); c.fill(); c.globalAlpha = 1;
+    }
+    if (s.kind === 'surprise') {
+      // Once the animal is awake the toys fade away, so they don't hide its face
+      c.save(); c.globalAlpha = s.toys; c.translate(0, s.low * (1 - g)); // lower while the guess cards are up
+      for (const b of s.bits) {
+        const y = floorY(b.d);
+        // a thin clear stick holds each toy up
+        c.beginPath(); c.moveTo(b.x, y); c.lineTo(b.x, y - b.h); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 4; c.lineCap = 'round'; c.stroke();
+        c.beginPath(); c.ellipse(b.x, y, 13, 5, 0, 0, 7); c.fillStyle = 'rgba(45,36,64,.45)'; c.fill();
+      }
+      for (const b of s.bits) {
+        const px = 200 * b.size;
+        c.save(); c.translate(b.x, floorY(b.d) - b.h); c.rotate(b.turn);
+        c.drawImage(pics['toy:' + b.toy].color, -px / 2, -px / 2, px, px);
+        c.restore();
+      }
+      c.restore();
+      // The spot to aim for shows up when it takes a while
+      if (light.on && !s.won && s.help > 0) {
+        const y = floorY(s.goal.L), a = Math.min(1, s.help) * (.75 + (calm ? 0 : Math.sin(t * 5) * .25));
+        c.save(); c.globalAlpha = a; c.translate(s.goal.x, y); c.scale(1, .62);
+        star(0, 0, R.lamp * .62, 0); c.fillStyle = '#ffe14d'; c.shadowColor = '#fff'; c.shadowBlur = 20; c.fill(); c.shadowBlur = 0; inkLine(3); c.restore();
+      }
+    } else {
+      const y = floorY(HERO_D), p = pics['friend:' + s.what.id];
+      if (g > 0) { // the shadow stretches over the floor to the sheet
+        const q = heroShadow();
+        c.globalAlpha = .4 * g; c.fillStyle = SHADE; c.beginPath();
+        c.moveTo(s.ox - s.w * .36, y); c.lineTo(Math.max(R.left, q.x - q.w * .36), R.base); c.lineTo(Math.min(R.right, q.x + q.w * .36), R.base); c.lineTo(s.ox + s.w * .36, y);
+        c.closePath(); c.fill(); c.globalAlpha = 1;
+      }
+      // a little round stand
+      c.beginPath(); c.ellipse(s.ox, y + 2, s.w * .56, Math.max(7, R.k * .24), 0, 0, 7); c.fillStyle = '#ffcf4a'; c.fill(); inkLine(3);
+      stand(p.color, s.ox, y + 3, s.w, s.h, s.hop);
+    }
+  }
+
+  function drawLamp(t) {
+    const w = R.lamp, y = floorY(light.L), aimX = show.kind === 'surprise' ? R.mid : show.ox;
+    const wig = !light.on && !calm ? Math.sin(t * 6) * .07 * (Math.sin(t * 1.4) > 0 ? 1 : 0) : 0;
+    c.save();
+    c.translate(light.x, y); c.rotate(clamp((aimX - light.x) / R.w, -.3, .3) * .7 + wig);
+    if (light.glow > 0) {
+      const gr = c.createRadialGradient(0, 0, 2, 0, 0, w * .95);
+      gr.addColorStop(0, 'rgba(255,252,220,' + .95 * light.glow + ')'); gr.addColorStop(1, 'rgba(255,240,150,0)');
+      c.fillStyle = gr; c.fillRect(-w, -w, w * 2, w * 2);
+    }
+    // handle, neck, head, lens
+    c.beginPath(); c.roundRect(-w * .27, w * .5, w * .54, w * 1.7, w * .16); c.fillStyle = '#4cb8f0'; c.fill(); inkLine();
+    c.beginPath(); c.moveTo(-w * .27, w * 1.45); c.lineTo(w * .27, w * 1.45); c.moveTo(-w * .27, w * 1.68); c.lineTo(w * .27, w * 1.68); c.strokeStyle = '#1f7fb5'; c.lineWidth = 5; c.stroke();
+    c.beginPath(); c.moveTo(-w * .5, w * .08); c.lineTo(w * .5, w * .08); c.lineTo(w * .29, w * .62); c.lineTo(-w * .29, w * .62); c.closePath(); c.fillStyle = '#ff6f9f'; c.fill(); inkLine();
+    c.beginPath(); c.ellipse(0, w * .06, w * .5, w * .15, 0, 0, 7); c.fillStyle = light.on ? '#fffbd6' : '#8d86b0'; c.fill(); inkLine();
+    c.beginPath(); c.arc(0, w * 1.02, w * .15, 0, 7); c.fillStyle = light.on ? '#a5ec5c' : '#ffd43b'; c.fill(); inkLine(3);
+    c.restore();
+  }
+
+  let lastT = 0, hum = 0, heard = 0;
+  function frame(ms) {
+    requestAnimationFrame(frame);
+    const t = ms / 1000, dt = Math.min(.05, t - lastT || 0);
+    lastT = t;
+    step(dt);
+    draw(t);
+  }
+  function step(dt) {
+    const s = show, ease = 1 - Math.exp(-dt * 11);
+    s.t += dt;
+    const bx = light.x, bL = light.L;
+    light.x += (light.tx - light.x) * ease;
+    light.L += (light.tL - light.L) * ease;
+    light.glow = clamp(light.glow + (light.on ? dt * 6 : -dt * 6), 0, 1);
+    s.hop = Math.max(0, s.hop - dt * 1.6);
+    if (s.alive) s.toys = Math.max(0, s.toys - dt * 2.5);
+    s.wob = Math.max(0, s.wob - dt * 1.6);
+    if (s.kind === 'surprise' && light.on && !s.won) s.lit = (s.lit || 0) + dt, s.help = clamp((s.lit - 9) / 1.5, 0, 1);
+    // Soft notes while the light moves: big shadows sound low, small ones high; for a surprise
+    // they climb as the shadows come together.
+    hum += Math.abs(light.x - bx) / R.w * 9 + Math.abs(light.L - bL) * 1.7;
+    heard += dt;
+    if (hum > .55 && heard > .11) {
+      hum = 0; heard = 0;
+      if (light.on && !s.won) {
+        const scale = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+        const n = s.kind === 'surprise' ? 10 - Math.min(10, off() * .9) : (light.L - NEAR) / (FAR - NEAR) * 10;
+        tone(262 * 2 ** (scale[Math.round(clamp(n, 0, 10))] / 12), 0, .22, .05, 'triangle');
+      }
+    }
+    judge(dt);
+    for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 320 * dt; b.life -= dt * .8; b.spin += dt * 4; }
+    bits = bits.filter(b => b.life > 0);
+  }
+  function draw(t) {
+    drawRoom();
+    drawSheet(t);
+    drawCurtains();
+    drawToys(t);
+    const dark = 1 - light.glow;
+    if (dark > 0) { c.fillStyle = `rgba(24,17,54,${.34 * dark})`; c.fillRect(0, 0, R.w, R.h); }
+    drawLamp(t);
+    for (const b of bits) { c.globalAlpha = Math.min(1, b.life * 1.6); star(b.x, b.y, b.r, b.spin); c.fillStyle = b.col; c.fill(); }
+    c.globalAlpha = 1;
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+  addEventListener('resize', layout);
+  layout();
+  paintAll().then(() => {
+    newShow();
+    requestAnimationFrame(frame);
+  });
+  window.__theater = { SURPRISES, light, off, aim, get show() { return show; }, play(kind, id) { turn = { big: 4, surprise: 5, small: 6 }[kind]; const all = kind === 'surprise' ? SURPRISES : FRIENDS; decks[kind] = [all.find(a => a.id === id)]; newShow(); } };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>

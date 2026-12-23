@@ -1,0 +1,38 @@
+{
+  "name": "Shadow Theater",
+  "short_name": "Shadow Theater",
+  "description": "Move the flashlight. Shadows grow, shrink and turn into surprise animals!",
+  "id": "/theater/",
+  "start_url": "/theater/",
+  "scope": "/theater/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#2b2350",
+  "theme_color": "#2b2350",
+  "icons": [
+    {
+      "src": "/theater/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/theater/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/theater/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/theater/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
