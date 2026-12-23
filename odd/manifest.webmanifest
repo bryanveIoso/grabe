@@ -1,0 +1,38 @@
+{
+  "name": "Odd One Out",
+  "short_name": "Odd One Out",
+  "description": "Three things belong together and one doesn't. Tap the odd one out and watch why.",
+  "id": "/odd/",
+  "start_url": "/odd/",
+  "scope": "/odd/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#e3d2fa",
+  "theme_color": "#e3d2fa",
+  "icons": [
+    {
+      "src": "/odd/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/odd/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/odd/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/odd/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
