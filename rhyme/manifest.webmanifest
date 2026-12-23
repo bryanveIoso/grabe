@@ -1,0 +1,38 @@
+{
+  "name": "Rhyme Boat",
+  "short_name": "Rhyme Boat",
+  "description": "Load the boat with things that rhyme: the boat is called Cat, so in go the hat, the bat and the rat, and the voice says every word.",
+  "id": "/rhyme/",
+  "start_url": "/rhyme/",
+  "scope": "/rhyme/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#bfe7fb",
+  "theme_color": "#bfe7fb",
+  "icons": [
+    {
+      "src": "/rhyme/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/rhyme/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/rhyme/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/rhyme/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
