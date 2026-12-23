@@ -959,8 +959,14 @@ function drawCat(){
   // what joins the parts together
   ctx.lineCap = 'round';
   var y = L.floor - L.r * 1.15, lastI = segs[round.at].filled ? round.at : round.at - 1;
-  if (!curl) for (var c = 0; c <= lastI; c++) path2([c ? at(segX(c - 1)) : at(L.x0), y - hop(c - 1), at(segX(c)), y - hop(c)], L.r * 0.62, INK);
-  if (!curl) for (c = 0; c <= lastI; c++) path2([c ? at(segX(c - 1)) : at(L.x0), y - hop(c - 1), at(segX(c)), y - hop(c)], L.r * 0.4, col[1]);
+  // the joints follow each part, so the caterpillar bends when one jumps and lifts off when all do
+  function joint(i){
+    var o = i < 0 ? head : segs[i], p = pose(o.pmove || o.move, o.act), k = i < 0 ? L.hr * 0.92 / 60 : L.r / 50, up = o.act < 0 ? 0 : p.dy * k;
+    return [at(i < 0 ? L.x0 : segX(i)) + (o.act < 0 ? 0 : p.dx * k), y - hop(i) + up];
+  }
+  if (!curl) [[0.62, INK], [0.4, col[1]]].forEach(function(st){
+    for (var c = 0; c <= lastI; c++) path2(joint(c - 1).concat(joint(c)), L.r * st[0], st[1]);
+  });
   for (var i = segs.length - 1; i >= 0; i--){
     var s = segs[i], x = at(segX(i));
     if (x < -L.u || x > W + L.u) continue;
