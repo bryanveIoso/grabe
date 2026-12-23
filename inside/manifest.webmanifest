@@ -1,0 +1,38 @@
+{
+  "name": "What's Inside?",
+  "short_name": "What's Inside?",
+  "description": "Guess what is hiding inside, then open it and find out.",
+  "id": "/inside/",
+  "start_url": "/inside/",
+  "scope": "/inside/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffeec9",
+  "theme_color": "#ffeec9",
+  "icons": [
+    {
+      "src": "/inside/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/inside/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/inside/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/inside/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
