@@ -1,7 +1,7 @@
 {
   "name": "Spin a Dino",
   "short_name": "Spin a Dino",
-  "description": "Spin ten baby dinosaurs in 3D and hear fun facts.",
+  "description": "Spin twenty baby dinosaurs in 3D and hear fun facts.",
   "id": "/spin/",
   "start_url": "/spin/",
   "scope": "/spin/",
