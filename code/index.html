@@ -1,0 +1,867 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- no-zoom: stops pinch, double-tap and ctrl/wheel zoom, iOS Safari included. Keep this block in every game page. -->
+<style>html{touch-action:pan-x pan-y}</style>
+<script>
+(function(){
+  function stop(e){ if (e.cancelable) e.preventDefault(); }
+  ['gesturestart','gesturechange','gestureend','dblclick'].forEach(function(t){ document.addEventListener(t, stop, {passive:false}); });
+  document.addEventListener('touchmove', function(e){ if (e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) stop(e); }, {passive:false});
+  document.addEventListener('wheel', function(e){ if (e.ctrlKey) stop(e); }, {passive:false});
+  document.addEventListener('keydown', function(e){ if ((e.ctrlKey || e.metaKey) && /^[=+\-_0]$/.test(e.key)) stop(e); });
+})();
+</script>
+<title>Tell the Turtle · A first coding game</title>
+<meta name="description" content="A first coding game for little ones: line up the arrows, press go and watch the turtle follow them to its strawberry.">
+<meta name="theme-color" content="#cfeebf">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%233fae5a'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%23267a3c'%3ET%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/code/apple-touch-icon.png">
+<link rel="manifest" href="/code/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Tell the Turtle">
+<meta name="application-name" content="Tell the Turtle">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/code/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/code/">
+<meta property="og:title" content="Tell the Turtle · A first coding game">
+<meta property="og:description" content="A first coding game for little ones: line up the arrows, press go and watch the turtle follow them to its strawberry.">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* Tell the Turtle: a first coding game. Line up arrows, press the green button, and the turtle does
+   exactly what the arrows say. If it bumps into something or stops too soon, it goes back to the start
+   and the arrows stay, so one can be swapped and tried again. The walks grow from two steps to seven. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #cfeebf;
+  --rim: #3fae5a;
+  --rim-dark: #267a3c;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--bg);
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.stage {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 6px;
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 10px;
+}
+
+/* Top bar (same as the other games) */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+/* A bubble per strawberry, gold once it is eaten; five make a picnic */
+.found { display: flex; gap: 6px; }
+.found b {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  background: #fff; box-shadow: inset 0 0 0 2.5px color-mix(in srgb, var(--rim) 55%, transparent);
+}
+.found b svg { width: 27px; height: 27px; }
+.found b:not(.got) svg { filter: grayscale(1); opacity: .28; }
+.found b.got { background: #fff7c2; box-shadow: inset 0 0 0 2.5px #ffc94d; animation: got .5s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes got { from { transform: scale(.3); } }
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+@media (max-width: 940px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+}
+@media (max-width: 760px) { .hint .say { display: none; } }
+@media (max-width: 480px) {
+  .hint > i { display: none; }
+  .hint { padding: 6px; }
+  .found { gap: 3px; }
+  .found b { width: 26px; height: 26px; }
+  .found b svg { width: 20px; height: 20px; }
+  .controls { gap: 5px; }
+  .top { gap: 6px; }
+}
+[hidden] { display: none !important; }
+
+/* The garden on one side, the arrows on the other. On upright screens the arrows go underneath. */
+body { background: radial-gradient(circle at 8% 96%, #b9e4a6 0 24vmin, transparent 24.2vmin), radial-gradient(circle at 96% 14%, #def5d2 0 20vmin, transparent 20.2vmin), var(--bg); }
+.play { min-height: 0; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+#world { width: 100%; height: 100%; min-height: 0; display: block; touch-action: none; transition: opacity .3s; }
+.swap #world, .swap .strip { opacity: 0; }
+.panel {
+  --b: min(14.2svh, 9.4vw, 132px); --c: min(11.2svh, 7.4vw, 92px); --g: min(1.6svh, 12px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--g) * 1.6);
+}
+.strip {
+  display: grid; grid-template-columns: repeat(var(--wide), var(--c)); gap: 6px; padding: 8px;
+  border-radius: calc(var(--c) * .3); background: var(--face); box-shadow: 0 4px 0 #a9d497; transition: opacity .3s;
+}
+.slot {
+  position: relative; width: var(--c); height: var(--c); padding: 0; border: 0; border-radius: 24%;
+  background: #eef3e8; box-shadow: inset 0 0 0 3px #d3dfc8; touch-action: none; cursor: pointer;
+}
+.slot.next { box-shadow: inset 0 0 0 4px #ffc94d; background: #fff8dc; }
+.slot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.slot.full { background: var(--k); box-shadow: inset 0 -5px 0 var(--kd); animation: drop .3s cubic-bezier(.3, 1.6, .5, 1); }
+.slot.on { transform: scale(1.16); z-index: 2; box-shadow: inset 0 -5px 0 var(--kd), 0 0 0 5px #ffd43b; }
+.slot.past { opacity: .5; }
+.slot.oops { box-shadow: inset 0 -5px 0 var(--kd), 0 0 0 5px #ff4d4d; animation: wig .5s ease 3; z-index: 2; }
+@keyframes drop { from { transform: scale(.3); } }
+@keyframes wig { 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
+
+.pad { display: grid; grid-template-columns: repeat(3, var(--b)); grid-auto-rows: var(--b); gap: var(--g); }
+.key {
+  position: relative; padding: 0; border: 0; border-radius: 26%; background: var(--k); touch-action: none; cursor: pointer;
+  box-shadow: 0 calc(var(--b) * .07) 0 var(--kd); transition: transform .1s, opacity .2s;
+}
+.key svg { display: block; width: 100%; height: 100%; }
+.key:active, .key.down { transform: translateY(calc(var(--b) * .05)) scale(.96); }
+.right { --k: #ff9a2e; --kd: #cc6d0c; }
+.left { --k: #a07cf0; --kd: #7350c9; }
+.up { --k: #3f9fea; --kd: #2272b4; }
+.down-key { --k: #ff6b9a; --kd: #cf3f70; }
+.key.up { grid-area: 1 / 2; } .key.left { grid-area: 2 / 1; } .key.right { grid-area: 2 / 3; } .key.down-key { grid-area: 3 / 2; }
+#go { grid-area: 2 / 2; border-radius: 50%; --k: #37b24d; --kd: #22803a; }
+#undo { grid-area: 3 / 1; place-self: center; width: 72%; height: 72%; --k: var(--face); --kd: #a9d497; }
+#go.ready { animation: ready .8s ease-in-out infinite alternate; }
+@keyframes ready { to { transform: scale(1.09); box-shadow: 0 calc(var(--b) * .07) 0 var(--kd), 0 0 0 8px #ffffffa0; } }
+.busy .key { opacity: .45; }
+.busy #go { opacity: 1; animation: none; }
+.key.show { animation: ready .45s ease-in-out infinite alternate; }
+
+@media (orientation: portrait) {
+  .play { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 8px; }
+  .panel { --b: min(19vw, 10svh, 132px); --c: min(calc((100vw - 48px - var(--n) * 6px) / var(--n)), 8.6svh, 84px); --g: min(1.2svh, 12px); }
+  .strip { grid-template-columns: repeat(var(--all), var(--c)); }
+}
+
+.ghost { position: fixed; z-index: 8; pointer-events: none; width: 84px; height: 84px; margin: -60px 0 0 -42px; border-radius: 26%; background: var(--k); box-shadow: 0 8px 14px rgba(45, 36, 64, .3); }
+#hand { position: fixed; z-index: 8; left: 0; top: 0; pointer-events: none; opacity: 0; transition: opacity .3s; font: 58px/1 var(--font-emoji); }
+#hand.on { opacity: 1; animation: poke .8s ease-in-out infinite alternate; }
+@keyframes poke { to { margin-top: 14px; } }
+
+/* The garden changes colours from round to round */
+#world { --t1: #a5dc86; --t2: #93d073; --fence: #b9793f; --fence2: #8f5626; }
+#world[data-look="sand"] { --t1: #ffe5a8; --t2: #fbd98c; --fence: #e58a62; --fence2: #b8603b; }
+#world[data-look="moon"] { --t1: #aab4ee; --t2: #98a3e4; --fence: #6a5fae; --fence2: #4b4189; }
+#berry, #home { transform-box: fill-box; transform-origin: center; }
+.pulse { animation: pulse .9s ease-in-out infinite alternate; }
+@keyframes pulse { to { transform: scale(1.1) rotate(4deg); } }
+.walk .paw { animation: paddle .2s ease-in-out infinite alternate; }
+@keyframes paddle { from { transform: rotate(-16deg); } to { transform: rotate(20deg); } }
+.jig { animation: jig .6s ease; }
+@keyframes jig { 25% { transform: rotate(-12deg) scale(1.15); } 60% { transform: rotate(10deg) scale(1.08); } }
+.dance { animation: dance .5s ease-in-out infinite alternate; }
+@keyframes dance { from { transform: rotate(-16deg) scale(1.05); } to { transform: rotate(16deg) scale(1.2); } }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+@media (prefers-reduced-motion: reduce) {
+  .pulse, .dance, .walk .paw, #go.ready, .slot, .found b, #hand.on, .key.show { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></i><span class="say" id="hintText">Line up arrows, then press go!</span><span class="found" id="found" aria-hidden="true"></span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="sizeBtn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="4" cy="16" r="3"/><circle cx="11" cy="12" r="3.6"/><circle cx="19" cy="7" r="4.2"/></svg>
+        <span>Short walk</span>
+      </button>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+  <main class="play">
+    <svg id="world" role="img" aria-label="A garden with a turtle and a strawberry"></svg>
+    <div class="panel">
+      <div class="strip" id="strip" role="group" aria-label="Your arrows. Tap one to take it out."></div>
+      <div class="pad" id="pad">
+        <button class="key up" type="button" data-d="up" aria-label="Up"></button>
+        <button class="key left" type="button" data-d="left" aria-label="Left"></button>
+        <button class="key" id="go" type="button" aria-label="Go"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M38 27 73 50 38 73z" fill="#fff" stroke="#fff" stroke-width="11" stroke-linejoin="round"/></svg></button>
+        <button class="key right" type="button" data-d="right" aria-label="Right"></button>
+        <button class="key down-key" type="button" data-d="down" aria-label="Down"></button>
+        <button class="key" id="undo" type="button" aria-label="Take out the last arrow"><svg viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke="#5c5a74" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><path d="M38 24 20 42l18 18"/><path d="M22 42h36a18 18 0 0 1 0 36H42"/></svg></button>
+      </div>
+    </div>
+  </main>
+  <p class="sr" id="live" aria-live="polite"></p>
+</div>
+<div id="hand" aria-hidden="true">👆</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- Pictures: everything is drawn around 0,0 on a 100 wide square ----------
+  const INK = '#2d2440';
+  const S = `stroke="${INK}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"`;
+  const L = `fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"`;
+  const face = (x, y, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})"><circle cx="-9" r="3.6" fill="${INK}"/><circle cx="9" r="3.6" fill="${INK}"/><circle cx="-7.8" cy="-1.3" r="1.2" fill="#fff"/><circle cx="10.2" cy="-1.3" r="1.2" fill="#fff"/><ellipse cx="-16" cy="6" rx="4" ry="2.6" fill="#ff8fab" opacity=".8"/><ellipse cx="16" cy="6" rx="4" ry="2.6" fill="#ff8fab" opacity=".8"/><path ${L} d="M-4 5q4 4 8 0"/></g>`;
+  // The turtle from above, looking right, so it can turn to face the way its arrow points.
+  const paw = (x, y, r, w = 17) => `<g transform="translate(${x} ${y}) rotate(${r})"><ellipse class="paw" ${S} fill="#46b996" cx="${w * .55}" rx="${w}" ry="8"/></g>`;
+  const TURTLE = `<path ${S} fill="#5fd3b0" d="M-32-6-46 0-32 6z"/>${paw(14, -22, -62)}${paw(14, 22, 62)}${paw(-20, -20, -128, 13)}${paw(-20, 20, 128, 13)}
+    <circle ${S} fill="#5fd3b0" cx="33" r="17"/><ellipse ${S} fill="#ff9f43" cx="-5" rx="31" ry="28"/>
+    <path ${S} stroke-width="3" fill="#ffd43b" d="M-16-12H4L13 0 4 12H-16L-24 0z"/><path ${L} d="M-16-12-22-23M4-12 11-23M13 0H25M4 12 11 23M-16 12-22 23M-24 0H-36"/>
+    <g fill="${INK}"><ellipse cx="37" cy="-8" rx="3.6" ry="4.2"/><ellipse cx="37" cy="8" rx="3.6" ry="4.2"/></g><g fill="#fff"><circle cx="38.300" cy="-9.300" r="1.500"/><circle cx="38.300" cy="6.700" r="1.500"/></g>
+    <g fill="#ff8fab"><circle cx="29" cy="-11.500" r="2.800"/><circle cx="29" cy="11.500" r="2.800"/></g><path ${L} stroke-width="2.600" d="M43-4q4 4 0 8"/>`;
+  const BERRY = `<path ${S} fill="#ff4d5e" d="M0 40C-24 30-38 4-32-12-26-26-8-24 0-18 8-24 26-26 32-12 38 4 24 30 0 40z"/><path ${S} fill="#58b86a" d="M0-18C-10-8-20-10-26-18-18-22-12-26-6-26L-4-38H4L6-26C12-26 18-22 26-18 20-10 10-8 0-18z"/><g fill="#ffe28a"><ellipse cx="-22" cy="0" rx="2" ry="3"/><ellipse cx="22" cy="0" rx="2" ry="3"/><ellipse cx="-11" cy="23" rx="2" ry="3"/><ellipse cx="11" cy="23" rx="2" ry="3"/><ellipse cx="0" cy="31" rx="2" ry="3"/></g>${face(0, 7, .95)}`;
+  // Things in the way. Bumping into one is funny, never a mistake.
+  const BLOCKS = [
+    { hi: 'Bonk! A rock!', art: `<path ${S} fill="#c3bfd3" d="M-40 30C-46 4-30-24-8-26 14-36 42-14 42 30z"/><path ${L} opacity=".35" d="M-26-4q6-10 14-12"/>${face(1, 6, 1.1)}` },
+    { hi: 'Boing! A bush!', art: `<path ${S} fill="#4faf5c" d="M-32 32c-16-4-16-26-2-30-2-22 20-30 32-18 12-14 38-6 36 14 14 4 14 30-2 34z"/><g fill="#ff8fab"><circle cx="-24" cy="16" r="5"/><circle cx="26" cy="12" r="5"/><circle cx="8" cy="-14" r="5"/></g>${face(1, 12, 1)}` },
+    { hi: 'Boop! A mushroom!', art: `<path ${S} fill="#fff1da" d="M-15 0h30c-2 12 0 24 5 36h-40c5-12 7-24 5-36z"/><path ${S} fill="#f0605a" d="M-40 4C-42-22-22-38 0-38S42-22 40 4C20 12-20 12-40 4z"/><g fill="#fff"><circle cx="-18" cy="-14" r="6.500"/><circle cx="6" cy="-24" r="7"/><circle cx="24" cy="-7" r="5.500"/></g>${face(0, 19, .75)}` },
+    { hi: 'Shh! A sleepy hedgehog!', art: `<path ${S} fill="#a9744a" d="M-42 26-46 12-38 10-42-4-31-4-31-18-19-13-13-27-4-17 6-28 11-15 22-20 23-7C36-4 44 8 44 20q0 8-10 8H-34z"/><path ${S} fill="#ffe0b8" d="M12 28C4 10 14-4 26-4 38-2 46 8 46 20q0 8-10 8z"/><circle cx="46" cy="16" r="4.500" fill="${INK}"/><path ${L} d="M22 10q4 4 8 0"/><circle cx="24" cy="19" r="3.500" fill="#ff8fab"/>` },
+    { hi: 'Bump! A big log!', art: `<path ${S} fill="#b9793f" d="M-32-20H30V24H-32C-46 22-46-18-32-20z"/><ellipse ${S} fill="#ffe0b0" cx="30" cy="2" rx="13" ry="22"/><path ${L} opacity=".5" d="M30-8q6 4 5 10t-6 8M-30-4h14M-24 12h12"/>${face(-7, 0, .95)}` },
+  ];
+  const TUFT = `<path fill="#fff" opacity=".35" d="M-14 8C-14 0-18-6-20-8-12-8-8-2-6 2-6-8-4-14 0-20 4-14 6-8 6 2 8-2 12-8 20-8 18-6 14 0 14 8z"/>`;
+  const DAISY = `<g fill="#fff" opacity=".8"><circle cx="-6" r="5"/><circle cx="6" r="5"/><circle cy="-6" r="5"/><circle cy="6" r="5"/></g><circle r="4" fill="#ffd43b"/>`;
+
+  // ---------- The four arrows ----------
+  const DIR = {
+    right: { x: 1, y: 0, r: 0, cls: 'right', k: '#ff9a2e', note: 659.25, say: 'Right' },
+    down: { x: 0, y: 1, r: 90, cls: 'down-key', k: '#ff6b9a', note: 523.25, say: 'Down' },
+    left: { x: -1, y: 0, r: 180, cls: 'left', k: '#a07cf0', note: 587.33, say: 'Left' },
+    up: { x: 0, y: -1, r: 270, cls: 'up', k: '#3f9fea', note: 783.99, say: 'Up' },
+  };
+  const NAMES = Object.keys(DIR);
+  const ARROW = d => `<svg viewBox="0 0 100 100" aria-hidden="true"><path transform="rotate(${DIR[d].r} 50 50)" d="M22 50H74M53 27 76 50 53 73" fill="none" stroke="#fff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+  const $ = id => document.getElementById(id);
+  const svg = $('world'), foundEl = $('found'), hintText = $('hintText'), soundBtn = $('soundBtn'), fsBtn = $('fsBtn'), sizeBtn = $('sizeBtn'), hand = $('hand');
+  const strip = $('strip'), pad = $('pad'), goBtn = $('go');
+  const pick = a => a[Math.random() * a.length | 0];
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rejig = el => { el.classList.remove('jig'); void el.getBoundingClientRect(); el.classList.add('jig'); };
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('code-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine') {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  // "Hee-hee-hee": quick wobbly notes stepping down.
+  function giggle(base = 880) {
+    if (!soundOn || !actx) return;
+    try {
+      [0, .13, .26, .39].forEach((at, k) => {
+        const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+        const lfo = actx.createOscillator(), lg = actx.createGain();
+        o.type = 'triangle';
+        const f = base * Math.pow(.92, k);
+        o.frequency.setValueAtTime(f * 1.12, t);
+        o.frequency.exponentialRampToValueAtTime(f, t + .09);
+        lfo.frequency.value = 28; lg.gain.value = f * .04;
+        lfo.connect(lg).connect(o.frequency);
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(.16, t + .012);
+        g.gain.exponentialRampToValueAtTime(.001, t + .11);
+        o.connect(g).connect(actx.destination);
+        o.start(t); o.stop(t + .13); lfo.start(t); lfo.stop(t + .13);
+      });
+    } catch {}
+  }
+  const twinkle = () => [1046.5, 1318.5, 1568].forEach((f, k) => tone(f, k * .07, .25, .09));
+  const fanfare = () => [0, 4, 7, 12, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .13, .5, .14));
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  function say(text, rate = .85) {
+    $('live').textContent = text;
+    if (!soundOn || !canSpeak) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = rate;
+      u.pitch = 1.2;
+      speechSynthesis.speak(u);
+    } catch {}
+  }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on && canSpeak) { try { speechSynthesis.cancel(); } catch {} }
+    try { localStorage.setItem('code-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) twinkle(); });
+
+  // A note that slides up or down.
+  function slide(a, b, dur, vol = .14, type = 'sine') {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(a, t);
+      o.frequency.exponentialRampToValueAtTime(b, t + dur);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(.001, t + dur + .06);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .08);
+    } catch {}
+  }
+  const bonk = () => { slide(260, 90, .18, .3, 'triangle'); tone(1200, .12, .12, .05); tone(1500, .22, .12, .05); };
+  const munch = () => [0, .22, .44].forEach(t => { tone(190, t, .09, .2, 'square'); tone(120, t + .06, .08, .16, 'square'); });
+
+  // ---------- Making a garden ----------
+  // steps = the fewest arrows that reach the strawberry. straight = no turns yet.
+  const LEVELS = [
+    { w: 3, h: 3, steps: 2, straight: true, only: 'right' }, { w: 4, h: 3, steps: 3, straight: true },
+    { w: 4, h: 3, steps: 3 }, { w: 4, h: 3, steps: 4, blocks: 1 }, { w: 4, h: 4, steps: 4, blocks: 2 },
+    { w: 5, h: 4, steps: 5, blocks: 3 }, { w: 5, h: 4, steps: 6, blocks: 4 }, { w: 5, h: 4, steps: 7, blocks: 6 },
+  ];
+  const SIZES = [{ name: 'Short walk', from: 0 }, { name: 'With turns', from: 2 }, { name: 'Long walk', from: 5 }];
+  const room = steps => steps < 4 ? 4 : steps < 5 ? 6 : 8; // places in the line: always at least one to spare
+
+  const inside = (x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h;
+  const blockAt = (x, y) => map.blocks.find(b => b.x === x && b.y === y);
+  const isBerry = (x, y) => x === map.goal.x && y === map.goal.y;
+  // The shortest list of arrows from a square to the strawberry, or null.
+  function route(x, y) {
+    const seen = new Set([x + ',' + y]), q = [{ x, y, way: [] }];
+    for (const p of q) {
+      if (isBerry(p.x, p.y)) return p.way;
+      for (const d of NAMES) {
+        const nx = p.x + DIR[d].x, ny = p.y + DIR[d].y, k = nx + ',' + ny;
+        if (seen.has(k) || !inside(nx, ny) || blockAt(nx, ny)) continue;
+        seen.add(k); q.push({ x: nx, y: ny, way: [...p.way, d] });
+      }
+    }
+    return null;
+  }
+  function makeMap(lv) {
+    const before = map && JSON.stringify([map.start, map.goal]);
+    let ok = null;
+    for (let i = 0; i < 6000; i++) {
+      const cells = shuffle(Array.from({ length: lv.w * lv.h }, (_, k) => ({ x: k % lv.w, y: k / lv.w | 0 })));
+      const [start, goal, ...rest] = cells, dx = goal.x - start.x, dy = goal.y - start.y;
+      if (!!lv.straight !== (!dx || !dy)) continue;
+      map = { w: lv.w, h: lv.h, start, goal, blocks: rest.slice(0, lv.blocks || 0) };
+      const way = route(start.x, start.y);
+      if (!way || way.length !== lv.steps || (lv.only && way[0] !== lv.only)) continue;
+      // At least one thing should really be in the way, not just off in a corner.
+      const between = b => b.x >= Math.min(start.x, goal.x) && b.x <= Math.max(start.x, goal.x) && b.y >= Math.min(start.y, goal.y) && b.y <= Math.max(start.y, goal.y);
+      if (lv.blocks && !map.blocks.some(between)) continue;
+      ok = map;
+      if (JSON.stringify([start, goal]) !== before) break;
+    }
+    const art = shuffle(BLOCKS.slice());
+    ok.blocks = ok.blocks.map((b, i) => ({ ...b, ...art[i % art.length] }));
+    return ok;
+  }
+
+  // ---------- The round ----------
+  let map = null, level = 0, size = 0, wins = 0, rounds = 0, eaten = 0, tries = 0;
+  let slots = [], oops = -1, busy = false, won = false, wonAt = 0, greeted = false, round = 0;
+  let at = { x: 0, y: 0, r: 0 }; // where the turtle is drawn, in squares, and the way it faces
+  const timers = new Set();
+  const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); };
+  const wait = ms => new Promise(done => later(done, ms));
+  const px = v => v * 100 + 50;
+  const put = (x, y, html, k = 1, cls = '') => `<g transform="translate(${px(x)} ${px(y)}) scale(${k})"><g class="${cls}">${html}</g></g>`;
+
+  function newRound() {
+    timers.forEach(clearTimeout); timers.clear();
+    round++;
+    map = makeMap(LEVELS[level]);
+    slots = new Array(room(LEVELS[level].steps)).fill(null);
+    oops = -1; tries = 0; won = false;
+    setBusy(false);
+    at = { x: map.start.x, y: map.start.y, r: map.goal.x < map.start.x ? 180 : 0 };
+    svg.dataset.look = ['grass', 'sand', 'moon'][rounds % 3];
+    hintText.textContent = 'Line up arrows, then press go!';
+    draw(); drawStrip(); showFound(); idle();
+  }
+
+  function draw() {
+    const { w, h } = map, W = w * 100, H = h * 100;
+    svg.setAttribute('viewBox', `-30 -30 ${W + 60} ${H + 60}`);
+    let tiles = '', bits = '';
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      tiles += `<rect x="${x * 100}" y="${y * 100}" width="100.500" height="100.500" fill="var(--t${(x + y) % 2 + 1})"/>`;
+      if (Math.random() < .5) bits += `<g transform="translate(${x * 100 + pick([20, 80])} ${y * 100 + pick([22, 84])}) scale(.8)">${pick([TUFT, TUFT, DAISY])}</g>`;
+    }
+    let posts = '';
+    for (let x = 1; x < w; x++) for (const y of [-12, H + 12]) posts += `<circle cx="${x * 100}" cy="${y}" r="7"/>`;
+    for (let y = 1; y < h; y++) for (const x of [-12, W + 12]) posts += `<circle cx="${x}" cy="${y * 100}" r="7"/>`;
+    svg.innerHTML = `<defs><clipPath id="lawn"><rect width="${W}" height="${H}" rx="22"/></clipPath></defs>
+      <rect x="-25" y="-25" width="${W + 50}" height="${H + 50}" rx="42" fill="${INK}"/><rect x="-21" y="-21" width="${W + 42}" height="${H + 42}" rx="38" fill="var(--fence)"/>
+      <g fill="var(--fence2)" opacity=".55">${posts}</g><rect x="-4" y="-4" width="${W + 8}" height="${H + 8}" rx="25" fill="${INK}"/>
+      <g clip-path="url(#lawn)">${tiles}${bits}</g>
+      <circle cx="${px(map.start.x)}" cy="${px(map.start.y)}" r="43" fill="#fff" fill-opacity=".45" stroke="#fff" stroke-width="4" stroke-dasharray="11 10" stroke-linecap="round"/>
+      <g id="trail"></g><g id="things">${map.blocks.map(b => put(b.x, b.y, b.art, .98, 'thing')).join('')}</g>
+      <circle cx="${px(map.goal.x)}" cy="${px(map.goal.y)}" r="44" fill="#fff" fill-opacity=".45"/>
+      <g transform="translate(${px(map.goal.x)} ${px(map.goal.y)})"><g id="bite"><g id="berry" class="pulse">${BERRY}</g></g></g>
+      <g id="turtle"><g id="turtleIn"><g id="turn"><g transform="scale(.92)">${TURTLE}</g></g></g></g><g id="fly"></g>`;
+    map.blocks.forEach((b, i) => { b.el = $('things').children[i].firstChild; });
+    place();
+  }
+  function place(lift = 0) {
+    $('turtle').setAttribute('transform', `translate(${px(at.x).toFixed(1)} ${(px(at.y) - lift).toFixed(1)}) scale(${(1 + lift / 160).toFixed(3)})`);
+    $('turn').setAttribute('transform', `rotate(${at.r.toFixed(1)})`);
+  }
+  // Move the turtle smoothly. Stops by itself if a new round has begun.
+  function glide(to, ms, hop = 0) {
+    const from = { ...at }, mine = round;
+    let dr = ((to.r ?? at.r) - at.r) % 360;
+    if (dr > 180) dr -= 360; if (dr < -180) dr += 360;
+    return new Promise(done => {
+      const t0 = performance.now();
+      const go = t => {
+        if (mine !== round) return;
+        const k = clamp((t - t0) / ms, 0, 1), e = k < .5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2;
+        at = { x: from.x + ((to.x ?? from.x) - from.x) * e, y: from.y + ((to.y ?? from.y) - from.y) * e, r: from.r + dr * e };
+        place(Math.sin(k * Math.PI) * hop);
+        if (k < 1) requestAnimationFrame(go); else done();
+      };
+      requestAnimationFrame(go);
+    });
+  }
+
+  function setBusy(on) { busy = on; document.body.classList.toggle('busy', on); }
+  const count = () => slots.filter(Boolean).length;
+  function drawStrip(fresh = -1) {
+    const next = slots.indexOf(null);
+    if (strip.children.length !== slots.length) {
+      strip.innerHTML = slots.map(() => '<button type="button" class="slot"></button>').join('');
+      strip.parentNode.style.setProperty('--n', Math.max(5, slots.length));
+      strip.style.setProperty('--all', slots.length); strip.style.setProperty('--wide', slots.length === 6 ? 3 : 4);
+    }
+    slots.forEach((d, i) => {
+      const el = strip.children[i];
+      const cls = 'slot' + (d ? ' full ' + DIR[d].cls : i === next && !busy ? ' next' : '') + (i === oops ? ' oops' : '');
+      if (el.className !== cls || i === fresh) {
+        el.className = cls;
+        el.innerHTML = d ? ARROW(d) : '';
+      }
+      el.setAttribute('aria-label', d ? `Arrow ${i + 1}: ${DIR[d].say}. Tap to take it out` : `Empty space ${i + 1}`);
+    });
+    goBtn.classList.toggle('ready', !busy && tryOut().end === 'berry');
+  }
+
+  // ---------- Picking arrows ----------
+  function add(d, i = -1) {
+    if (busy) return;
+    if (i < 0) i = slots.indexOf(null);
+    if (i < 0) { say('The line is full! Press the green button!'); point(goBtn); return; }
+    slots[i] = d; oops = -1;
+    drawStrip(i);
+    tone(DIR[d].note, 0, .3, .16, 'triangle');
+    say(DIR[d].say + '!', 1);
+    greeted = true;
+  }
+  function takeOut(i) {
+    if (busy || !slots[i]) return;
+    slots[i] = null; oops = -1;
+    drawStrip();
+    slide(600, 300, .14, .12);
+  }
+
+  // Play the arrows in our head: where would they lead?
+  function tryOut() {
+    let { x, y } = map.start;
+    for (let i = 0; i < slots.length; i++) if (slots[i]) {
+      const d = DIR[slots[i]], nx = x + d.x, ny = y + d.y;
+      if (!inside(nx, ny) || blockAt(nx, ny)) return { end: 'bump', i, x, y };
+      x = nx; y = ny;
+      if (isBerry(x, y)) return { end: 'berry' };
+    }
+    return { end: 'short', x, y };
+  }
+
+  // ---------- Go! ----------
+  async function run() {
+    if (won) { if (performance.now() - wonAt > 2600) next(); return; }
+    if (busy) return;
+    if (!count()) { say('Pick an arrow first!'); tone(440, 0, .2, .1); help(); return; }
+    const mine = round, stale = () => mine !== round;
+    idle(); setBusy(true); oops = -1; drawStrip();
+    greeted = true;
+    $('trail').innerHTML = '';
+    const turtle = $('turtle'), said = [];
+    let { x, y } = map.start, bumped = null;
+    hintText.textContent = 'Here I go!';
+    for (let i = 0; i < slots.length; i++) {
+      if (!slots[i]) continue;
+      const d = DIR[slots[i]], nx = x + d.x, ny = y + d.y, chip = strip.children[i];
+      chip.classList.add('on');
+      said.push(d.say);
+      say(d.say + '!', 1.05); tone(d.note, 0, .35, .15, 'triangle');
+      await glide({ r: d.r }, 200); if (stale()) return;
+      turtle.classList.add('walk');
+      const wall = !inside(nx, ny), block = blockAt(nx, ny);
+      if (wall || block) {
+        await glide({ x: x + d.x * (wall ? .16 : .3), y: y + d.y * (wall ? .16 : .3) }, 260); if (stale()) return;
+        bonk(); sparkle(px(x + d.x * .5), px(y + d.y * .5), 7, '#ffd43b', 46);
+        if (block) rejig(block.el);
+        await glide({ x, y }, 220, 14); if (stale()) return;
+        turtle.classList.remove('walk'); chip.classList.remove('on');
+        bumped = { i, hi: wall ? 'Bump! The garden wall!' : block.hi };
+        break;
+      }
+      $('trail').insertAdjacentHTML('beforeend', trail(x, y, d));
+      await glide({ x: nx, y: ny }, 560); if (stale()) return;
+      turtle.classList.remove('walk');
+      x = nx; y = ny;
+      chip.classList.remove('on'); chip.classList.add('past');
+      if (isBerry(x, y)) return win(said);
+      await wait(90); if (stale()) return;
+    }
+    // Not there this time. The arrows stay, so it is easy to change one and try again.
+    tries++;
+    if (bumped) { oops = bumped.i; say(bumped.hi + ' Try another arrow!'); hintText.textContent = 'Tap an arrow to change it'; }
+    else {
+      const full = slots.indexOf(null) < 0;
+      say(full ? 'Not there yet! Tap an arrow to change it.' : 'Not there yet! What comes next?');
+      hintText.textContent = full ? 'Tap an arrow to change it' : 'Which arrow comes next?';
+      await glide({ r: at.r - 24 }, 160); if (stale()) return;
+      await glide({ r: at.r + 48 }, 240); if (stale()) return;
+      await glide({ r: at.r - 24 }, 160); if (stale()) return;
+    }
+    await wait(1300); if (stale()) return;
+    slide(320, 640, .3, .1);
+    await glide({ x: map.start.x, y: map.start.y, r: map.goal.x < map.start.x ? 180 : 0 }, 700, 46); if (stale()) return;
+    setBusy(false); drawStrip(); idle(tries > 1 ? 2200 : undefined);
+  }
+  // Footprints in the arrow's colour, so the walk stays on the grass to look at
+  const trail = (x, y, d) => `<g transform="translate(${px(x)} ${px(y)}) rotate(${d.r})" fill="${d.k}" stroke="#fff" stroke-width="2">${[26, 50, 74].map((a, i) => `<ellipse cx="${a}" cy="${i % 2 ? 11 : -11}" rx="8" ry="5.500"/>`).join('')}</g>`;
+
+  function win(said) {
+    won = true; wonAt = performance.now(); eaten++;
+    munch();
+    const b = $('bite');
+    [.72, .42, 0].forEach((k, i) => later(() => { b.setAttribute('transform', `scale(${k})`); sparkle(px(map.goal.x), px(map.goal.y), 5, '#ff4d5e', 52); }, 120 + i * 220));
+    const picnic = eaten % 5 === 0;
+    hintText.textContent = 'Yum, yum!';
+    showFound();
+    later(() => { fanfare(); confetti(); $('turtleIn').classList.add('dance'); }, 800);
+    for (let i = 0; i < 6; i++) later(() => heart(px(map.goal.x) + (Math.random() - .5) * 60, px(map.goal.y) - 20), 900 + i * 300);
+    say('Yum, yum! ' + said.join(', ') + '! You told the turtle!' + (picnic ? ' Five strawberries! Hooray!' : ''), .95);
+    if (tries < 3 && ++wins >= 2) { wins = 0; level = Math.min(level + 1, LEVELS.length - 1); }
+    later(next, picnic ? 9000 : 7000);
+  }
+  function next() {
+    timers.forEach(clearTimeout); timers.clear();
+    rounds++; wonAt = Infinity;
+    if (eaten % 5 === 0) eaten = 0;
+    document.body.classList.add('swap');
+    showSize();
+    later(() => { newRound(); document.body.classList.remove('swap'); say('Where is the strawberry now?'); }, 320);
+  }
+  function showFound() {
+    const n = eaten;
+    foundEl.innerHTML = Array.from({ length: 5 }, (_, i) => `<b class="${i < n ? 'got' : ''}" ${i < n - 1 ? 'style="animation:none"' : ''}><svg viewBox="-42 -44 84 90">${BERRY}</svg></b>`).join('');
+  }
+
+  // ---------- Sparkles and hearts ----------
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  function fly(html, x, y, dx, dy, ms) {
+    if (calm.matches) return;
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.innerHTML = html;
+    $('fly').appendChild(g);
+    g.animate([{ transform: `translate(${x}px, ${y}px) scale(.4)`, opacity: 1 }, { transform: `translate(${x + dx * .8}px, ${y + dy * .8}px) scale(1)`, opacity: 1, offset: .6 }, { transform: `translate(${x + dx}px, ${y + dy}px) scale(.7)`, opacity: 0 }], { duration: ms, easing: 'ease-out' }).onfinish = () => g.remove();
+  }
+  function sparkle(x, y, n, color, far) {
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2 + Math.random() * .4, r = far * (.6 + Math.random() * .5);
+      fly(`<circle r="6" fill="${color}" stroke="${INK}" stroke-width="2.500"/>`, x, y, Math.cos(a) * r, Math.sin(a) * r, 600 + Math.random() * 250);
+    }
+  }
+  const heart = (x, y) => fly(`<path ${S} fill="#ff6b8b" transform="scale(.8)" d="M0 18C-14 8-24-2-22-12-19-24-4-24 0-12 4-24 19-24 22-12 24-2 14 8 0 18z"/>`, x, y, (Math.random() - .5) * 40, -80 - Math.random() * 30, 1500);
+
+  // ---------- A little help ----------
+  // What to do next: an arrow to add, an arrow to take out, or "press go".
+  function hint() {
+    const t = tryOut();
+    if (t.end === 'berry') return { go: true };
+    // A gap in the middle is filled first, so only trust the end of the walk when the gap comes last.
+    const gap = slots.indexOf(null), after = gap < 0 || slots.slice(gap).some(Boolean);
+    if (gap >= 0 && after) for (const d of NAMES) { // does one arrow in the gap fix it?
+      slots[gap] = d; const ok = tryOut().end === 'berry'; slots[gap] = null;
+      if (ok) return { add: d };
+    }
+    if (t.end === 'bump') return { out: t.i };
+    if (after) return { out: slots.reduce((k, d, i) => d ? i : k, 0) };
+    const way = route(t.x, t.y);
+    if (way.length > slots.length - gap) return { out: gap - 1 };
+    return { add: way[0] };
+  }
+  const keyFor = d => pad.querySelector(`[data-d="${d}"]`);
+  let idleT = 0, handT = 0;
+  function point(el) {
+    const r = el.getBoundingClientRect();
+    hand.style.transform = `translate(${r.left + r.width / 2 - 29}px, ${r.top + r.height * .55}px)`;
+    hand.classList.add('on'); el.classList.add('show');
+    clearTimeout(handT);
+    handT = setTimeout(unpoint, 3600);
+  }
+  function unpoint() { clearTimeout(handT); hand.classList.remove('on'); pad.querySelectorAll('.show').forEach(k => k.classList.remove('show')); }
+  function help(talk) {
+    const h = hint();
+    point(h.go ? goBtn : h.add ? keyFor(h.add) : strip.children[h.out]);
+    if (talk) say(h.go ? 'Press the green button!' : h.add ? (greeted ? `Try ${DIR[h.add].say.toLowerCase()}!` : 'Tell the turtle how to get to the strawberry!') : 'Tap this arrow to take it out!');
+  }
+  function idle(ms = 8000, keep = false) {
+    clearTimeout(idleT); if (!keep) unpoint();
+    idleT = setTimeout(() => { if (!busy && !document.hidden && !drags.size) help(true); idle(12000, true); }, ms);
+  }
+
+  // ---------- Touch: tap an arrow, or drag it to a place in the line ----------
+  const drags = new Map();
+  const slotUnder = (x, y) => [...strip.children].findIndex(el => { const r = el.getBoundingClientRect(); return x > r.left - 4 && x < r.right + 4 && y > r.top - 8 && y < r.bottom + 30; });
+  // Keep keyboard focus off the arrows, so Space after a tap still means go
+  for (const el of [pad, strip]) el.addEventListener('mousedown', e => e.preventDefault());
+  pad.addEventListener('pointerdown', e => {
+    const key = e.target.closest('.key');
+    if (!key || e.button) return;
+    wake(); idle();
+    if (won) return run();
+    if (busy) return;
+    if (key === goBtn) return run();
+    if (key.id === 'undo') return takeOut(slots.reduce((k, d, i) => d ? i : k, -1));
+    key.classList.add('down');
+    if (key.hasPointerCapture?.(e.pointerId)) key.releasePointerCapture(e.pointerId);
+    drags.set(e.pointerId, { d: key.dataset.d, key, x: e.clientX, y: e.clientY, ghost: null });
+  });
+  addEventListener('pointermove', e => {
+    const g = drags.get(e.pointerId);
+    if (!g) return;
+    if (!g.ghost && Math.hypot(e.clientX - g.x, e.clientY - g.y) > 14) {
+      g.ghost = document.createElement('div');
+      g.ghost.className = 'ghost ' + DIR[g.d].cls;
+      g.ghost.innerHTML = ARROW(g.d);
+      document.body.appendChild(g.ghost);
+    }
+    if (g.ghost) { g.ghost.style.left = e.clientX + 'px'; g.ghost.style.top = e.clientY + 'px'; }
+  });
+  const drop = e => {
+    const g = drags.get(e.pointerId);
+    if (!g) return;
+    drags.delete(e.pointerId);
+    g.key.classList.remove('down'); g.ghost?.remove();
+    if (e.type === 'pointercancel') return;
+    // Let go on a place in the line and it lands there; anywhere else it takes the next empty place.
+    add(g.d, g.ghost ? slotUnder(e.clientX, e.clientY - 18) : -1);
+  };
+  addEventListener('pointerup', drop);
+  addEventListener('pointercancel', drop);
+  // Keyboard or screen reader clicks (real taps were handled above)
+  pad.addEventListener('click', e => {
+    const key = e.target.closest('.key');
+    if (!key || e.detail) return;
+    wake(); idle();
+    if (key === goBtn) run(); else if (key.id === 'undo') takeOut(slots.reduce((k, d, i) => d ? i : k, -1)); else add(key.dataset.d);
+  });
+  strip.addEventListener('click', e => { wake(); idle(); if (won) return run(); const i = [...strip.children].indexOf(e.target.closest('.slot')); if (i >= 0) takeOut(i); });
+  svg.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    e.preventDefault(); wake(); idle();
+    if (won) return run();
+    if (busy) return;
+    greeted = true;
+    if (e.target.closest('#turtle')) { rejig($('turtleIn')); giggle(); later(() => say('Tell me the way with the arrows!'), 400); return; }
+    if (e.target.closest('#berry')) { twinkle(); say('Yummy strawberry!'); return; }
+    const b = map.blocks.find(q => q.el.contains(e.target));
+    if (b) { rejig(b.el); giggle(640); say(b.hi.replace(/^\w+! /, '')); return; }
+    tone(400 + Math.random() * 300, 0, .15, .08);
+  });
+
+  // ---------- Keyboard: arrow keys pick arrows, Enter or Space goes, any other key does the next helpful thing ----------
+  let keyT = 0;
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('button, a')) return;
+    if (e.key === 'Tab' || e.key === 'Escape' || e.key === 'Shift' || /^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    const now = performance.now();
+    if (e.repeat || now - keyT < 140) return;
+    keyT = now;
+    wake(); idle();
+    if (won) return run();
+    if (busy) return;
+    const d = /^Arrow/.test(e.key) && e.key.slice(5).toLowerCase();
+    if (d) add(d);
+    else if (e.key === 'Enter' || e.key === ' ') run();
+    else if (e.key === 'Backspace' || e.key === 'Delete') takeOut(slots.reduce((k, q, i) => q ? i : k, -1));
+    else { const h = hint(); if (h.go) run(); else if (h.add) add(h.add); else takeOut(h.out); }
+  });
+
+  // ---------- How long the walks are (for grown-ups) ----------
+  // They grow by themselves; this button jumps. The choice is remembered for the next visit.
+  try { size = clamp(+localStorage.getItem('code-size') || 0, 0, 2); } catch {}
+  level = SIZES[size].from;
+  function showSize() {
+    size = level >= SIZES[2].from ? 2 : level >= SIZES[1].from ? 1 : 0;
+    sizeBtn.querySelector('span').textContent = SIZES[size].name;
+    sizeBtn.setAttribute('aria-label', `Walk: ${SIZES[size].name}`);
+    sizeBtn.querySelectorAll('circle').forEach((c, i) => c.setAttribute('fill-opacity', i <= size ? 1 : .22));
+  }
+  sizeBtn.addEventListener('click', () => {
+    wake();
+    level = SIZES[(size + 1) % 3].from; wins = 0;
+    showSize();
+    try { localStorage.setItem('code-size', size); } catch {}
+    if (eaten % 5 === 0) eaten = 0;
+    document.body.classList.remove('swap');
+    newRound();
+    say(SIZES[size].name + '!');
+  });
+  showSize();
+  pad.querySelectorAll('[data-d]').forEach(k => { k.innerHTML = ARROW(k.dataset.d); });
+
+  // ---------- Confetti ----------
+  const cv = document.getElementById('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 120; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+  newRound();
+  window.__code = { LEVELS, route, hint, add, run, state: () => ({ map, slots, level, busy, won, at, oops, eaten, tries }), setLevel(l, look = 0) { level = l; rounds = look; showSize(); newRound(); } };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
