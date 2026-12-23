@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- no-zoom: stops pinch, double-tap and ctrl/wheel zoom, iOS Safari included. Keep this block in every game page. -->
+<style>html{touch-action:pan-x pan-y}</style>
+<script>
+(function(){
+  function stop(e){ if (e.cancelable) e.preventDefault(); }
+  ['gesturestart','gesturechange','gestureend','dblclick'].forEach(function(t){ document.addEventListener(t, stop, {passive:false}); });
+  document.addEventListener('touchmove', function(e){ if (e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) stop(e); }, {passive:false});
+  document.addEventListener('wheel', function(e){ if (e.ctrlKey) stop(e); }, {passive:false});
+  document.addEventListener('keydown', function(e){ if ((e.ctrlKey || e.metaKey) && /^[=+\-_0]$/.test(e.key)) stop(e); });
+})();
+</script>
+<title>Duck Math · Add and take away</title>
+<meta name="description" content="First sums for little ones: ducklings hop into the pond or go home to Mama. How many are swimming now?">
+<meta name="theme-color" content="#bfeaff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%23f4a51c'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%23a86400'%3EF%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/math/apple-touch-icon.png">
+<link rel="manifest" href="/math/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Duck Math">
+<meta name="application-name" content="Duck Math">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/math/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/math/">
+<meta property="og:title" content="Duck Math · Add and take away">
+<meta property="og:description" content="Two ducks are swimming, one more hops in. How many now?">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* First adding and taking away. Ducks swim in the pond; one tap each and more hop in (2 + 1),
+   or some go home to Mama (3 - 1). Then: how many are swimming now? Tap the ducks to count
+   them, tap the number to answer. A wrong number counts the ducks together and tries again. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #bfeaff;
+  --rim: #f4a51c;
+  --rim-dark: #a86400;
+  --grass: #9be48a;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--grass);
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* The scene behind everything: sky, sun, clouds, hills, grass */
+.scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: linear-gradient(#7fd3fb, #d3f3ff 34%); }
+.scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cloud { animation: drift 40s linear infinite; }
+.cloud.b { animation-duration: 55s; animation-delay: -20s; }
+@keyframes drift { from { transform: translateX(-30%); } to { transform: translateX(130%); } }
+
+.stage {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 6px;
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 10px;
+}
+
+/* Top bar (same as the other games) */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+}
+[hidden] { display: none !important; }
+
+.num b { font: 700 17px/1 var(--font-display); color: var(--rim-dark); }
+
+/* The sum, the pond, and the number buttons. Sideways the buttons share the sum's row,
+   upright they sit under the pond where thumbs reach. */
+.play { min-height: 0; display: grid; gap: clamp(6px, 1.6vmin, 14px); grid-template: "sum answers" clamp(76px, 19vh, 150px) "world world" minmax(0, 1fr) / 1fr 1fr; }
+.world { grid-area: world; position: relative; min-width: 0; min-height: 0; touch-action: none; cursor: pointer; }
+@media (orientation: portrait) {
+  .play { grid-template: "sum" clamp(84px, 14vh, 150px) "world" minmax(0, 1fr) "answers" clamp(96px, 16vh, 170px) / minmax(0, 1fr); }
+}
+
+/* 2 + 1 = ? with a dot for every duck */
+.sum {
+  grid-area: sum; align-self: center; justify-self: center; display: flex; align-items: center; gap: .3em; height: 100%;
+  padding: 0 .4em; border: 0; border-radius: .4em; background: #fff; color: var(--ink); cursor: pointer;
+  box-shadow: 0 5px 0 rgba(45, 36, 64, .14);
+  font: 700 min(13vh, 13vw, 92px)/1 var(--font-display);
+}
+@media (orientation: portrait) { .sum { font-size: min(9.5vh, 15vw, 100px); } }
+.sum > * { display: grid; justify-items: center; min-width: .62em; }
+.sum .op { color: var(--ink-soft); font-size: .8em; }
+.sum .a { color: var(--ca); }
+.sum .b { color: var(--cb); }
+.sum .c { color: var(--rim-dark); min-width: .8em; border-radius: .2em; }
+.sum .c.wait { background: #fff1cc; padding: .06em 0; }
+.sum .c.got { animation: got .5s cubic-bezier(.3, 1.8, .5, 1); }
+.dots { display: flex; gap: .3em; height: 1em; font-size: .13em; margin-top: .25em; }
+.dots i { width: 1em; height: 1em; border-radius: 50%; background: currentColor; }
+@keyframes got { from { transform: scale(.4); } }
+
+/* Number buttons */
+.answers { grid-area: answers; display: flex; align-items: center; justify-content: center; gap: clamp(8px, 2vmin, 20px); }
+.answers[hidden] { display: none !important; }
+.pick {
+  width: min(150px, 28vw, 19vh); height: min(100%, 28vw, 150px); padding: 0; border: 0; border-radius: 28%;
+  display: grid; place-content: center; justify-items: center;
+  background: var(--rim); color: #fff; box-shadow: inset 0 -.12em 0 var(--rim-dark), 0 4px 0 rgba(45, 36, 64, .16);
+  font: 700 min(11vh, 11vw, 84px)/1 var(--font-display); text-shadow: 0 2px 0 var(--rim-dark);
+  cursor: pointer; touch-action: none; animation: got .45s cubic-bezier(.3, 1.6, .5, 1) both; animation-delay: calc(var(--i) * .1s);
+}
+.pick .dots { font-size: .12em; margin-top: .1em; }
+.pick:active { transform: translateY(3px); }
+.pick.no { opacity: .35; }
+.pick.yes { background: #5bbf5a; box-shadow: inset 0 -.12em 0 #36913a, 0 4px 0 rgba(45, 36, 64, .16); text-shadow: 0 2px 0 #36913a; }
+.pick.hey { animation: hey .7s ease 2; }
+@keyframes hey { 30% { transform: translateY(-8%) rotate(-7deg) scale(1.08); } 65% { transform: rotate(6deg) scale(1.05); } }
+
+/* The pond, with the grassy bank beside it */
+.pond {
+  position: absolute; border: 4px solid var(--ink); border-radius: 44% 48% 46% 50% / 40% 46% 42% 46%; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 35%, #8fe0fb, #4dbbe8 90%);
+  box-shadow: 0 0 0 clamp(6px, 1.4vmin, 12px) #ffe6a8, 0 0 0 calc(clamp(6px, 1.4vmin, 12px) + 4px) var(--ink);
+}
+.pond svg + svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* Ducks: .duck is moved by script, the drawing inside it bobs, hops and dances */
+.duck, .mama { position: absolute; left: 0; top: 0; pointer-events: none; }
+.duck svg, .mama svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.water { display: none; }
+.duck.swim .body { clip-path: url(#waterline); } /* everything under the water is hidden */
+.duck.swim .water { display: block; }
+.duck.swim > svg { animation: bob 2.6s ease-in-out infinite; animation-delay: var(--d); }
+.duck.hey > svg, .mama.hey > svg { animation: quack .5s ease 2; }
+.duck.party > svg, .mama.party > svg { animation: dance .5s ease-in-out infinite alternate; transform-origin: 50% 90%; }
+.duck.wait > svg { animation: eager .8s ease-in-out infinite alternate; transform-origin: 50% 95%; animation-delay: var(--d); }
+@keyframes bob { 50% { transform: translateY(4%) rotate(-2deg); } }
+@keyframes eager { from { transform: scale(1.03, .96); } to { transform: scale(.98, 1.04) translateY(-5%); } }
+@keyframes quack { 40% { transform: scale(1.1, .92); } 75% { transform: scale(.95, 1.08) translateY(-4%); } }
+@keyframes dance { from { transform: rotate(-9deg); } to { transform: rotate(9deg) translateY(-8%); } }
+.duck b {
+  position: absolute; left: 50%; top: 52%; width: 1.9em; margin-left: -.95em; box-sizing: border-box; border-radius: 1em; text-align: center;
+  background: #fff; color: var(--ink); border: 3px solid var(--ink); font: 700 calc(var(--s) * .25)/1.55 var(--font-display);
+  animation: got .35s cubic-bezier(.3, 1.8, .5, 1);
+}
+
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cloud, .duck > svg, .mama > svg, .pick.hey { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="scene" aria-hidden="true">
+  <svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice">
+    <g stroke="#2d2440" stroke-width="3" stroke-linecap="round" fill="none" opacity=".5">
+      <path d="M880 18v-14M880 150v-14M814 84h-14M960 84h-14M833 37l-10-10M927 131l10 10M927 37l10-10M833 131l-10 10"/>
+    </g>
+    <circle cx="880" cy="84" r="44" fill="#ffd93b" stroke="#2d2440" stroke-width="4"/>
+    <g class="cloud"><path d="M140 110c-22 0-24-32-2-35 3-22 34-28 45-11 11-21 47-17 50 7 22 0 26 32 3 36z" fill="#fff" stroke="#2d2440" stroke-width="4" stroke-linejoin="round"/></g>
+    <g class="cloud b"><path d="M420 70c-16 0-18-24-1-26 3-16 25-20 33-8 8-14 34-12 36 6 16 0 19 24 3 28z" fill="#fff" stroke="#2d2440" stroke-width="4" stroke-linejoin="round"/></g>
+    <path d="M-20 250C120 190 260 200 380 240c120-50 300-70 640-10V620H-20z" fill="#b9ecaa"/>
+    <path d="M-20 300c200-30 380 10 560-6s320-14 480 6V620H-20z" fill="#9be48a"/>
+    <g stroke="#5fae55" stroke-width="3" stroke-linecap="round" fill="none">
+      <path d="M60 420l6-12 6 12M240 540l6-12 6 12M540 470l6-12 6 12M800 560l6-12 6 12M920 400l6-12 6 12M380 360l6-12 6 12"/>
+    </g>
+  </svg>
+</div>
+
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">+</i><span class="say" id="hintText">Tap the ducks, then find the number</span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl num" id="modeBtn" type="button"><b id="modeSign">+ −</b><span>Both</span></button>
+      <button class="ctrl num" id="maxBtn" type="button"><b id="maxNum">1–5</b><span>Up to 5</span></button>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+  <main class="play">
+    <button class="sum" id="sum" type="button" aria-label="Say it again"></button>
+    <div class="answers" id="answers" hidden></div>
+    <div class="world" id="world">
+      <div class="pond" id="pond" aria-hidden="true">
+        <svg width="0" height="0"><clipPath id="waterline"><path d="M-10-20H134V80q-9 5-18 0t-18 0-18 0-18 0-18 0-18 0-18 0-24 0z"/></clipPath></svg>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".55">
+          <g><path vector-effect="non-scaling-stroke" d="M16 30q3-3 6 0t6 0M70 16q3-3 6 0t6 0M44 52q3-3 6 0t6 0M78 60q3-3 6 0t6 0M20 74q3-3 6 0t6 0M56 88q3-3 6 0t6 0"/></g>
+        </svg>
+      </div>
+      <div class="mama" id="mama" aria-hidden="true"></div>
+      <div id="ducks"></div>
+    </div>
+  </main>
+</div>
+<p id="live" aria-live="polite" style="position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)"></p>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+  'use strict';
+
+  const WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+  const low = n => WORDS[n].toLowerCase();
+  const ducks = n => WORDS[n] + (n === 1 ? ' duck' : ' ducks');
+
+  // The two groups of a sum have their own colour, on the ducks and on the numbers: [body, wing, number].
+  const YELLOW = ['#ffd93b', '#ffbf1f', '#c98500'];
+  const COLORS = [['#ff9ec4', '#f673a8', '#d63c7e'], ['#a9b8ff', '#8296f5', '#4a5fd0'], ['#9fe08a', '#77c95f', '#3f9429']];
+
+  function drawDuck([body, wing], mama = false) {
+    return `<svg viewBox="0 0 120 110"><g class="body"><g stroke="#2d2440" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">
+      <g fill="#ff9a2e"><path d="M48 88v10l-8 6h20l-4-6V88zM70 88v10l-8 6h20l-4-6V88z"/></g>
+      <path fill="${body}" d="M10 52C20 58 30 56 40 50 48 44 56 46 62 48 52 34 58 8 82 8 104 8 110 30 101 44 97 50 100 56 100 64 98 84 80 94 58 94 32 94 10 82 10 52z"/>
+      <path fill="${wing}" d="M34 62c10 6 24 4 34-2 2 14-6 24-18 24-10 0-16-10-16-22z"/>
+      <path fill="#ff9a2e" d="M100 26c8-2 14 1 17 5-4 6-11 9-19 7z"/>
+      ${mama ? '<path fill="#ff6b8b" d="M76 9 60-3q-5 9 0 17zM78 9 94-3q5 9 0 17z"/><circle cx="77" cy="8" r="5" fill="#ff6b8b"/>' : '<path fill="none" d="M80 8q-4-7 3-9M83 8q2-5 7-5"/>'}
+      </g><circle cx="87" cy="27" r="5" fill="#2d2440"/><circle cx="88.5" cy="25" r="1.8" fill="#fff"/><ellipse cx="82" cy="39" rx="6" ry="4" fill="#ff7a9c" opacity=".6"/></g>
+      <g class="water"><path fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" d="M-2 80q9-7 18 0t18 0 18 0 18 0 18 0 18 0 16 0"/></g></svg>`;
+  }
+
+  const $ = id => document.getElementById(id);
+  const sum = $('sum'), answers = $('answers'), world = $('world'), pond = $('pond'), mama = $('mama'), flock = $('ducks');
+  const soundBtn = $('soundBtn'), fsBtn = $('fsBtn'), maxBtn = $('maxBtn'), modeBtn = $('modeBtn');
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = a => a[Math.random() * a.length | 0];
+  mama.innerHTML = drawDuck(['#fffdf8', '#e6e2ee'], true);
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('math-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine') {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  // Each duck counted climbs one step of the scale, so counting up sounds like going up.
+  const note = n => tone(523.25 * Math.pow(2, [0, 2, 4, 5, 7, 9, 11, 12, 14, 16][n - 1] / 12), .02, .45, .16, 'triangle');
+  const quack = () => [0, .13].forEach(t => { tone(330, t, .1, .07, 'sawtooth'); tone(250, t + .04, .09, .07, 'square'); });
+  const splash = () => [900, 640, 480].forEach((f, k) => tone(f, k * .05, .14, .08));
+  const boing = () => { tone(300, 0, .16, .14); tone(220, .14, .24, .14); };
+  const fanfare = () => [0, 4, 7, 12, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .13, .5, .12));
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // Words wait their turn, so every number is heard even when ducks hop fast.
+  // fresh = true drops whatever is still waiting (never the word being said).
+  let line = [], talking = false, watchdog = 0;
+  function say(text, fresh = false, rate = .85) {
+    if (!soundOn || !canSpeak) return;
+    if (fresh) line = [];
+    line.push([text, rate]);
+    if (!talking) next();
+  }
+  function next() {
+    const item = line.shift();
+    talking = !!item;
+    if (!item) return;
+    let over = false;
+    const done = () => { if (over) return; over = true; clearTimeout(watchdog); next(); };
+    try {
+      const u = new SpeechSynthesisUtterance(item[0]);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = item[1];
+      u.pitch = 1.2;
+      u.onstart = () => { heard = true; };
+      u.onend = u.onerror = done;
+      watchdog = setTimeout(done, 1200 + item[0].length * 120); // some phones forget to say "done"
+      speechSynthesis.speak(u);
+    } catch { done(); }
+  }
+  function hush() { line = []; talking = false; clearTimeout(watchdog); if (canSpeak) { try { speechSynthesis.cancel(); } catch {} } }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on) hush();
+    try { localStorage.setItem('math-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) request(); });
+
+  // Browsers keep the voice quiet until the first tap, so the first request may go unheard: say it then.
+  let heard = false;
+  addEventListener('pointerup', () => { wake(); if (!heard && !round.moved) { hush(); request(); } heard = true; }, { capture: true, once: true });
+
+  // ---------- How big the sums get (3, 5 or 10), and which kind: adding, taking away or both ----------
+  const MODES = { add: ['+', 'Adding'], take: ['−', 'Taking away'], both: ['+ −', 'Both'] };
+  let max = 5, mode = 'both';
+  try {
+    max = [3, 5, 10].find(n => n === +localStorage.getItem('math-max')) || 5;
+    if (MODES[localStorage.getItem('math-mode')]) mode = localStorage.getItem('math-mode');
+  } catch {}
+  function showSettings() {
+    $('maxNum').textContent = '1–' + max;
+    maxBtn.querySelector('span').textContent = 'Up to ' + max;
+    maxBtn.setAttribute('aria-label', 'Sums up to ' + max + '. Tap to change');
+    $('modeSign').textContent = MODES[mode][0];
+    modeBtn.querySelector('span').textContent = MODES[mode][1];
+    modeBtn.setAttribute('aria-label', MODES[mode][1] + '. Tap to change');
+    try { localStorage.setItem('math-max', max); localStorage.setItem('math-mode', mode); } catch {}
+  }
+  showSettings();
+  maxBtn.addEventListener('click', () => { max = { 3: 5, 5: 10, 10: 3 }[max]; showSettings(); newRound(); });
+  modeBtn.addEventListener('click', () => { mode = { both: 'add', add: 'take', take: 'both' }[mode]; showSettings(); newRound(); });
+
+  // ---------- A round ----------
+  // move: b ducks hop in (or go home), one tap each -> ask: how many are in the pond? -> done
+  let round = { phase: 'none' }, rounds = 0;
+  // Waits belong to a round: starting a new one forgets them all.
+  let timers = [];
+  const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+
+  // The first sums are always the same gentle steps ("one more"), then anything up to the chosen number.
+  const FIRST = { both: [['+', 1, 1], ['+', 2, 1], ['-', 2, 1], ['-', 3, 1]], add: [['+', 1, 1], ['+', 2, 1], ['+', 1, 2]], take: [['-', 2, 1], ['-', 3, 1], ['-', 3, 2]] };
+  function nextSum() {
+    if (rounds < FIRST[mode].length) return FIRST[mode][rounds];
+    for (;;) {
+      const op = mode === 'both' ? pick(['+', '-']) : mode === 'add' ? '+' : '-';
+      const whole = 2 + (Math.random() * (max - 1) | 0), b = 1 + (Math.random() * Math.min(5, whole - 1) | 0);
+      const a = op === '+' ? whole - b : whole;
+      if (op !== round.op || a !== round.a || b !== round.b) return [op, a, b];
+    }
+  }
+
+  function newRound(set) {
+    timers.forEach(clearTimeout);
+    timers = [];
+    const [op, a, b] = set || nextSum();
+    rounds++;
+    const add = op === '+', color = pick(COLORS);
+    round = { op, a, b, add, color, answer: add ? a + b : a - b, moved: 0, counted: 0, phase: 'move', busy: false, ducks: [] };
+    answers.hidden = true;
+    answers.innerHTML = '';
+    mama.classList.remove('party');
+    flock.innerHTML = '';
+    for (let i = 0; i < (add ? a + b : a); i++) {
+      const el = document.createElement('div'), joiner = add && i >= a;
+      el.className = 'duck ' + (joiner ? 'wait' : 'swim');
+      el.style.setProperty('--d', (-Math.random() * 2.6).toFixed(2) + 's');
+      el.innerHTML = drawDuck(joiner ? color : YELLOW);
+      flock.appendChild(el);
+      round.ducks.push({ el, slot: i, bank: joiner ? i - a : -1 });
+    }
+    drawSum();
+    layout();
+    request();
+    idle(true);
+  }
+
+  const dots = n => `<span class="dots">${'<i></i>'.repeat(n)}</span>`;
+  function drawSum(done) {
+    const { a, b, add, answer, color } = round;
+    sum.style.setProperty('--ca', YELLOW[2]);
+    sum.style.setProperty('--cb', add ? color[2] : 'var(--ink-soft)');
+    sum.innerHTML = `<span class="a">${a}${dots(a)}</span><span class="op">${add ? '+' : '−'}</span><span class="b">${b}${dots(b)}</span><span class="op">=</span>` +
+      (done ? `<span class="c got">${answer}${dots(answer)}</span>` : '<span class="c wait">?</span>');
+    // More than five dots under a number would be wider than the number: squeeze them.
+    sum.querySelectorAll('.dots').forEach(d => { const n = d.children.length; if (n > 5) d.style.cssText = 'font-size:.085em;gap:.2em'; });
+  }
+
+  // ---------- Where everything goes ----------
+  // Bank and pond are side by side, or one above the other on an upright screen.
+  let size = 100;
+  let pondSpots = [], bankSpots = [];
+  function grid(box, n, s) {
+    const cols = Math.min(n, Math.max(1, Math.floor(box.w / s))), rows = Math.ceil(n / cols), out = [];
+    // Keep the rows even: 5 ducks are 3 + 2, not 4 + 1.
+    const per = Math.ceil(n / rows);
+    for (let i = 0; i < n; i++) {
+      const r = i / per | 0, inRow = Math.min(per, n - r * per), step = Math.min(box.w / per, s * 1.35), up = Math.min(box.h / rows, s * 1.2);
+      out.push({ x: box.x + box.w / 2 + (i % per - (inRow - 1) / 2) * step, y: box.y + box.h / 2 + (r - (rows - 1) / 2) * up });
+    }
+    return out;
+  }
+  function biggest(box, n) {
+    let best = 0;
+    for (let c = 1; c <= n; c++) best = Math.max(best, Math.min(box.w / c, box.h / Math.ceil(n / c)));
+    return Math.floor(best);
+  }
+  function layout() {
+    const W = world.clientWidth, H = world.clientHeight, tall = H > W * .95, m = 18;
+    const pb = tall ? { x: m, y: H * .34, w: W - 2 * m, h: H * .66 - m } : { x: W * .34, y: m, w: W * .66 - m, h: H - 2 * m };
+    const bank = tall ? { x: 0, y: 0, w: W, h: H * .34 - m } : { x: 0, y: 0, w: W * .34 - m, h: H };
+    const mb = tall ? { x: 0, y: 0, w: W * .34, h: bank.h } : { x: 0, y: 0, w: bank.w, h: H * .46 };
+    const line = tall ? { x: W * .34, y: 0, w: W * .66, h: bank.h } : { x: 0, y: H * .46, w: bank.w, h: H * .54 };
+    Object.assign(pond.style, { left: pb.x + 'px', top: pb.y + 'px', width: pb.w + 'px', height: pb.h + 'px' });
+    // The corners of the pond are round: keep the ducks in the middle of it.
+    const water = { x: pb.x + pb.w * .1, y: pb.y + pb.h * .1, w: pb.w * .8, h: pb.h * .8 };
+    const n = round.ducks.length;
+    size = Math.min(biggest(water, n), biggest(line, round.b), 190);
+    pondSpots = grid(water, n, size);
+    bankSpots = grid(line, round.b, size);
+    const big = Math.min(mb.w * .9, mb.h * .95, 260);
+    Object.assign(mama.style, { width: big + 'px', height: big * .92 + 'px', transform: `translate(${mb.x + (mb.w - big) / 2}px, ${mb.y + mb.h - big * .94}px)` });
+    round.ducks.forEach(place);
+  }
+  const spot = d => d.bank < 0 ? pondSpots[d.slot] : bankSpots[d.bank];
+  function at(d) {
+    const p = spot(d), s = size * .92;
+    return [p.x - s / 2, p.y - s * .46];
+  }
+  function place(d) {
+    const [x, y] = at(d), s = size * .92;
+    d.el.style.width = s + 'px';
+    d.el.style.height = s * .92 + 'px';
+    d.el.style.setProperty('--s', s + 'px');
+    d.el.style.zIndex = Math.round(y);
+    d.el.style.transform = `translate(${x}px, ${y}px)`;
+  }
+  addEventListener('resize', layout);
+
+  function hop(d, then) {
+    const from = d.from, [x, y] = at(d);
+    place(d);
+    d.el.style.zIndex = 999;
+    const jump = d.el.animate([
+      { transform: `translate(${from[0]}px, ${from[1]}px)`, easing: 'ease-out' },
+      { transform: `translate(${(from[0] + x) / 2}px, ${Math.min(from[1], y) - size * .5}px) rotate(${x > from[0] ? 8 : -8}deg)`, easing: 'ease-in' },
+      { transform: `translate(${x}px, ${y}px)` },
+    ], { duration: 650 });
+    const now = round;
+    jump.onfinish = () => { if (now === round) { place(d); then(); } };
+  }
+
+  // ---------- Talking ----------
+  function tell(text, fresh) { $('live').textContent = text; say(text, fresh); }
+  function request() {
+    const { a, b, add, phase, moved, answer } = round, left = b - moved;
+    if (phase === 'move') {
+      if (!moved) tell(`${ducks(a)} ${a === 1 ? 'is' : 'are'} swimming.`, true);
+      if (add) tell(`${WORDS[left]} more ${left === 1 ? 'wants' : 'want'} to swim! Tap the ${left === 1 ? 'duck' : 'ducks'}!`, !!moved);
+      else tell(`${WORDS[left]} ${moved ? 'more ' : ''}${left === 1 ? 'goes' : 'go'} home to Mama! Tap ${left === 1 ? 'a duck' : low(left) + ' ducks'}!`, !!moved);
+    } else if (phase === 'ask') tell('How many ducks are swimming now?', true);
+    else if (phase === 'done') tell(sentence(answer), true);
+  }
+  const sentence = n => round.add ? `${WORDS[round.a]} plus ${low(round.b)} makes ${low(n)}!` : `${WORDS[round.a]} take away ${low(round.b)} leaves ${low(n)}!`;
+  sum.addEventListener('click', () => { wake(); restart(sum.querySelector('.c'), 'got'); request(); idle(true); });
+  function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+
+  // ---------- Moving the ducks ----------
+  const swimming = () => round.ducks.filter(d => d.bank < 0);
+  const canMove = d => round.phase === 'move' && round.moved < round.b && (round.add ? d.bank >= 0 : d.bank < 0);
+
+  function move(d) {
+    const now = round, n = ++now.moved;
+    idle(true);
+    d.from = at(d);
+    d.el.classList.remove('wait', 'swim', 'hey');
+    d.bank = now.add ? -1 : n - 1;
+    quack();
+    say(WORDS[n] + '!', n === 1); // the first tap cuts the asking short
+    hop(d, () => {
+      if (now.add) { d.el.classList.add('swim'); splash(); }
+      now.landed = (now.landed || 0) + 1;
+      if (now.landed === now.b) later(ask, 700);
+    });
+  }
+
+  function ask() {
+    const { answer } = round;
+    round.phase = 'ask';
+    // Three numbers in order: the right one and its nearest neighbours.
+    const near = [];
+    for (let n = 1; n <= Math.max(max, 3); n++) if (n !== answer) near.push(n);
+    shuffle(near).sort((x, y) => Math.abs(x - answer) - Math.abs(y - answer));
+    const options = [answer, near[0], near[1]].sort((x, y) => x - y);
+    answers.innerHTML = '';
+    options.forEach((n, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pick';
+      b.dataset.n = n;
+      b.style.setProperty('--i', i);
+      b.setAttribute('aria-label', n);
+      b.innerHTML = n + dots(n);
+      if (n > 5) b.lastChild.style.cssText = 'font-size:.085em;gap:.2em';
+      b.addEventListener('pointerdown', e => { if (!e.button) { wake(); choose(b); } });
+      b.addEventListener('click', e => { if (e.detail === 0) choose(b); }); // keyboard Enter/Space
+      answers.appendChild(b);
+    });
+    answers.hidden = false;
+    request();
+    idle(true);
+  }
+
+  // Tap the swimming ducks to count them: each gets its number.
+  function count(d) {
+    if (d.n) { wiggle(d); say(WORDS[d.n] + '!', true); return; }
+    d.n = ++round.counted;
+    d.el.insertAdjacentHTML('beforeend', `<b>${d.n}</b>`);
+    wiggle(d);
+    note(d.n);
+    say(WORDS[d.n] + '!', d.n === 1);
+  }
+  function wiggle(d) { restart(d.el, 'hey'); }
+
+  function choose(b) {
+    const now = round, n = +b.dataset.n;
+    if (now.phase !== 'ask' || now.busy || b.classList.contains('no')) return;
+    idle(true);
+    if (n === now.answer) return right(b);
+    // Not that one: count the ducks together, then try again.
+    b.classList.add('no');
+    boing();
+    now.busy = true;
+    now.counted = 0;
+    now.ducks.forEach(d => { d.n = 0; d.el.querySelector('b')?.remove(); });
+    say(`Not ${low(n)}. Let's count!`, true);
+    const line = swimming().sort((x, y) => x.slot - y.slot);
+    const step = i => {
+      if (talking && soundOn) return later(() => step(i), 150);
+      if (i < line.length) { count(line[i]); return later(() => step(i + 1), 800); }
+      say(`${ducks(now.answer)}! Can you find number ${low(now.answer)}?`);
+      now.busy = false;
+      idle(true);
+    };
+    later(() => step(0), 900);
+  }
+
+  function right(b) {
+    const now = round;
+    now.phase = 'done';
+    clearTimeout(idleT);
+    b.classList.add('yes');
+    drawSum(true);
+    tell('Yes! ' + sentence(now.answer), true);
+    fanfare();
+    confetti();
+    now.ducks.forEach(d => { d.el.classList.remove('hey'); d.el.classList.add('party'); });
+    mama.classList.add('party');
+    const leave = tries => { if (talking && tries < 8) later(() => leave(tries + 1), 500); else newRound(); };
+    later(() => leave(0), 4600);
+  }
+
+  // Small fingers miss: the nearest duck to the tap counts, if it is close.
+  world.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    e.preventDefault();
+    wake();
+    const box = world.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
+    const far = d => { const p = spot(d); return Math.hypot(p.x - x, p.y - y); };
+    const close = round.ducks.filter(d => far(d) < size * .8).sort((p, q) => far(p) - far(q));
+    const mover = close.find(canMove);
+    if (mover) return move(mover);
+    const d = close[0];
+    if (!d) return;
+    if (round.phase === 'ask' && !round.busy && d.bank < 0) { idle(true); count(d); }
+    else { quack(); if (round.phase !== 'done') wiggle(d); }
+  });
+  flock.addEventListener('animationend', e => e.target.parentNode.classList?.remove('hey'));
+
+  // ---------- A little help ----------
+  // Nobody touching anything? A duck (or the right number, once all are counted) wiggles, and the voice asks again (twice at most).
+  let idleT = 0, nudges = 0;
+  function idle(reset) {
+    clearTimeout(idleT);
+    if (reset) nudges = 0;
+    idleT = setTimeout(() => {
+      if (!document.hidden && !round.busy && round.phase !== 'done') {
+        const d = round.ducks.find(canMove);
+        if (d) wiggle(d);
+        else if (round.phase === 'ask') {
+          const next = swimming().find(k => !k.n);
+          if (next) wiggle(next);
+          else restart(answers.querySelector(`[data-n="${round.answer}"]`), 'hey');
+        }
+        if (nudges++ < 2) request();
+      }
+      idle();
+    }, 8000);
+  }
+
+  // ---------- Keyboard: number keys answer, any other key moves or counts a duck ----------
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('button, a')) return;
+    if (e.key === 'Tab' || e.key === 'Escape' || /^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    wake();
+    heard = true;
+    const d = round.ducks.find(canMove);
+    if (d) return move(d);
+    if (round.phase !== 'ask' || round.busy) return;
+    const b = /^\d$/.test(e.key) && answers.querySelector(`[data-n="${e.key === '0' ? 10 : e.key}"]`);
+    if (b) return choose(b);
+    const next = swimming().find(k => !k.n);
+    if (next) { idle(true); count(next); }
+  });
+
+  // ---------- Confetti ----------
+  const cv = document.getElementById('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 120; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+  newRound();
+  window.__math = { round: () => round, start: (op, a, b) => newRound([op, a, b]) };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>

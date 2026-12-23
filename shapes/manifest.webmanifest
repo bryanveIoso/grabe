@@ -1,0 +1,38 @@
+{
+  "name": "Shape Shop",
+  "short_name": "Shape Shop",
+  "description": "Put the shapes in the holes and wake up the robot.",
+  "id": "/shapes/",
+  "start_url": "/shapes/",
+  "scope": "/shapes/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffe7b0",
+  "theme_color": "#ffe7b0",
+  "icons": [
+    {
+      "src": "/shapes/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/shapes/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/shapes/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/shapes/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "name": "Sink or Float",
+  "short_name": "Sink or Float",
+  "description": "Drop a rock, an apple, a duck and more into the water. Does it sink or float?",
+  "id": "/sink/",
+  "start_url": "/sink/",
+  "scope": "/sink/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#d8f0fb",
+  "theme_color": "#d8f0fb",
+  "icons": [
+    {
+      "src": "/sink/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/sink/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/sink/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/sink/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

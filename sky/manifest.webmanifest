@@ -1,0 +1,38 @@
+{
+  "name": "Weather Painter",
+  "short_name": "Weather",
+  "description": "Swipe the sky to make sunshine, rain, snow, wind and rainbows over the farm, and watch the animals play.",
+  "id": "/sky/",
+  "start_url": "/sky/",
+  "scope": "/sky/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#6fc3ff",
+  "theme_color": "#6fc3ff",
+  "icons": [
+    {
+      "src": "/sky/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/sky/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/sky/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/sky/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

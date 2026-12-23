@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- no-zoom: stops pinch, double-tap and ctrl/wheel zoom, iOS Safari included. Keep this block in every game page. -->
+<style>html{touch-action:pan-x pan-y}</style>
+<script>
+(function(){
+  function stop(e){ if (e.cancelable) e.preventDefault(); }
+  ['gesturestart','gesturechange','gestureend','dblclick'].forEach(function(t){ document.addEventListener(t, stop, {passive:false}); });
+  document.addEventListener('touchmove', function(e){ if (e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) stop(e); }, {passive:false});
+  document.addEventListener('wheel', function(e){ if (e.ctrlKey) stop(e); }, {passive:false});
+  document.addEventListener('keydown', function(e){ if ((e.ctrlKey || e.metaKey) && /^[=+\-_0]$/.test(e.key)) stop(e); });
+})();
+</script>
+<title>Animal Memory · Look, remember and match</title>
+<meta name="description" content="A memory game for little ones: look at the animals, watch them turn over, then open two at a time to find the pairs. 4 by 4, 6 by 6 or 8 by 8.">
+<meta name="theme-color" content="#ffeeda">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%237a6cf0'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%234e40b4'%3E?%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/memory/apple-touch-icon.png">
+<link rel="manifest" href="/memory/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Memory">
+<meta name="application-name" content="Memory">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/memory/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/memory/">
+<meta property="og:title" content="Animal Memory · Look, remember and match">
+<meta property="og:description" content="Look at the animals, watch them turn over, then open two at a time to find the pairs.">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* Two cards of every animal, face up for a few seconds and then turned over. Open two at a
+   time: the same animal twice stays open, two different ones turn back over.
+   Three grid sizes: 4 by 4, 6 by 6 and 8 by 8. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --rim: #7a6cf0;
+  --rim-dark: #4e40b4;
+  --yes: #3fbf6b;
+  --bg: #ffe6cf;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--bg);
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.scene { position: fixed; inset: 0; z-index: -1; background: linear-gradient(#ffeeda, #ffd9ba); }
+.scene svg { width: 100%; height: 100%; }
+
+.stage {
+  height: 100%;
+  display: grid;
+  grid-template: "hint sizes controls" auto "bar bar bar" 12px "field field field" minmax(0, 1fr) / minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 8px 12px;
+  align-items: center;
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+  padding-block: 12px;
+}
+.hint {
+  grid-area: hint; justify-self: start;
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 16px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 15px/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { grid-area: controls; justify-self: end; display: flex; gap: 8px; }
+.sizes { grid-area: sizes; display: flex; gap: 8px; }
+.ctrl, .size {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.size { padding: 0 16px; font: 700 18px/1 var(--font-display); }
+.size[aria-pressed="true"] { background: var(--rim); color: #fff; box-shadow: 0 3px 0 var(--rim-dark); }
+.ctrl:hover, .size:not([aria-pressed="true"]):hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+[hidden] { display: none !important; }
+@media (max-width: 1240px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+}
+/* Phones and tablets held upright: the sizes go under the cards, near the thumbs */
+@media (max-width: 760px), (orientation: portrait) {
+  .stage { grid-template: "controls" auto "bar" 12px "field" minmax(0, 1fr) "sizes" auto / minmax(0, 1fr); padding-inline: 8px; }
+  .hint { display: none; }
+  .controls { justify-self: stretch; }
+  #peekBtn { margin-right: auto; }
+  .sizes { justify-self: center; }
+  .size { height: 48px; padding: 0 22px; }
+}
+/* Phones held sideways: buttons down both sides, so the cards get the whole height */
+@media (orientation: landscape) and (max-height: 520px) {
+  .stage { grid-template: "sizes bar controls" 8px "sizes field controls" minmax(0, 1fr) / auto minmax(0, 1fr) auto; padding-block: 6px; row-gap: 4px; }
+  .hint { display: none; }
+  .sizes, .controls { flex-direction: column; align-self: center; justify-self: center; }
+  #peekBtn { margin: 0; }
+}
+
+/* How much looking time is left */
+.bar { grid-area: bar; justify-self: center; width: min(100%, 460px); height: 100%; border-radius: 99px; background: rgba(45, 36, 64, .12); overflow: hidden; visibility: hidden; }
+.bar i { display: block; height: 100%; border-radius: 99px; background: #ffb020; transform-origin: 0 50%; }
+.looking .bar { visibility: visible; }
+.looking .bar i { animation: drain var(--look, 5s) linear both; }
+@keyframes drain { to { transform: scaleX(0); } }
+
+/* The cards. --n (cards in a row), --c (one card) and --gap are worked out in layout(). */
+.field {
+  grid-area: field; align-self: stretch; position: relative; min-height: 0;
+  display: grid; grid-template-columns: repeat(var(--n, 4), var(--c, 80px)); grid-auto-rows: var(--c, 80px);
+  gap: var(--gap, 8px); place-content: center;
+}
+.card {
+  position: relative; margin: 0; padding: 0; border: 0; background: none; color: inherit; cursor: pointer;
+  perspective: calc(var(--c) * 5); touch-action: none;
+}
+.card:focus-visible { outline-offset: 1px; border-radius: 18%; }
+.flip { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .38s cubic-bezier(.4, 0, .3, 1.2); transition-delay: calc(var(--wave, 0) * 1ms); }
+.up .flip { transform: rotateY(180deg); }
+.side {
+  position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden;
+  border-radius: 18%; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+}
+.back { background: var(--rim); box-shadow: inset 0 0 0 calc(var(--c) * .05) #a89dff, 0 calc(var(--c) * .04) 0 var(--rim-dark); }
+.back svg { width: 58%; height: 58%; }
+.front {
+  transform: rotateY(180deg); background: var(--tint);
+  box-shadow: inset 0 0 0 calc(var(--c) * .05) #fff, 0 calc(var(--c) * .04) 0 rgba(45, 36, 64, .25);
+  font: calc(var(--c) * .66)/1 var(--font-emoji);
+}
+.done .front { box-shadow: inset 0 0 0 calc(var(--c) * .07) var(--yes), 0 calc(var(--c) * .04) 0 #238a48; }
+.card:active { transform: scale(.94); }
+.pic { display: block; }
+.again .pic, .pair .pic { animation: hop .5s ease 2; }
+@keyframes hop { 40% { transform: translateY(-12%) scale(1.12); } }
+.wig { animation: wiggle .8s ease-in-out 2; }
+@keyframes wiggle { 0%, 100% { transform: none; } 20% { transform: rotate(-9deg) scale(1.08); } 45% { transform: rotate(8deg) scale(1.08); } 70% { transform: rotate(-5deg); } }
+.party .pic { animation: dance .6s ease-in-out infinite alternate; }
+.party .card:nth-child(2n) .pic { animation-delay: -.6s; }
+@keyframes dance { from { transform: rotate(-10deg); } to { transform: rotate(10deg) translateY(-6%); } }
+
+/* The big start button: it waits until little eyes are looking */
+#go {
+  position: absolute; left: 50%; top: 50%; width: clamp(120px, 26vmin, 210px); aspect-ratio: 1; margin: 0; padding: 0;
+  translate: -50% -50%; border: 8px solid #fff; border-radius: 50%; background: #ff6b9a; color: #fff; cursor: pointer;
+  box-shadow: 0 8px 0 #cf3f70, 0 14px 40px rgba(45, 36, 64, .4); animation: beat 1.2s ease-in-out infinite;
+}
+#go svg { display: block; width: 56%; margin: auto; translate: 6% 0; }
+@keyframes beat { 50% { transform: scale(1.08); } }
+
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+@media (prefers-reduced-motion: reduce) {
+  .card, .pic, #go { animation: none !important; }
+  .flip { transition-duration: .01s; }
+}
+</style>
+</head>
+<body>
+<div class="scene" aria-hidden="true">
+  <svg><defs>
+    <g id="paw"><ellipse cx="50" cy="66" rx="25" ry="21"/><ellipse cx="17" cy="45" rx="10" ry="13" transform="rotate(-24 17 45)"/><ellipse cx="38" cy="25" rx="10.500" ry="14" transform="rotate(-7 38 25)"/><ellipse cx="62" cy="25" rx="10.500" ry="14" transform="rotate(7 62 25)"/><ellipse cx="83" cy="45" rx="10" ry="13" transform="rotate(24 83 45)"/></g>
+    <pattern id="paws" width="220" height="220" patternUnits="userSpaceOnUse"><g fill="#ffcfa6"><use href="#paw" transform="translate(20 24) rotate(-18 28 28) scale(.56)"/><use href="#paw" transform="translate(130 130) rotate(16 28 28) scale(.56)"/></g></pattern>
+  </defs><rect width="100%" height="100%" fill="url(#paws)"/></svg>
+</div>
+
+<div class="stage">
+  <p class="hint"><i aria-hidden="true">?</i><span id="hintText">Tap to start!</span></p>
+  <div class="sizes" id="sizes" role="group" aria-label="How many cards">
+    <button class="size" type="button" data-n="4" aria-label="4 by 4, 16 cards">4×4</button>
+    <button class="size" type="button" data-n="6" aria-label="6 by 6, 36 cards">6×6</button>
+    <button class="size" type="button" data-n="8" aria-label="8 by 8, 64 cards">8×8</button>
+  </div>
+  <div class="controls">
+    <button class="ctrl" id="peekBtn" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M2.500 12C5 7.500 8.300 5.500 12 5.500s7 2 9.500 6.500c-2.500 4.500-5.800 6.500-9.500 6.500S5 16.500 2.500 12z"/><circle cx="12" cy="12" r="3.200" fill="currentColor"/></svg>
+      <span>Look again</span>
+    </button>
+    <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+      <span>All games</span>
+    </a>
+    <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+        <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+      </svg>
+      <span>Sound on</span>
+    </button>
+    <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+        <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+      </svg>
+      <span>Full screen</span>
+    </button>
+  </div>
+  <div class="bar" aria-hidden="true"><i></i></div>
+  <main class="field" id="field" aria-label="Animal cards"></main>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- The animals ----------
+  // 32 of them, enough for two of each on the 8 by 8 grid.
+  const ANIMALS = [
+    ['🐢', 'turtle'], ['🦕', 'long neck dinosaur'], ['🦖', 'T Rex'], ['🐬', 'dolphin'], ['🐵', 'monkey'], ['🐻', 'bear'], ['🐳', 'whale'], ['🐘', 'elephant'],
+    ['🦁', 'lion'], ['🐯', 'tiger'], ['🐶', 'dog'], ['🐱', 'cat'], ['🐰', 'bunny'], ['🐼', 'panda'], ['🐨', 'koala'], ['🐸', 'frog'],
+    ['🐷', 'pig'], ['🐮', 'cow'], ['🦊', 'fox'], ['🦒', 'giraffe'], ['🦓', 'zebra'], ['🐙', 'octopus'], ['🦀', 'crab'], ['🐠', 'fish'],
+    ['🦋', 'butterfly'], ['🐝', 'bee'], ['🐞', 'ladybug'], ['🐧', 'penguin'], ['🦉', 'owl'], ['🦜', 'parrot'], ['🐥', 'chick'], ['🐌', 'snail'],
+  ].map(([pic, name], i) => ({ pic, name, note: i % 8, tint: ['#ffe08a', '#c9f0b8', '#bfe6ff', '#ffc9d8', '#dccfff', '#ffd2ad', '#b8f0e2', '#f4f0a8'][(i * 3 + (i >> 3)) % 8] }));
+  const TWINS = { bunny: 'bunnies', butterfly: 'butterflies', fish: 'fish', octopus: 'octopuses', fox: 'foxes', 'T Rex': 'T Rexes' };
+  const two = a => 'Two ' + (TWINS[a.name] || a.name + 's') + '!';
+  const PAW = '<svg viewBox="0 0 100 92" aria-hidden="true" fill="#ffe27a"><use href="#paw"/></svg>';
+
+  const field = document.getElementById('field');
+  const hintText = document.getElementById('hintText');
+  const peekBtn = document.getElementById('peekBtn');
+  const soundBtn = document.getElementById('soundBtn');
+  const fsBtn = document.getElementById('fsBtn');
+  const sizeBtns = [...document.querySelectorAll('.size')];
+
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = a => a[Math.random() * a.length | 0];
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('memory-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine') {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  // Each animal has its own little note, so the two that match sound the same too.
+  const note = a => { const f = 392 * Math.pow(2, [0, 2, 4, 7, 9, 12, 14, 16][a.note] / 12); tone(f, 0, .28, .14, 'triangle'); tone(f * 2, .03, .2, .05); };
+  const twinkle = () => [1046.5, 1318.5, 1568].forEach((f, k) => tone(f, k * .07, .25, .09));
+  const swish = () => [520, 440, 370].forEach((f, k) => tone(f, k * .05, .14, .05));
+  const fanfare = () => [0, 4, 7, 12, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .13, .5, .14));
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // A name is never cut off halfway: if Hue taps faster than the voice can talk, it finishes
+  // what it's saying and then says the newest thing. (Cards open when the finger lifts,
+  // because phones only allow speech once a tap has finished.)
+  let speaking = false, queued = null, watchdog = 0;
+  function say(text, rate = .85) {
+    if (!soundOn || !canSpeak) return;
+    if (speaking) { queued = { text, rate }; return; }
+    try {
+      if (speechSynthesis.paused) speechSynthesis.resume();
+      const u = new SpeechSynthesisUtterance(text);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = rate;
+      u.pitch = 1.2;
+      speaking = true;
+      let over = false;
+      const done = () => {
+        if (over) return;
+        over = true;
+        speaking = false;
+        clearTimeout(watchdog);
+        if (queued) { const q = queued; queued = null; say(q.text, q.rate); }
+      };
+      u.onend = done; u.onerror = done;
+      clearTimeout(watchdog);
+      watchdog = setTimeout(done, 1200 + text.length * 120); // some phones forget to say "done"
+      speechSynthesis.speak(u);
+    } catch { speaking = false; }
+  }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on && canSpeak) { queued = null; try { speechSynthesis.cancel(); } catch {} }
+    try { localStorage.setItem('memory-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) twinkle(); });
+
+  // ---------- A round ----------
+  const LOOK = { 4: 5000, 6: 7000, 8: 10000 }; // how long every picture shows at the start
+  const APART = 1500;   // how long two different animals stay open
+  const FLIP = 400;
+  const WORDS = { 4: 'Four by four!', 6: 'Six by six!', 8: 'Eight by eight!' };
+  let size = 4;
+  try { const s = +localStorage.getItem('memory-size'); if (LOOK[s]) size = s; } catch {}
+  let cards = [];       // { el, animal, n, done }
+  let up = [];          // the one or two cards open right now, not matched yet
+  let misses = 0;       // since the last pair
+  let phase = 'wait';   // wait (big start button), look (all pictures showing), play, party
+  let round = 0;        // old timers check this, so they never touch a new round
+  let closeT = 0, lookT = 0, upAt = 0;
+  let lastAnimals = [];
+
+  function deal() {
+    round++;
+    clearTimeout(closeT); clearTimeout(lookT); clearTimeout(idleT);
+    phase = 'wait'; up = []; misses = 0;
+    document.body.classList.remove('party', 'looking');
+    // Animals that weren't in the last round come first.
+    const chosen = shuffle(ANIMALS.slice()).sort((a, b) => lastAnimals.includes(a) - lastAnimals.includes(b)).slice(0, size * size / 2);
+    lastAnimals = chosen;
+    field.innerHTML = '';
+    cards = shuffle([...chosen, ...chosen]).map((animal, i) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'card';
+      el.style.setProperty('--tint', animal.tint);
+      el.innerHTML = `<span class="flip"><span class="side back">${PAW}</span><span class="side front"><span class="pic">${animal.pic}</span></span></span>`;
+      const card = { el, animal, n: i + 1, done: false };
+      show(card, false);
+      el.addEventListener('pointerup', e => { if (e.button) return; e.preventDefault(); tap(card); });
+      el.addEventListener('click', e => { if (e.detail === 0) tap(card); }); // keyboard Enter/Space
+      field.appendChild(el);
+      return card;
+    });
+    sizeBtns.forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.n === size)));
+    layout();
+  }
+
+  // The big start button, so the pictures never flash by before anyone is looking.
+  function waitForStart() {
+    const go = document.createElement('button');
+    go.id = 'go'; go.type = 'button';
+    go.setAttribute('aria-label', 'Start');
+    go.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.500v17l14-8.500z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>';
+    go.addEventListener('click', start);
+    field.appendChild(go);
+    hintText.textContent = 'Tap to start!';
+  }
+  function start() {
+    if (phase !== 'wait') return;
+    wake();
+    document.getElementById('go')?.remove();
+    look(LOOK[size], 'Look! Remember the animals!');
+  }
+
+  function show(card, open, wave = 0) {
+    card.el.style.setProperty('--wave', wave);
+    card.el.classList.toggle('up', open);
+    card.el.setAttribute('aria-label', open ? card.animal.name : 'Card ' + card.n);
+  }
+  const waveOf = c => ((c.n - 1) % size + ((c.n - 1) / size | 0)) * 35; // corner to corner
+
+  // Every picture shows for a while, then they all turn over.
+  function look(ms, words) {
+    clearTimeout(closeT); clearTimeout(lookT); clearTimeout(idleT);
+    up = [];
+    phase = 'look';
+    cards.forEach(c => { if (!c.done) { c.el.classList.remove('wig', 'again'); show(c, true, waveOf(c)); } });
+    swish();
+    say(words);
+    hintText.textContent = 'Look and remember!';
+    document.body.style.setProperty('--look', ms + 'ms');
+    document.body.classList.remove('looking');
+    void field.offsetWidth;
+    document.body.classList.add('looking');
+    lookT = setTimeout(() => {
+      document.body.classList.remove('looking');
+      cards.forEach(c => { if (!c.done) show(c, false, waveOf(c)); });
+      swish();
+      say('Now find two the same!');
+      hintText.textContent = 'Find two the same!';
+      lookT = setTimeout(() => { phase = 'play'; idle(); }, FLIP + size * 70);
+    }, ms);
+  }
+
+  // The cards are always a square, as big as the screen allows.
+  function layout() {
+    const s = Math.min(field.clientWidth, field.clientHeight - 6);
+    if (s <= 0) return;
+    const gap = Math.max(3, Math.min(16, Math.round(s / size * .08)));
+    field.style.setProperty('--n', size);
+    field.style.setProperty('--gap', gap + 'px');
+    field.style.setProperty('--c', Math.min(190, Math.floor((s - gap * (size - 1)) / size)) + 'px');
+  }
+  addEventListener('resize', layout);
+
+  function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+
+  function tap(card) {
+    wake();
+    if (phase === 'wait') { start(); return; }
+    if (phase === 'party') return;
+    if (phase === 'look' || card.done || up.includes(card)) {
+      // A picture that's already showing: a hop and its name.
+      if (!card.el.classList.contains('up')) return;
+      restart(card.el, 'again');
+      note(card.animal);
+      say(card.animal.name + '!');
+      return;
+    }
+    if (up.length === 2) {
+      // Two different animals are still open. Leave a moment to see them, then a tap on
+      // another card turns them over early.
+      if (performance.now() - upAt < 700) return;
+      turnBack();
+    }
+    idle();
+    card.el.classList.remove('wig');
+    show(card, true);
+    up.push(card);
+    upAt = performance.now();
+    note(card.animal);
+    const [a, b] = up;
+    if (!b) {
+      say(card.animal.name + '!');
+      hintText.textContent = 'Where is the other one?';
+    } else if (a.animal === b.animal) match(a, b);
+    else {
+      misses++;
+      say(card.animal.name + '!');
+      hintText.textContent = 'Not the same. Try again!';
+      closeT = setTimeout(turnBack, APART);
+    }
+  }
+
+  function turnBack() {
+    clearTimeout(closeT);
+    up.forEach(c => { c.el.classList.remove('again'); show(c, false); });
+    if (up.length) swish();
+    up = [];
+    hintText.textContent = 'Find two the same!';
+  }
+
+  function match(a, b) {
+    const me = round;
+    up = []; misses = 0;
+    a.done = b.done = true;
+    say(two(a.animal));
+    const found = cards.filter(c => c.done).length / 2, all = cards.length / 2;
+    hintText.textContent = `${found} of ${all} found!`;
+    setTimeout(() => {
+      if (me !== round) return;
+      twinkle();
+      for (const c of [a, b]) { c.el.classList.remove('again'); c.el.classList.add('done', 'pair'); }
+    }, FLIP);
+    if (found === all) celebrate();
+  }
+
+  function celebrate() {
+    const me = round;
+    phase = 'party';
+    clearTimeout(idleT);
+    setTimeout(() => {
+      if (me !== round) return;
+      document.body.classList.add('party');
+      fanfare();
+      confetti();
+      say('Hooray! You found all the animals!');
+      hintText.textContent = 'You found them all!';
+    }, 1700);
+    setTimeout(() => {
+      if (me !== round) return;
+      deal();
+      waitForStart();
+      say('Play again?');
+    }, 7600);
+  }
+
+  sizeBtns.forEach(b => b.addEventListener('click', () => {
+    wake();
+    size = +b.dataset.n;
+    try { localStorage.setItem('memory-size', size); } catch {}
+    deal();
+    look(LOOK[size], WORDS[size] + ' Look! Remember the animals!');
+  }));
+
+  // Look again: every hidden picture shows once more, for a bit less time.
+  peekBtn.addEventListener('click', () => {
+    wake();
+    if (phase === 'wait') start();
+    else if (phase === 'play') look(LOOK[size] * .6, 'Look again!');
+  });
+
+  // ---------- A little help ----------
+  // If nobody taps for a while, a card wiggles. When one animal is open, it's the matching
+  // card that wiggles, and sooner after a few misses.
+  let idleT = 0;
+  const twinOf = c => cards.find(o => o !== c && o.animal === c.animal);
+  const shut = () => cards.filter(c => !c.done && !up.includes(c));
+  function idle() {
+    clearTimeout(idleT);
+    idleT = setTimeout(() => {
+      if (phase !== 'play') return;
+      if (up.length < 2 && !document.hidden) {
+        const c = up.length ? twinOf(up[0]) : pick(shut());
+        restart(c.el, 'wig');
+        tone(620, 0, .12, .07, 'triangle'); tone(740, .16, .12, .07, 'triangle');
+        setTimeout(() => c.el.classList.remove('wig'), 1700);
+      }
+      idle();
+    }, misses >= 4 ? 3500 : 7000);
+  }
+
+  // ---------- Keyboard: any key opens a card ----------
+  // Key mashing can't remember where the animals are, so after two misses it finds them.
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('button, a')) return;
+    if (e.key === 'Tab' || e.key === 'Escape' || /^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    if (phase === 'wait') { start(); return; }
+    if (phase !== 'play') return;
+    tap(up.length === 1 && misses >= 2 ? twinOf(up[0]) : pick(shut()));
+  });
+
+  // ---------- Confetti ----------
+  const cv = document.getElementById('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 120; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+  deal();
+  waitForStart();
+  window.__memory = { ANIMALS, cards: () => cards, phase: () => phase };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
