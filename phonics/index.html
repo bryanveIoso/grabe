@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- no-zoom: stops pinch, double-tap and ctrl/wheel zoom, iOS Safari included. Keep this block in every game page. -->
+<style>html{touch-action:pan-x pan-y}</style>
+<script>
+(function(){
+  function stop(e){ if (e.cancelable) e.preventDefault(); }
+  ['gesturestart','gesturechange','gestureend','dblclick'].forEach(function(t){ document.addEventListener(t, stop, {passive:false}); });
+  document.addEventListener('touchmove', function(e){ if (e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) stop(e); }, {passive:false});
+  document.addEventListener('wheel', function(e){ if (e.ctrlKey) stop(e); }, {passive:false});
+  document.addEventListener('keydown', function(e){ if ((e.ctrlKey || e.metaKey) && /^[=+\-_0]$/.test(e.key)) stop(e); });
+})();
+</script>
+<title>Monkey Says · Learn the sounds that letters make</title>
+<meta name="description" content="A phonics game for little ones: tap a letter and the monkey shows how to say its sound, then tap three letters and hear them turn into a word.">
+<meta name="theme-color" content="#d3f3c0">
+<link rel="icon" href="/phonics/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/phonics/apple-touch-icon.png">
+<link rel="manifest" href="/phonics/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Monkey Says">
+<meta name="application-name" content="Monkey Says">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/phonics/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/phonics/">
+<meta property="og:title" content="Monkey Says · Learn the sounds that letters make">
+<meta property="og:description" content="Mmm, moon! Tap a letter, hear its sound, and watch the monkey's mouth to see how to say it.">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* Two ways to play, picked with the two big buttons at the bottom.
+   One sound: tap the letter. The monkey says its sound (his mouth shows how), then a word that starts with it.
+   After three words he asks "Can you say mmm?", cups his ear for a moment, and cheers.
+   Make a word: tap three letters to hear each one, then they slide together into a word.
+   There is no wrong answer, and nothing is recorded: the monkey always cheers. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #55536b;
+  --face: #fffdf8;
+  --rim: #e8792b;
+  --rim-dark: #a84c0c;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  --emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box; height: 100%; background: #8fd06a;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative; height: 100%; margin: 0; overflow: hidden; color: var(--ink); font-family: var(--font-ui);
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+[hidden] { display: none !important; }
+.scene { position: fixed; inset: 0; z-index: -1; }
+.scene svg { width: 100%; height: 100%; display: block; }
+
+.stage {
+  height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px;
+  padding: 12px max(14px, env(safe-area-inset-right, 0px)) 14px max(14px, env(safe-area-inset-left, 0px));
+}
+
+/* Top bar (same as the other games) */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0; padding: 6px 14px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 80%, transparent); font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--rim); color: #fff;
+  font: 700 17px/1 var(--font-display); box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px; border: 0; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 80%, transparent); color: var(--ink); font: 800 14px/1 var(--font-ui);
+  cursor: pointer; white-space: nowrap; text-decoration: none;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+@media (max-width: 900px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+}
+
+/* The monkey and the letters: side by side, or stacked on an upright phone */
+.play { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-rows: minmax(0, 1fr); align-items: center; gap: 2vw; min-height: 0; container-type: size; }
+.monkey { height: 100%; min-height: 0; border: 0; padding: 0; background: none; cursor: pointer; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: end center; }
+.monkey svg { width: 100%; height: 100%; max-height: 560px; overflow: visible; }
+.board { height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3cqh; --u: min(12cqw, 26cqh); }
+@media (max-aspect-ratio: 1/1) {
+  .play { grid-template-columns: none; grid-template-rows: minmax(0, .8fr) minmax(0, 1fr); gap: 6px; }
+  .board { --u: min(21cqw, 15cqh); }
+}
+
+/* One sound: a big letter and three pictures */
+.letter {
+  position: relative; width: calc(var(--u) * 2.1); height: calc(var(--u) * 2.1); border: 0; border-radius: 24%; cursor: pointer;
+  background: var(--face); box-shadow: inset 0 0 0 calc(var(--u) * .08) var(--rim), 0 calc(var(--u) * .1) 0 var(--rim-dark);
+  color: var(--rim-dark); font: 700 calc(var(--u) * 1.85)/1 var(--font-display); display: grid; place-items: center; padding: 0 0 .12em;
+}
+.letter small { position: absolute; top: .55em; right: .75em; font-size: .19em; color: var(--ink-soft); }
+.wait .letter, .block.next { animation: tapme 1.3s ease-in-out infinite; }
+@keyframes tapme { 0%, 60%, 100% { transform: none; } 75% { transform: translateY(-7%) scale(1.05); } 88% { transform: translateY(2%) scale(.98); } }
+.hit { animation: hit .4s ease !important; }
+@keyframes hit { 40% { transform: scale(1.12) rotate(-2deg); } }
+.shelf { display: flex; gap: calc(var(--u) * .2); }
+.pic {
+  width: calc(var(--u) * 1.25); height: calc(var(--u) * 1.3); border: 0; padding: 0; border-radius: 22%; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1em;
+  background: var(--face); box-shadow: 0 calc(var(--u) * .05) 0 rgba(45, 36, 64, .16); color: var(--ink);
+}
+.pic:empty { background: rgba(255, 253, 248, .35); box-shadow: inset 0 0 0 4px rgba(255, 253, 248, .75); cursor: default; }
+.pic .art { font: calc(var(--u) * .68)/1.1 var(--emoji); height: 1.1em; display: block; }
+.pic .art svg { width: 1.1em; height: 1.1em; }
+.pic .word { font: 600 max(13px, calc(var(--u) * .23))/1.1 var(--font-display); white-space: nowrap; }
+.pic .word.long { font-size: max(11px, calc(var(--u) * .18)); }
+.pic b, .made b { color: #d4500a; font-weight: 700; }
+.pic.in { animation: popin .5s cubic-bezier(.3, 1.7, .5, 1); }
+@keyframes popin { from { transform: translateY(-70%) scale(.3); } }
+
+/* Make a word: a present, then three letters that slide together */
+.gift { height: calc(var(--u) * 1.5); display: grid; place-items: center; font: calc(var(--u) * 1.3)/1.1 var(--emoji); border: 0; background: none; padding: 0; cursor: pointer; }
+.blocks { display: flex; gap: calc(var(--u) * .28); transition: gap .5s cubic-bezier(.5, 0, .3, 1); }
+.block {
+  width: calc(var(--u) * 1.3); height: calc(var(--u) * 1.45); border: 0; border-radius: 22%; cursor: pointer; padding: 0 0 .12em;
+  color: var(--ink-soft); background: var(--face); font: 700 calc(var(--u) * 1.25)/1 var(--font-display);
+  box-shadow: inset 0 0 0 calc(var(--u) * .06) #d9cfbd, 0 calc(var(--u) * .08) 0 #b8ab94; transition: border-radius .5s, transform .15s;
+}
+.block.on { color: #fff; background: var(--c); box-shadow: 0 calc(var(--u) * .08) 0 var(--cd); }
+.block:nth-child(1) { --c: #d93a4c; --cd: #9c2030; } .block:nth-child(2) { --c: #1c7fc4; --cd: #115583; } .block:nth-child(3) { --c: #7a4fd0; --cd: #533296; }
+.blocks.joined { gap: 0; }
+.blocks.joined .block { border-radius: 0; }
+.blocks.joined .block:first-child { border-radius: 22% 0 0 22%; }
+.blocks.joined .block:last-child { border-radius: 0 22% 22% 0; }
+.block.say { transform: translateY(-12%) scale(1.06); }
+
+/* Bottom bar: back, the two games, next */
+.bar { display: flex; justify-content: center; align-items: center; gap: clamp(8px, 2vw, 20px); }
+.go, .mode { border: 0; cursor: pointer; background: var(--face); color: var(--ink); box-shadow: 0 5px 0 rgba(45, 36, 64, .2); font: 600 clamp(16px, 2.6vmin, 22px)/1 var(--font-display); }
+.go { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; color: var(--rim-dark); flex: none; }
+.go svg { width: 32px; height: 32px; }
+.mode { height: 60px; padding: 0 clamp(12px, 2vw, 24px); border-radius: 20px; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.mode i { font-style: normal; display: inline-flex; gap: 2px; }
+.mode i b { display: grid; place-items: center; min-width: 26px; height: 30px; border-radius: 7px; background: #a84c0c; color: #fff; padding-bottom: 3px; }
+.mode[aria-pressed="true"] { background: #ffe28a; box-shadow: inset 0 0 0 4px var(--rim), 0 5px 0 var(--rim-dark); }
+.go:active, .mode:active { transform: translateY(3px); }
+@media (max-width: 480px) { .mode span { display: none; } .mode { padding: 0 16px; } }
+@media (max-width: 370px) { .go { width: 48px; height: 48px; } .mode { padding: 0 10px; } .bar { gap: 6px; } }
+
+/* The monkey's moving parts */
+#head { transform-origin: 200px 330px; }
+.talking #head { animation: nod .5s ease-in-out infinite alternate; }
+@keyframes nod { to { transform: translateY(-5px) rotate(1.2deg); } }
+.cheer .monkey svg { animation: jump .45s ease-in-out infinite alternate; }
+@keyframes jump { to { transform: translateY(-5%); } }
+#lids { animation: blink 4.6s infinite; transform-origin: 200px 172px; transform-box: view-box; transform: scaleY(0); }
+@keyframes blink { 0%, 95%, 100% { transform: scaleY(0); } 97%, 98.5% { transform: scaleY(1); } }
+#mouth > g { display: none; }
+#mouth > g.show { display: block; }
+#air, #ear, #waves { opacity: 0; }
+#air.show { opacity: 1; animation: air .5s linear infinite; }
+@keyframes air { from { transform: translateX(-6px); } to { transform: translateX(10px); } }
+.listen #ear { opacity: 1; }
+.listen #armR { opacity: 0; }
+.listen #head { transform: rotate(5deg); transition: transform .3s; }
+.listen #waves { opacity: 1; }
+#waves path { animation: wave 1s ease-in-out infinite; }
+#waves path:nth-child(2) { animation-delay: -.3s; } #waves path:nth-child(3) { animation-delay: -.6s; }
+@keyframes wave { 50% { opacity: .15; } }
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+@media (prefers-reduced-motion: reduce) {
+  .wait .letter, .block.next, .talking #head, .cheer .monkey svg, #lids, #air.show, #waves path, .pic.in { animation: none !important; }
+}
+</style>
+</head>
+<body class="wait">
+<div class="scene" aria-hidden="true">
+  <svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice">
+    <rect width="1000" height="600" fill="#d3f3c0"/>
+    <circle cx="500" cy="330" r="380" fill="#e6facf"/>
+    <path d="M0 470Q180 410 380 460T780 450T1000 470V600H0Z" fill="#a9e07f"/>
+    <path d="M0 530Q250 480 520 525T1000 515V600H0Z" fill="#8fd06a"/>
+    <g fill="none" stroke="#5fb04c" stroke-width="9" stroke-linecap="round"><path d="M40 0q24 90-8 170M960 0q-30 80 6 200M890 0q14 50-6 96"/></g>
+    <g fill="#6cbf55"><path d="M0 0h230Q170 74 96 52 58 96 0 88Z"/><path d="M1000 0H760q50 80 130 54 44 44 110 30Z"/></g>
+    <g fill="#5fb04c"><ellipse cx="22" cy="150" rx="24" ry="11" transform="rotate(35 22 150)"/><ellipse cx="978" cy="150" rx="24" ry="11" transform="rotate(-35 978 150)"/><ellipse cx="50" cy="104" rx="22" ry="10" transform="rotate(-30 50 104)"/></g>
+  </svg>
+</div>
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">♪</i><span id="hintText"></span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+  <main class="play">
+    <button class="monkey" id="monkey" type="button" aria-label="Hear it again">
+      <svg viewBox="0 0 410 448" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+        <g stroke="#2d2440" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M96 440Q92 316 200 316T304 440Z" fill="#9a5f36"/>
+          <path d="M142 440Q140 350 200 350T258 440Z" fill="#f4cfa0"/>
+          <path d="M112 350Q64 372 76 412" fill="none" stroke="#2d2440" stroke-width="46"/><path d="M112 350Q64 372 76 412" fill="none" stroke="#9a5f36" stroke-width="32"/>
+          <g id="armR"><path d="M288 350Q336 372 324 412" fill="none" stroke="#2d2440" stroke-width="46"/><path d="M288 350Q336 372 324 412" fill="none" stroke="#9a5f36" stroke-width="32"/></g>
+          <g id="head">
+            <circle cx="62" cy="176" r="44" fill="#9a5f36"/><circle cx="62" cy="176" r="24" fill="#f4cfa0" stroke-width="5"/>
+            <circle cx="338" cy="176" r="44" fill="#9a5f36"/><circle cx="338" cy="176" r="24" fill="#f4cfa0" stroke-width="5"/>
+            <path d="M186 42Q176 12 200 8M206 42Q212 16 230 18" fill="none"/>
+            <path d="M200 36C296 36 336 104 332 186 330 286 274 336 200 336S70 286 68 186C64 104 104 36 200 36Z" fill="#9a5f36"/>
+            <path d="M200 122C214 84 292 82 296 142 298 172 288 182 300 224 306 292 256 318 200 318S94 292 100 224C112 182 102 172 104 142 108 82 186 84 200 122Z" fill="#f4cfa0" stroke-width="5"/>
+            <g stroke="none"><ellipse cx="156" cy="156" rx="17" ry="21" fill="#2d2440"/><ellipse cx="244" cy="156" rx="17" ry="21" fill="#2d2440"/><circle cx="162" cy="148" r="6.5" fill="#fff"/><circle cx="250" cy="148" r="6.5" fill="#fff"/>
+              <circle cx="122" cy="204" r="15" fill="#f79c8a" opacity=".7"/><circle cx="278" cy="204" r="15" fill="#f79c8a" opacity=".7"/></g>
+            <g id="lids"><rect x="132" y="130" width="48" height="50" rx="20" fill="#f4cfa0" stroke="none"/><rect x="220" y="130" width="48" height="50" rx="20" fill="#f4cfa0" stroke="none"/></g>
+            <path d="M188 196q4-6 8 0M204 196q4-6 8 0" fill="none" stroke-width="6"/>
+            <g id="mouth" transform="translate(200 256)" stroke-width="5"></g>
+            <g transform="translate(200 256)"><g id="air" fill="none" stroke="#2f8fd0" stroke-width="7"><path d="M74-14h34M80 6h44M74 26h34"/></g></g>
+          </g>
+          <g id="ear"><path d="M288 356Q388 350 372 226" fill="none" stroke="#2d2440" stroke-width="46"/><path d="M288 356Q388 350 372 226" fill="none" stroke="#9a5f36" stroke-width="32"/><path d="M352 232q-10-50 18-62 30 2 26 54z" fill="#f4cfa0" stroke-width="6"/></g>
+          <g id="waves" fill="none" stroke="#e8792b" stroke-width="8"><path d="M394 120q22-10 30-34"/><path d="M382 92q14-10 16-28"/><path d="M362 74q6-10 4-22"/></g>
+          <path d="M20 446Q0 420 28 408 40 380 72 398 96 374 126 396 150 376 178 400 206 378 232 398 262 374 286 398 320 378 336 404 376 400 374 428 380 440 368 446Z" fill="#5fb04c" stroke="none"/><path d="M20 446Q0 420 28 408 40 380 72 398 96 374 126 396 150 376 178 400 206 378 232 398 262 374 286 398 320 378 336 404 376 400 374 428 380 440 368 446Z" fill="none" stroke-width="6"/>
+        </g>
+      </svg>
+    </button>
+    <section class="board" id="board" aria-live="polite"></section>
+  </main>
+  <nav class="bar" aria-label="Pick a game">
+    <button class="go" id="prevBtn" type="button" aria-label="Back one"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4l-8 8 8 8"/></svg></button>
+    <button class="mode" data-mode="sound" type="button" aria-label="One sound"><i aria-hidden="true"><b>a</b></i><span>One sound</span></button>
+    <button class="mode" data-mode="word" type="button" aria-label="Make a word"><i aria-hidden="true"><b>c</b><b>a</b><b>t</b></i><span>Make a word</span></button>
+    <button class="go" id="nextBtn" type="button" aria-label="Next one"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4l8 8-8 8"/></svg></button>
+  </nav>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- Letters and words ----------
+  // letter: [mouth shape, how to say it (for the grown-up), three words]. Common, easy sounds come first.
+  // A _ marks where a longer sound ends (qu_een) or where an x at the end begins (fo_x).
+  const LETTERS = {
+    s: ['S', 'Teeth together and blow, like a snake', 'sun ☀️,sock 🧦,seal 🦭'],
+    a: ['A', 'Open your mouth wide', 'apple 🍎,ant 🐜,alligator 🐊'],
+    t: ['T', 'Tap your tongue behind your top teeth', 'turtle 🐢,tiger 🐯,taxi 🚕'],
+    p: ['P', 'Lips together, then a little pop of air', 'pig 🐷,pizza 🍕,panda 🐼'],
+    i: ['I', 'A small smile with your mouth a little open', 'igloo IGLOO,insect 🐞,iguana 🦎'],
+    n: ['T', 'Tongue behind your top teeth and hum', 'nose 👃,nut 🥜,noodles 🍜'],
+    m: ['M', 'Lips together and hum', 'moon 🌙,monkey 🐵,milk 🥛'],
+    d: ['T', 'Tap your tongue behind your top teeth, voice on', 'dog 🐶,duck 🦆,dinosaur 🦕'],
+    g: ['K', 'The back of your tongue pops, voice on', 'goat 🐐,grapes 🍇,gorilla 🦍'],
+    o: ['O', 'Open your mouth in a big circle', 'octopus 🐙,otter 🦦,ox 🐂'],
+    c: ['K', 'The back of your tongue makes a little cough', 'cat 🐱,cow 🐮,car 🚗'],
+    k: ['K', 'The back of your tongue makes a little cough', 'key 🔑,kite 🪁,koala 🐨'],
+    e: ['E', 'Mouth half open, tongue low', 'elephant 🐘,egg 🥚,envelope ✉️'],
+    u: ['U', 'Mouth a little open and relaxed', 'umbrella ☂️,up ⬆️,upside-down 🙃'],
+    r: ['R', 'Pull your tongue back and growl', 'rabbit 🐰,rainbow 🌈,robot 🤖'],
+    h: ['H', 'Mouth open, just breathe out', 'hat 🎩,horse 🐴,house 🏠'],
+    b: ['P', 'Lips together, then pop, voice on', 'bear 🐻,banana 🍌,bus 🚌'],
+    f: ['F', 'Top teeth on your bottom lip and blow', 'fish 🐟,frog 🐸,fox 🦊'],
+    l: ['L', 'Tongue up behind your top teeth and sing', 'lion 🦁,lemon 🍋,leaf 🍃'],
+    j: ['J', 'Push your lips out, teeth together, voice on', 'jeans 👖,juice 🧃,jet ✈️'],
+    v: ['F', 'Top teeth on your bottom lip and buzz', 'van 🚐,violin 🎻,volcano 🌋'],
+    w: ['W', 'Make a tiny circle with your lips', 'whale 🐳,wolf 🐺,watermelon 🍉'],
+    x: ['S', 'Two quick sounds, at the end of a word', 'fo_x 🦊,bo_x 📦,si_x 6️⃣'],
+    y: ['I', 'Smile and start to say yes', 'yo-yo 🪀,yarn 🧶,yum 😋'],
+    z: ['S', 'Teeth together and buzz, like a bee', 'zebra 🦓,zero 0️⃣,zoom 🏎️'],
+    q: ['W', 'Two quick sounds, always written with u', 'qu_een 👸,qu_ack 🦆,qu_iet 🤫'],
+  };
+  // Three-letter words where every letter makes its usual sound.
+  const WORDS = 'cat 🐱,sun ☀️,dog 🐶,pig 🐷,hat 🎩,bus 🚌,map 🗺️,hen 🐔,bed 🛏️,fox 🦊,nut 🥜,bat 🦇,leg 🦵,cup 🥤,van 🚐,net 🥅,bug 🐛,pen 🖊️,jet ✈️,log 🪵,web 🕸️,bag 👜,box 📦,rat 🐀'
+    .split(',').map(s => s.split(' '));
+  // sounds.mp3 holds every clip one after another. name: [start, length] in seconds.
+  // A letter = its sound, w_ = a word, b_ = a word said slowly, sound by sound, p_ = things the monkey says.
+  const CLIPS = {"a":[0.1,0.5],"b":[0.8,0.18],"b_bag":[1.18,0.89],"b_bat":[2.265,0.84],"b_bed":[3.31,0.84],"b_box":[4.35,0.95],"b_bug":[5.5,0.85],"b_bus":[6.555,1.2],"b_cat":[7.955,0.86],"b_cup":[9.02,0.8],"b_dog":[10.02,0.91],"b_fox":[11.125,1.36],"b_hat":[12.69,0.85],"b_hen":[13.745,1.14],"b_jet":[15.085,0.91],"b_leg":[16.195,1.25],"b_log":[17.65,1.27],"b_map":[19.125,1.24],"b_net":[20.565,1.23],"b_nut":[21.99,1.25],"b_pen":[23.435,1.16],"b_pig":[24.79,0.83],"b_rat":[25.825,1.25],"b_sun":[27.27,1.52],"b_van":[28.995,1.6],"b_web":[30.8,1.22],"d":[32.215,0.19],"e":[32.605,0.5],"f":[33.305,0.95],"g":[34.455,0.19],"h":[34.845,0.4],"i":[35.445,0.5],"j":[36.145,0.23],"k":[36.575,0.07],"l":[36.84,0.95],"m":[37.99,0.95],"n":[39.14,0.95],"o":[40.29,0.5],"p":[40.99,0.06],"p_cansay":[41.25,0.72],"p_did":[42.175,0.61],"p_great":[42.99,0.77],"p_hooray":[43.955,0.54],"p_tapletter":[44.69,0.78],"p_tapletters":[45.665,0.89],"p_turn":[46.75,0.58],"p_wow":[47.53,0.46],"p_yay":[48.19,0.41],"q":[48.805,0.22],"r":[49.225,0.95],"s":[50.375,0.95],"t":[51.525,0.09],"u":[51.81,0.5],"v":[52.51,0.95],"w":[53.66,0.45],"w_alligator":[54.305,0.7],"w_ant":[55.205,0.43],"w_apple":[55.835,0.49],"w_bag":[56.53,0.46],"w_banana":[57.19,0.57],"w_bat":[57.965,0.43],"w_bear":[58.595,0.41],"w_bed":[59.2,0.4],"w_box":[59.795,0.56],"w_bug":[60.55,0.44],"w_bus":[61.19,0.45],"w_car":[61.835,0.45],"w_cat":[62.48,0.45],"w_cow":[63.125,0.42],"w_cup":[63.75,0.4],"w_dinosaur":[64.345,0.75],"w_dog":[65.29,0.49],"w_duck":[65.98,0.41],"w_egg":[66.595,0.39],"w_elephant":[67.185,0.67],"w_envelope":[68.055,0.61],"w_fish":[68.865,0.48],"w_fox":[69.55,0.58],"w_frog":[70.33,0.59],"w_goat":[71.12,0.45],"w_gorilla":[71.765,0.54],"w_grapes":[72.505,0.56],"w_hat":[73.26,0.46],"w_hen":[73.92,0.43],"w_horse":[74.55,0.56],"w_house":[75.31,0.56],"w_igloo":[76.07,0.51],"w_iguana":[76.78,0.72],"w_insect":[77.705,0.65],"w_jeans":[78.55,0.62],"w_jet":[79.375,0.44],"w_juice":[80.015,0.55],"w_key":[80.765,0.41],"w_kite":[81.375,0.45],"w_koala":[82.02,0.61],"w_leaf":[82.83,0.5],"w_leg":[83.53,0.45],"w_lemon":[84.175,0.49],"w_lion":[84.865,0.52],"w_log":[85.58,0.48],"w_map":[86.255,0.46],"w_milk":[86.915,0.47],"w_monkey":[87.58,0.6],"w_moon":[88.38,0.47],"w_net":[89.045,0.44],"w_noodles":[89.68,0.65],"w_nose":[90.525,0.57],"w_nut":[91.295,0.46],"w_octopus":[91.955,0.73],"w_otter":[92.89,0.47],"w_ox":[93.555,0.52],"w_panda":[94.27,0.54],"w_pen":[95.01,0.42],"w_pig":[95.635,0.42],"w_pizza":[96.26,0.59],"w_quack":[97.05,0.48],"w_queen":[97.735,0.48],"w_quiet":[98.42,0.56],"w_rabbit":[99.175,0.58],"w_rainbow":[99.96,0.64],"w_rat":[100.795,0.47],"w_robot":[101.46,0.67],"w_seal":[102.325,0.52],"w_six":[103.045,0.51],"w_sock":[103.75,0.53],"w_sun":[104.48,0.44],"w_taxi":[105.12,0.64],"w_tiger":[105.96,0.55],"w_turtle":[106.705,0.49],"w_umbrella":[107.395,0.64],"w_up":[108.23,0.35],"w_upside-down":[108.785,0.92],"w_van":[109.91,0.47],"w_violin":[110.585,0.59],"w_volcano":[111.38,0.77],"w_watermelon":[112.35,0.71],"w_web":[113.26,0.43],"w_whale":[113.895,0.47],"w_wolf":[114.57,0.47],"w_yarn":[115.235,0.52],"w_yo-yo":[115.955,0.58],"w_yum":[116.73,0.44],"w_zebra":[117.37,0.59],"w_zero":[118.16,0.58],"w_zoom":[118.945,0.5],"x":[119.646,0.31],"y":[120.151,0.45],"z":[120.796,0.95]};
+  // When the second and third sounds begin in each slow word.
+  const MARKS = {"cat":[0.14,0.68],"dog":[0.12,0.69],"sun":[0.56,1.03],"pig":[0.12,0.61],"bug":[0.1,0.62],"hen":[0.14,0.61],"bat":[0.1,0.65],"hat":[0.13,0.65],"bus":[0.1,0.6],"fox":[0.52,1.04],"web":[0.51,1.01],"cup":[0.14,0.61],"box":[0.1,0.62],"van":[0.53,1.05],"bed":[0.11,0.62],"nut":[0.54,1.03],"log":[0.52,1.07],"map":[0.53,1.07],"pen":[0.13,0.62],"bag":[0.11,0.67],"leg":[0.52,1.05],"net":[0.54,1.03],"rat":[0.51,1.06],"jet":[0.24,0.74]};
+  const IGLOO = '<svg viewBox="0 0 40 40"><g stroke="#2d2440" stroke-width="2" stroke-linejoin="round"><path d="M3 34Q3 9 20 9T37 34Z" fill="#dff3ff"/><path d="M5 25h30M9 17h22M15 10v7M25 10v7M11 17v8M29 17v8M20 9v8" fill="none" stroke="#7db7dc"/><path d="M12 34V28Q12 21 20 21T28 28V34Z" fill="#dff3ff"/><path d="M16 34v-5q0-4 4-4t4 4v5z" fill="#2d2440"/></g></svg>';
+  const CHEERS = ['p_great', 'p_yay', 'p_wow', 'p_did', 'p_hooray'];
+
+  // ---------- Mouth shapes: what lips, teeth and tongue do for each sound ----------
+  const hole = (rx, ry, y = 0) => `<ellipse cy="${y}" rx="${rx}" ry="${ry}" fill="#7a1f2e"/>`;
+  const box = (w, h, r) => `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${r}" fill="#7a1f2e"/>`;
+  const teeth = (w, y, h) => `<rect x="${-w / 2}" y="${y}" width="${w}" height="${h}" rx="5" fill="#fff" stroke-width="3"/>`;
+  const tongue = d => `<path d="${d}" fill="#ff8496" stroke-width="3"/>`;
+  const MOUTHS = {
+    rest: '<path d="M-46-8Q0 34 46-8" fill="none"/>',
+    M: '<path d="M-38 0Q0-12 38 0Q0 14-38 0Z" fill="#e8707f"/><path d="M-38 0H38" fill="none"/>',
+    P: hole(17, 15),
+    S: box(104, 42, 20) + teeth(88, -15, 15) + teeth(88, 0, 15) + '<path d="M-22-15V15M0-15V15M22-15V15" stroke-width="3"/>',
+    T: box(92, 52, 24) + teeth(70, -21, 14) + tongue('M-28 22Q-26-4 0-6T28 22Z'),
+    L: box(88, 66, 30) + teeth(62, -28, 13) + tongue('M-24 28Q-20 0-9-10Q0-24 9-10Q20 0 24 28Z'),
+    F: '<path d="M-44-8Q0-30 44-8Q0 18-44-8Z" fill="#7a1f2e"/><path d="M-46 0Q0 40 46 0Q0 14-46 0Z" fill="#e8707f"/>' + teeth(52, -13, 19) + '<path d="M0-13V6" stroke-width="3"/>',
+    K: hole(42, 30) + teeth(48, -25, 11) + tongue('M-30 18Q-20-8 0-8T30 18Q0 34-30 18Z'),
+    H: hole(36, 26) + tongue('M-24 16Q0 4 24 16Q0 32-24 16Z'),
+    A: hole(52, 42, 4) + teeth(60, -32, 14) + tongue('M-36 30Q0 10 36 30Q0 56-36 30Z'),
+    E: hole(50, 29) + teeth(62, -23, 12) + tongue('M-32 17Q0 0 32 17Q0 34-32 17Z'),
+    I: hole(52, 20) + teeth(66, -16, 11) + tongue('M-32 11Q0-2 32 11Q0 22-32 11Z'),
+    O: hole(32, 42, 2) + tongue('M-20 30Q0 16 20 30Q0 48-20 30Z'),
+    U: hole(35, 28) + tongue('M-24 17Q0 4 24 17Q0 34-24 17Z'),
+    W: '<ellipse rx="25" ry="23" fill="#e8707f"/>' + hole(11, 9),
+    R: '<ellipse rx="37" ry="28" fill="#e8707f"/>' + hole(26, 17) + tongue('M-16 11Q0-10 16 11Q0 20-16 11Z'),
+    J: '<ellipse rx="42" ry="30" fill="#e8707f"/>' + box(56, 32, 12) + teeth(46, -12, 12) + teeth(46, 0, 12),
+  };
+  const $ = id => document.getElementById(id);
+  const body = document.body, board = $('board'), mouthEl = $('mouth'), air = $('air');
+  mouthEl.innerHTML = Object.entries(MOUTHS).map(([k, v]) => `<g data-m="${k}">${v}</g>`).join('');
+  const shapes = Object.fromEntries([...mouthEl.children].map(g => [g.dataset.m, g]));
+  let shown = '';
+  function mouth(k) {
+    if (k === shown) return;
+    if (shown) shapes[shown].classList.remove('show');
+    shapes[shown = k].classList.add('show');
+  }
+  mouth('rest');
+  const pick = a => a[Math.random() * a.length | 0];
+  function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+  const parse = s => { // "qu_een 👸" -> the word, its picture, and the word with its sound coloured in
+    const [w, art] = s.split(' '), word = w.replace('_', '');
+    const [on, rest] = w.includes('_') ? w.split('_') : [w[0], w.slice(1)];
+    return { word, art: art === 'IGLOO' ? IGLOO : art, html: word.endsWith('x') && w.includes('_') ? on + '<b>x</b>' : `<b>${on}</b>${rest}` };
+  };
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('phonics-sound') !== 'off'; } catch {}
+  const soundBtn = $('soundBtn'), fsBtn = $('fsBtn');
+  let actx = null, level = null, clips = null, playing = null;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {} // heard on an iPhone set to silent, too
+  const file = fetch('sounds.mp3').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); });
+  file.catch(() => {});
+  let loading = null;
+  function wake() {
+    try {
+      if (!actx) {
+        actx = new (window.AudioContext || window.webkitAudioContext)();
+        level = actx.createAnalyser();
+        level.fftSize = 512;
+        level.connect(actx.destination);
+        loading = file.then(b => new Promise((ok, no) => actx.decodeAudioData(b, ok, no))).then(b => { clips = b; }).catch(() => {});
+      }
+      if (actx.state !== 'running') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .1, type = 'sine') {
+    if (!soundOn || !actx) return;
+    const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .015); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+    o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + .05);
+  }
+  const pop = () => tone(660, 0, .12, .07);
+  const fanfare = () => [0, 4, 7, 12].forEach((s, k) => tone(523.25 * 2 ** (s / 12), k * .11, .4, .08, 'triangle'));
+  function hush() { if (playing) { try { playing.stop(); } catch {} playing = null; } if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+
+  // A run is one thing the monkey is doing. Starting another one stops it: every wait checks that it is still wanted.
+  let run = 0;
+  const STOP = {};
+  const wait = (ms, id) => new Promise((ok, no) => setTimeout(() => id === run ? ok() : no(STOP), ms));
+  function begin(fn) {
+    const id = ++run;
+    hush();
+    mouth('rest');
+    air.classList.remove('show');
+    body.classList.remove('listen', 'cheer', 'talking', 'wait');
+    fn(id).catch(e => { if (e !== STOP) throw e; });
+  }
+  // Play one clip and wait for it to end. With the sound off the game keeps the same pace.
+  async function clip(name, id) {
+    const [at, len] = CLIPS[name];
+    if (soundOn && actx) {
+      if (!clips) { await Promise.race([loading, new Promise(ok => setTimeout(ok, 4000))]); if (id !== run) throw STOP; }
+      if (clips) {
+        const s = actx.createBufferSource();
+        s.buffer = clips;
+        s.connect(level);
+        s.start(0, at, len + .1);
+        playing = s;
+      } else if ('speechSynthesis' in window && name[1] === '_') { // the recordings didn't load: the device's own voice can still say words
+        const u = new SpeechSynthesisUtterance({ p_cansay: 'Can you say', p_turn: 'Your turn!' }[name] || name.slice(2));
+        u.lang = 'en-US'; u.rate = .85;
+        speechSynthesis.speak(u);
+      }
+    }
+    await wait(len * 1000 + 60, id);
+  }
+  // Say a word or a phrase: the mouth opens and closes with the loudness.
+  async function say(name, id) {
+    let on = true;
+    const buf = new Uint8Array(512), t0 = performance.now();
+    body.classList.add('talking');
+    (function flap() {
+      if (!on || id !== run) return;
+      let v = .5 + .5 * Math.sin((performance.now() - t0) / 55);
+      if (level && clips && soundOn) { level.getByteTimeDomainData(buf); v = Math.max(...buf) / 128 - 1; v *= 2.6; }
+      mouth(v > .75 ? 'A' : v > .4 ? 'E' : v > .12 ? 'U' : 'M');
+      requestAnimationFrame(flap);
+    })();
+    try { await clip(name, id); } finally { on = false; }
+    body.classList.remove('talking');
+    mouth('rest');
+  }
+  // Say one letter's sound, holding the mouth shape a little longer than the sound so it can be copied.
+  const QUICK = 'ptkcbdgjxq', AIRY = 'sfhptkcx';
+  async function sound(ch, id, times = QUICK.includes(ch) ? 2 : 1) {
+    const shape = LETTERS[ch][0], name = ch === 'c' ? 'k' : ch;
+    for (let i = 0; i < times; i++) {
+      mouth(shape === 'P' ? 'M' : shape);
+      await wait(220, id);
+      if (shape === 'P') mouth('P');
+      if (AIRY.includes(ch)) air.classList.add('show');
+      await clip(name, id);
+      await wait(QUICK.includes(ch) ? 160 : 60, id);
+      air.classList.remove('show');
+    }
+    await wait(180, id);
+    mouth('rest');
+  }
+
+  // ---------- The game ----------
+  const ORDER = Object.keys(LETTERS);
+  const at = { sound: 0, word: 0 };
+  let mode = 'sound', phase = 'play', busy = false, step = 0, cur = null, listenFrom = 0, idleT = 0, nudges = 0;
+
+  function show(hello = true) {
+    clearTimeout(idleT);
+    step = 0; phase = 'play'; busy = false; nudges = 0;
+    document.querySelectorAll('.mode').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+    if (mode === 'sound') {
+      const ch = ORDER[at.sound], [, tip, list] = LETTERS[ch];
+      cur = { ch, pics: list.split(',').map(parse), said: ch === 'c' ? 'k' : ch };
+      board.innerHTML = `<button class="letter" type="button" aria-label="Letter ${ch}">${ch}<small aria-hidden="true">${ch.toUpperCase()}</small></button>
+        <div class="shelf">${'<button class="pic" type="button" disabled></button>'.repeat(3)}</div>`;
+      board.querySelector('.letter').onclick = tap;
+      board.querySelectorAll('.pic').forEach((el, i) => el.onclick = () => { if (!busy) replay('w_' + cur.pics[i].word, el); });
+      $('hintText').textContent = tip;
+    } else {
+      const [word, art] = WORDS[at.word];
+      cur = { word, art, on: [false, false, false] };
+      board.innerHTML = `<button class="gift" type="button" aria-label="Surprise">🎁</button>
+        <div class="blocks">${[...word].map(c => `<button class="block" type="button" aria-label="${c}">${c}</button>`).join('')}</div>`;
+      board.querySelectorAll('.block').forEach((el, i) => el.onclick = () => tapBlock(i));
+      board.querySelector('.gift').onclick = tap;
+      $('hintText').textContent = 'Tap each letter, then hear the word';
+    }
+    begin(async id => {
+      if (hello && actx) { await wait(250, id); await say(mode === 'sound' ? 'p_tapletter' : 'p_tapletters', id); }
+      ready();
+    });
+  }
+  function ready() {
+    busy = false;
+    if (mode === 'sound') body.classList.add('wait');
+    else board.querySelectorAll('.block').forEach((el, i) => el.classList.toggle('next', i === cur.on.indexOf(false)));
+    clearTimeout(idleT);
+    idleT = setTimeout(() => { // nobody tapping: ask again, twice at most
+      if (busy || phase !== 'play' || document.hidden || nudges++ >= 2) return;
+      begin(async id => { await say(mode === 'sound' ? 'p_tapletter' : 'p_tapletters', id); ready(); });
+    }, 9000);
+  }
+  function replay(name, el) {
+    wake();
+    if (phase !== 'play') return tap();
+    restart(el, 'hit');
+    begin(async id => { await say(name, id); ready(); });
+  }
+
+  // The one tap that always does the right thing (the letter, the monkey, the present and most keys use it).
+  function tap() {
+    wake();
+    if (phase === 'listen') { if (performance.now() - listenFrom > 900) cheer(); return; }
+    if (phase !== 'play') return;
+    if (mode === 'word') { const i = cur.on.indexOf(false); return tapBlock(i < 0 ? 0 : i); }
+    const el = board.querySelector('.letter');
+    restart(el, 'hit');
+    if (busy) return pop();
+    busy = true;
+    begin(async id => {
+      await sound(cur.ch, id);
+      const p = cur.pics[step], slot = board.querySelectorAll('.pic')[step];
+      slot.innerHTML = `<span class="art">${p.art}</span><span class="word${p.word.length > 7 ? ' long' : ''}">${p.html}</span>`;
+      slot.disabled = false;
+      slot.setAttribute('aria-label', p.word);
+      restart(slot, 'in');
+      step++;
+      await say('w_' + p.word, id);
+      if (step < 3) return ready();
+      await wait(350, id);
+      await yourTurn(id, () => sound(cur.ch, id));
+    });
+  }
+
+  function tapBlock(i) {
+    wake();
+    if (phase !== 'play') return tap();
+    const els = [...board.querySelectorAll('.block')];
+    restart(els[i], 'hit');
+    if (busy) return pop();
+    busy = true;
+    cur.on[i] = true;
+    els[i].classList.add('on');
+    els.forEach(e => e.classList.remove('next'));
+    begin(async id => {
+      await sound(cur.word[i], id, 1);
+      if (cur.on.includes(false)) return ready();
+      await blend(id, els);
+      await yourTurn(id, () => say('w_' + cur.word, id));
+    });
+  }
+  // Slide the three letters together and say them slowly in one breath, then as the word.
+  async function blend(id, els) {
+    phase = 'blend';
+    board.querySelector('.blocks').classList.add('joined');
+    await wait(600, id);
+    const times = [0, ...MARKS[cur.word]];
+    const done = clip('b_' + cur.word, id);
+    done.catch(() => {});
+    let t = 0;
+    for (let i = 0; i < 3; i++) {
+      await wait((times[i] - t) * 1000, id);
+      t = times[i];
+      els.forEach((e, k) => e.classList.toggle('say', k === i));
+      const m = LETTERS[cur.word[i]][0];
+      mouth(m === 'P' && i === 2 ? 'M' : m);
+    }
+    await done;
+    els.forEach(e => e.classList.remove('say'));
+    await wait(200, id);
+    const gift = board.querySelector('.gift');
+    gift.textContent = cur.art;
+    gift.setAttribute('aria-label', cur.word);
+    restart(gift, 'hit');
+    fanfare();
+    await say('w_' + cur.word, id);
+    await wait(400, id);
+  }
+
+  // "Can you say mmm?" Then the monkey cups his ear and gives time to try. Any tap, or a little while, and he cheers.
+  async function yourTurn(id, saySound) {
+    phase = 'ask';
+    await say('p_cansay', id);
+    await saySound();
+    await say('p_turn', id);
+    phase = 'listen';
+    listenFrom = performance.now();
+    body.classList.add('listen');
+    // keep showing how the mouth goes
+    if (mode === 'sound') mouth(LETTERS[cur.ch][0] === 'P' ? 'M' : LETTERS[cur.ch][0]);
+    await wait(3200, id);
+    cheer();
+  }
+  function cheer() {
+    phase = 'cheer';
+    begin(async id => {
+      body.classList.add('cheer');
+      fanfare();
+      confetti();
+      await wait(350, id);
+      await say(pick(CHEERS), id);
+      body.classList.add('cheer');
+      mouth('A');
+      await wait(1100, id);
+      move(1, false);
+    });
+  }
+  function move(d, hello = true) {
+    const n = mode === 'sound' ? ORDER.length : WORDS.length;
+    at[mode] = (at[mode] + d + n) % n;
+    show(hello);
+  }
+
+  $('monkey').onclick = () => {
+    wake();
+    if (busy || phase !== 'play') return tap();
+    if (mode === 'word') return tap();
+    begin(async id => { await sound(cur.ch, id); ready(); });
+  };
+  $('prevBtn').onclick = () => { wake(); pop(); move(-1); };
+  $('nextBtn').onclick = () => { wake(); pop(); move(1); };
+  document.querySelectorAll('.mode').forEach(b => b.onclick = () => { wake(); pop(); mode = b.dataset.mode; show(); });
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on) hush();
+    try { localStorage.setItem('phonics-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.onclick = () => { wake(); setSound(!soundOn); };
+
+  // ---------- Keyboard ----------
+  // One sound: a letter key shows that letter, and says it if it is already there. Make a word: a letter key taps its block.
+  // Any other key is the tap, and the arrows go back and on.
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('button, a')) return;
+    if (e.key === 'Tab' || e.key === 'Escape' || /^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    wake();
+    if (e.key === 'ArrowRight') return move(1);
+    if (e.key === 'ArrowLeft') return move(-1);
+    const ch = e.key.toLowerCase();
+    if (phase === 'play' && mode === 'sound' && LETTERS[ch] && ch !== cur.ch) { at.sound = ORDER.indexOf(ch); show(false); }
+    if (phase === 'play' && mode === 'word' && ch.length === 1 && cur.word.includes(ch)) return tapBlock(cur.word.indexOf(ch));
+    tap();
+  });
+  // Leaving the page or locking the phone stops the voice.
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); });
+
+  // ---------- Confetti ----------
+  const cv = $('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 90; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+
+  // /phonics/#m opens at m, /phonics/#dog opens the word dog.
+  const want = decodeURIComponent(location.hash.slice(1)).toLowerCase(), wi = WORDS.findIndex(w => w[0] === want);
+  if (LETTERS[want]) at.sound = ORDER.indexOf(want);
+  else if (wi >= 0) { mode = 'word'; at.word = wi; }
+  show();
+  window.__phonics = { state: () => ({ mode, phase, busy, step, cur, shown }), LETTERS, WORDS, CLIPS };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>

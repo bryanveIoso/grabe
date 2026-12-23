@@ -1,0 +1,38 @@
+{
+  "name": "Monkey Says",
+  "short_name": "Monkey Says",
+  "description": "Tap a letter and the monkey shows how to say its sound, then tap three letters and hear them turn into a word.",
+  "id": "/phonics/",
+  "start_url": "/phonics/",
+  "scope": "/phonics/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#d3f3c0",
+  "theme_color": "#d3f3c0",
+  "icons": [
+    {
+      "src": "/phonics/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/phonics/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/phonics/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/phonics/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
