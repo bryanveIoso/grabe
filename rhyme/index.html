@@ -1,0 +1,1004 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- no-zoom: stops pinch, double-tap and ctrl/wheel zoom, iOS Safari included. Keep this block in every game page. -->
+<style>html{touch-action:pan-x pan-y}</style>
+<script>
+(function(){
+  function stop(e){ if (e.cancelable) e.preventDefault(); }
+  ['gesturestart','gesturechange','gestureend','dblclick'].forEach(function(t){ document.addEventListener(t, stop, {passive:false}); });
+  document.addEventListener('touchmove', function(e){ if (e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) stop(e); }, {passive:false});
+  document.addEventListener('wheel', function(e){ if (e.ctrlKey) stop(e); }, {passive:false});
+  document.addEventListener('keydown', function(e){ if ((e.ctrlKey || e.metaKey) && /^[=+\-_0]$/.test(e.key)) stop(e); });
+})();
+</script>
+<title>Rhyme Boat · Load the boat with words that rhyme</title>
+<meta name="description" content="A rhyming game for little ones: the boat is called Cat, so load it with the hat, the bat and the rat. The voice says every word, and the boat only takes the ones that rhyme.">
+<meta name="theme-color" content="#bfe7fb">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%232f9be0'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%231c6fae'%3ER%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/rhyme/apple-touch-icon.png">
+<link rel="manifest" href="/rhyme/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Rhyme Boat">
+<meta name="application-name" content="Rhyme Boat">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/rhyme/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/rhyme/">
+<meta property="og:title" content="Rhyme Boat · Load the boat with words that rhyme">
+<meta property="og:description" content="Cat, hat, bat, rat! Put the things that rhyme in the boat and hear every word out loud.">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* Each round a little boat sails in with a name painted on its side, like "cat", and a cat on its sail.
+   Things wait on the beach. Tap one to hear its name, then drag it, toss it, or tap it again to send it
+   to the boat. Things that rhyme with the boat's name hop aboard ("Cat, hat! They rhyme!"); anything else
+   bounces back off ("Dog, cat. Those don't rhyme"). When every rhyme is aboard the boat says them all
+   together, toots its horn and sails away, and the next boat comes in. Nothing to lose. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #bfe7fb;
+  --rim: #2f9be0;
+  --rim-dark: #1c6fae;
+  --sand: #f6d995;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  --emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--sand);
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* The sky behind everything: sun, clouds, gulls */
+.scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: linear-gradient(#86d2fa, #d6f2ff 60%); }
+.scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cloud { animation: drift 46s linear infinite; }
+.cloud.b { animation-duration: 62s; animation-delay: -26s; }
+.gull { animation: gull 3.2s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 50%; }
+@keyframes drift { from { transform: translateX(-30%); } to { transform: translateX(130%); } }
+@keyframes gull { to { transform: translate(14px, -8px) scaleY(.7); } }
+
+.stage {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 6px;
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 10px;
+}
+
+/* Top bar (same as the other games) */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; position: relative; z-index: 5; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+}
+@media (max-height: 420px) { .hint .say { display: none; } }
+[hidden] { display: none !important; }
+
+/* Speech bubble: the boat's word, and a faded ring for each rhyme still to find */
+.ask {
+  position: relative; z-index: 5; justify-self: center; max-width: 100%;
+  display: flex; align-items: center; gap: .3em; padding: .16em .45em .2em .3em; border: 0; border-radius: .6em;
+  background: #fff; color: var(--rim-dark); cursor: pointer; text-align: left;
+  box-shadow: 0 5px 0 rgba(45, 36, 64, .14);
+  font: 700 clamp(26px, 6.4vmin, 62px)/1 var(--font-display);
+}
+.ask::after { content: ""; position: absolute; left: calc(50% - .22em); bottom: -.16em; width: .45em; height: .45em; background: #fff; border-radius: .08em; transform: rotate(45deg); }
+.ask.in { animation: got .5s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes got { from { transform: scale(.4); } }
+.ask .cap { font-family: var(--emoji); font-size: 1.15em; line-height: 1; }
+.ask .word { margin-right: .15em; }
+.ask .word b, .tag b, .hull b { color: inherit; font-weight: inherit; }
+.ask .word b { color: #ff8a3d; }
+#slots { display: flex; gap: .12em; position: relative; z-index: 1; }
+#slots i {
+  display: grid; place-items: center; width: .9em; height: .9em; border-radius: 50%;
+  border: .06em dashed #a9cfe8; font: normal .62em/1 var(--emoji);
+}
+#slots i.on { border: .06em solid #ffd43b; background: #fff6cc; animation: got .4s cubic-bezier(.3, 1.8, .5, 1); }
+
+/* The bay: sea, sand, the boat and the things on the beach */
+.field { position: relative; min-height: 0; touch-action: none; }
+.sea {
+  position: absolute; z-index: 0; pointer-events: none;
+  background: linear-gradient(#5cc4f4, #2f9be0 45%, #1f84cc);
+}
+.sea::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 14px;
+  background: linear-gradient(#bfe9ff, transparent);
+  opacity: .8;
+}
+.sea .glint { position: absolute; height: 5px; border-radius: 4px; background: #fff; opacity: .5; animation: glint 4s ease-in-out infinite; }
+@keyframes glint { 50% { opacity: .1; transform: translateX(18px); } }
+.sand {
+  position: absolute; z-index: 1; pointer-events: none;
+  background: radial-gradient(circle at 20% 30%, #e9c674 0 3px, transparent 4px) 0 0 / 46px 38px,
+              radial-gradient(circle at 70% 70%, #e9c674 0 2px, transparent 3px) 0 0 / 34px 30px,
+              var(--sand);
+  border-top: 8px solid #fff3cf;
+}
+.sand.side { border-top: 0; border-left: 8px solid #fff3cf; border-top-left-radius: 60px 110px; }
+.foam {
+  position: absolute; z-index: 3; pointer-events: none; height: 40px;
+  background-repeat: repeat-x; background-size: 120px 40px;
+  animation: lap 6s linear infinite;
+}
+@keyframes lap { to { background-position-x: 120px; } }
+
+.boat { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; will-change: transform; }
+.boat > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; display: block; }
+.boat .capPic {
+  position: absolute; left: 64.5%; top: 40%; transform: translate(-50%, -50%);
+  font: calc(var(--bw) * .14) / 1 var(--emoji);
+}
+.boat .capPic.yes { animation: nod .7s ease; }
+.boat .capPic.no { animation: shake .6s ease; }
+@keyframes nod { 30% { transform: translate(-50%, -62%) scale(1.15); } 60% { transform: translate(-50%, -44%); } }
+@keyframes shake { 20%, 60% { transform: translate(-58%, -50%) rotate(-12deg); } 40%, 80% { transform: translate(-42%, -50%) rotate(12deg); } }
+.boat .hull {
+  position: absolute; left: 50%; top: 76.5%; transform: translate(-50%, -50%);
+  color: #fff; letter-spacing: .02em; white-space: nowrap;
+  font: 700 calc(var(--bw) * .085) / 1 var(--font-display);
+  text-shadow: 0 2px 0 rgba(45, 36, 64, .35);
+}
+.boat .hull b { color: #ffe66b; }
+.boat.party .capPic { animation: capParty .45s ease-in-out infinite alternate; }
+@keyframes capParty { from { transform: translate(-50%, -46%) rotate(-10deg); } to { transform: translate(-50%, -58%) rotate(10deg); } }
+
+/* A thing on the beach: its picture and its word */
+.item {
+  position: absolute; left: 0; top: 0; width: var(--s); height: var(--s); z-index: 6;
+  touch-action: none; cursor: grab; will-change: transform;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+}
+.item .pic {
+  display: block; font: calc(var(--s) * .62) / 1 var(--emoji); transform-origin: 50% 85%;
+  filter: drop-shadow(0 3px 0 rgba(45, 36, 64, .18));
+  pointer-events: none;
+}
+.item .tag {
+  margin-top: calc(var(--s) * .03); padding: .05em .4em .1em; border-radius: 999px;
+  background: rgba(255, 253, 248, .9); color: var(--ink);
+  font: 700 max(12px, calc(var(--s) * .17)) / 1.1 var(--font-display); pointer-events: none; white-space: nowrap;
+  box-shadow: 0 2px 0 rgba(45, 36, 64, .12);
+}
+.item.aboard .tag b { color: #ff7a1a; }
+.item.drag { cursor: grabbing; z-index: 9; }
+.item.air, .item.hop { z-index: 8; }
+.item.seat { z-index: 7; }
+.item.rest .pic { animation: breathe 2.6s ease-in-out infinite; animation-delay: var(--dl, 0s); }
+.item.lit .pic { animation: lit .5s cubic-bezier(.3, 1.8, .5, 1) both; }
+.item.lit .tag { background: #fff6a8; }
+.item.wig .pic { animation: wig .7s ease 2; }
+.item.land .pic { animation: land .45s cubic-bezier(.3, 1.8, .5, 1); }
+.item.hint .pic { animation: hintPulse 1s ease-in-out infinite; }
+.item.hint .tag { background: #fff6a8; }
+.item.party .pic { animation: party .45s ease-in-out infinite alternate; animation-delay: var(--dl, 0s); }
+.item.bye { transition: opacity .5s, transform .5s ease-in; opacity: 0; pointer-events: none; }
+@keyframes breathe { 50% { transform: scale(1.04, .97); } }
+@keyframes lit { 50% { transform: scale(1.3); } 100% { transform: scale(1.12); } }
+@keyframes wig { 25% { transform: rotate(-14deg) scale(1.1); } 60% { transform: rotate(12deg) scale(1.08); } }
+@keyframes land { 0% { transform: scale(1.25, .78); } 60% { transform: scale(.92, 1.1); } }
+@keyframes hintPulse { 50% { transform: scale(1.14) translateY(-6%); } }
+@keyframes party { from { transform: rotate(-10deg) translateY(4%); } to { transform: rotate(10deg) translateY(-10%); } }
+
+.splash {
+  position: absolute; z-index: 5; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;
+  border: 5px solid #fff; pointer-events: none; animation: ring .7s ease-out forwards;
+}
+@keyframes ring { to { transform: scale(var(--k, 9), calc(var(--k, 9) * .35)); opacity: 0; } }
+
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cloud, .gull, .foam, .sea .glint, .item.party .pic, .item.rest .pic, .item.hint .pic, .item.wig .pic, .boat.party .capPic { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="scene" aria-hidden="true">
+  <svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMin slice">
+    <g stroke="#2d2440" stroke-width="3" stroke-linecap="round" fill="none" opacity=".5">
+      <path d="M880 18v-14M880 150v-14M814 84h-14M960 84h-14M833 37l-10-10M927 131l10 10M927 37l10-10M833 131l-10 10"/>
+    </g>
+    <circle cx="880" cy="84" r="44" fill="#ffd93b" stroke="#2d2440" stroke-width="4"/>
+    <g class="cloud"><path d="M140 110c-22 0-24-32-2-35 3-22 34-28 45-11 11-21 47-17 50 7 22 0 26 32 3 36z" fill="#fff" stroke="#2d2440" stroke-width="4" stroke-linejoin="round"/></g>
+    <g class="cloud b"><path d="M420 70c-16 0-18-24-1-26 3-16 25-20 33-8 8-14 34-12 36 6 16 0 19 24 3 28z" fill="#fff" stroke="#2d2440" stroke-width="4" stroke-linejoin="round"/></g>
+    <g fill="none" stroke="#2d2440" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <path class="gull" d="M600 150q12-14 24 0q12-14 24 0"/>
+      <path class="gull" style="animation-delay:-1.4s" d="M680 190q9-10 18 0q9-10 18 0"/>
+    </g>
+  </svg>
+</div>
+
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">♪</i><span class="say" id="hintText">Put things that rhyme with cat in the boat</span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+  <button class="ask" id="ask" type="button" aria-label="Say it again"><span class="cap" id="capPic"></span><span class="word" id="capWord"></span><span id="slots"></span></button>
+  <main class="field" id="field" aria-live="polite">
+    <div class="sea" id="sea" aria-hidden="true"></div>
+    <div class="sand" id="sand" aria-hidden="true"></div>
+    <div class="foam" id="foam" aria-hidden="true"></div>
+    <div class="boat" id="boat" aria-hidden="true">
+      <svg viewBox="0 0 400 360">
+        <g stroke="#2d2440" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M205 14 248 26 205 38Z" fill="#ff5a4f" stroke-width="5"/>
+          <rect x="195" y="12" width="10" height="230" rx="4" fill="#9a6a45" stroke-width="5"/>
+          <path d="M212 30C262 80 320 140 352 196H212Z" fill="#fffdf8" stroke-width="6"/>
+          <path d="M226 196V60M262 196V96M298 196V132" stroke="#e3eef6" stroke-width="5" fill="none"/>
+          <path d="M188 56C150 100 110 150 86 196H188Z" fill="#ffd43b" stroke-width="6"/>
+          <path d="M80 204H330" stroke-width="9" fill="none"/>
+          <path d="M80 204H330" stroke="#9a6a45" stroke-width="4" fill="none"/>
+          <path d="M20 232H380Q370 300 322 326H80Q30 300 20 232Z" fill="#e5534b" stroke-width="7"/>
+          <path d="M30 250H370" stroke="#fffdf8" stroke-width="9" fill="none"/>
+          <path d="M20 232H380" stroke-width="7" fill="none"/>
+          <circle cx="70" cy="272" r="9" fill="#bfe9ff" stroke-width="4"/>
+          <circle cx="330" cy="272" r="9" fill="#bfe9ff" stroke-width="4"/>
+        </g>
+      </svg>
+      <span class="capPic" id="boatPic"></span>
+      <span class="hull" id="boatName"></span>
+    </div>
+  </main>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- Rhyming families ----------
+  // Each word is written "onset|rhyme:picture". The part after | lights up once a thing is in the boat,
+  // so the rhyme can be seen as well as heard (c-at, h-at, b-at).
+  const FAMILIES = [
+    ['c|at:🐱', 'h|at:🎩', 'b|at:🦇', 'r|at:🐀'],
+    ['m|oon:🌙', 'sp|oon:🥄', 'ball|oon:🎈', 'racc|oon:🦝'],
+    ['st|ar:⭐', 'c|ar:🚗', 'j|ar:🫙', 'guit|ar:🎸'],
+    ['d|og:🐶', 'fr|og:🐸', 'l|og:🪵'],
+    ['b|ee:🐝', 'tr|ee:🌳', 'k|ey:🔑'],
+    ['s|ock:🧦', 'r|ock:🪨', 'cl|ock:⏰', 'l|ock:🔒'],
+    ['b|ear:🐻', 'p|ear:🍐', 'ch|air:🪑'],
+    ['tr|ain:🚂', 'r|ain:🌧️', 'pl|ane:✈️'],
+    ['c|ake:🎂', 'sn|ake:🐍', 'st|eak:🥩'],
+    ['wh|ale:🐳', 'sn|ail:🐌', 'p|ail:🪣'],
+    ['g|oat:🐐', 'c|oat:🧥', 'b|oat:⛵'],
+    ['n|ose:👃', 'r|ose:🌹', 't|oes:🦶'],
+    ['d|uck:🦆', 'tr|uck:🚚'],
+    ['sh|ell:🐚', 'b|ell:🔔'],
+    ['b|all:⚽', 'w|all:🧱'],
+    ['m|ouse:🐭', 'h|ouse:🏠'],
+    ['f|ish:🐟', 'd|ish:🍽️'],
+    ['s|un:☀️', 'r|un:🏃'],
+  ].map((list, fam) => list.map(s => {
+    const [w, pic] = s.split(':');
+    const [on, rh] = w.split('|');
+    return { fam, word: on + rh, on, rh, pic };
+  }));
+
+  const $ = id => document.getElementById(id);
+  const field = $('field'), ask = $('ask'), slots = $('slots');
+  const seaEl = $('sea'), sandEl = $('sand'), foamEl = $('foam'), boatEl = $('boat');
+  const soundBtn = $('soundBtn'), fsBtn = $('fsBtn');
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = a => a[Math.random() * a.length | 0];
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const cap = s => s[0].toUpperCase() + s.slice(1);
+  const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const marked = w => esc(w.on) + '<b>' + esc(w.rh) + '</b>';
+  function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('rhyme-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine', to = 0) {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  const pop = () => tone(660, 0, .1, .08);
+  const whoosh = () => tone(300, 0, .3, .07, 'sine', 900);
+  const thud = () => { tone(140, 0, .12, .14, 'square'); tone(90, .03, .14, .1); };
+  const boing = () => { tone(300, 0, .16, .12); tone(220, .14, .24, .12); };
+  const plop = () => { tone(900, 0, .18, .1, 'sine', 180); tone(500, .05, .25, .06, 'sine', 120); };
+  // Every thing that comes aboard climbs a step, so a full boat sounds like going up.
+  const aboard = n => [0, 4, 7].forEach((s, k) => tone(523.25 * Math.pow(2, (s + [0, 2, 4, 5][clamp(n, 1, 4) - 1]) / 12), k * .08, .35, .1, 'triangle'));
+  const horn = () => { tone(196, 0, .35, .12, 'sawtooth'); tone(196, .45, .6, .12, 'sawtooth'); tone(247, .45, .6, .06, 'triangle'); };
+  const fanfare = () => [0, 4, 7, 12, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), k * .13, .5, .12));
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // Words wait their turn, so every word is heard even when things move fast.
+  // fresh = true drops whatever is still waiting (never the word being said).
+  let line = [], talking = false, watchdog = 0;
+  function say(text, fresh = false, rate = .85) {
+    if (!soundOn || !canSpeak) return;
+    if (fresh) line = [];
+    line.push([text, rate]);
+    if (!talking) next();
+  }
+  function next() {
+    const item = line.shift();
+    talking = !!item;
+    if (!item) return;
+    let over = false;
+    const done = () => { if (over) return; over = true; clearTimeout(watchdog); next(); };
+    try {
+      const u = new SpeechSynthesisUtterance(item[0]);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = item[1];
+      u.pitch = 1.2;
+      u.onstart = () => { heard = true; };
+      u.onend = u.onerror = done;
+      watchdog = setTimeout(done, 1200 + item[0].length * 120); // some phones forget to say "done"
+      speechSynthesis.speak(u);
+    } catch { done(); }
+  }
+  function hush() { line = []; talking = false; clearTimeout(watchdog); if (canSpeak) { try { speechSynthesis.cancel(); } catch {} } }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on) hush();
+    try { localStorage.setItem('rhyme-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) request(); });
+
+  // Browsers keep the voice quiet until the first tap, so the first request may go unheard: say it then.
+  let heard = false;
+  addEventListener('pointerup', () => {
+    wake();
+    if (!heard) { hush(); if (round.phase === 'play' && !round.count) request(); else say('Ahoy!'); }
+    heard = true;
+  }, { capture: true, once: true });
+
+  // ---------- The bay's size ----------
+  let W = 0, H = 0, S = 72;   // field size and the size of a thing on the beach
+  let G = null;               // layout: sea, sand, boat spot and the beach where things wait
+  function measure() { W = field.clientWidth; H = field.clientHeight; }
+
+  const FOAM = `url("data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 40' preserveAspectRatio='none'><path d='M0 14Q15 2 30 14T60 14T90 14T120 14V40H0Z' fill='#2f9be0'/><path d='M0 14Q15 2 30 14T60 14T90 14T120 14' fill='none' stroke='#fff' stroke-width='5' stroke-linecap='round'/></svg>")}")`;
+  // The boat is drawn in a 400 x 360 box. The water line is at 300, the deck rail at 232.
+  const BOX = { w: 400, h: 360, water: 300, rail: 232 };
+  const boat = { cx: 0, water: 0, bw: 0, bh: 0, ox: 0, bob: 0, rot: 0, anim: null };
+
+  function layout() {
+    measure();
+    const r = field.getBoundingClientRect();
+    const vw = innerWidth, vh = innerHeight;
+    const wide = W > H * 1.3;
+    let seaW, horizon, water, beach, sandBox;
+    if (wide) {
+      seaW = W * .6;
+      horizon = H * .3;
+      water = H * .8;
+      sandBox = { x: seaW, y: H * .12, w: vw - r.left - seaW, h: vh - r.top - H * .12 };
+      beach = { x: seaW + W * .04, y: H * .26, w: W - seaW - W * .05, h: H * .72 };
+    } else {
+      seaW = W;
+      horizon = H * .12;
+      water = H * .55;
+      sandBox = { x: -r.left, y: H * .62, w: vw, h: vh - r.top - H * .62 };
+      beach = { x: W * .03, y: H * .66, w: W * .94, h: H * .33 };
+    }
+    // The sea runs to the edges of the screen, under the sand.
+    Object.assign(seaEl.style, { left: -r.left + 'px', top: horizon + 'px', width: vw + 'px', height: (vh - r.top - horizon) + 'px' });
+    Object.assign(sandEl.style, { left: sandBox.x + 'px', top: sandBox.y + 'px', width: sandBox.w + 'px', height: sandBox.h + 'px' });
+    sandEl.classList.toggle('side', wide);
+    // The boat fits in the sea, above its water line
+    const bw = Math.min(seaW * (wide ? .86 : .82), (water - 4) / (BOX.water / BOX.w) , 580);
+    boat.bw = bw; boat.bh = bw * BOX.h / BOX.w;
+    boat.cx = wide ? seaW / 2 : W / 2;
+    boat.water = water;
+    boatEl.style.width = bw + 'px';
+    boatEl.style.height = boat.bh + 'px';
+    boatEl.style.setProperty('--bw', bw + 'px');
+    // Foam in front of the hull, where the boat sits in the water
+    const fh = Math.max(22, bw * .1);
+    Object.assign(foamEl.style, {
+      left: -r.left + 'px', top: (water - fh * .2) + 'px', height: fh + 'px',
+      width: (wide ? seaW + r.left : vw) + 'px', backgroundSize: (fh * 3) + 'px ' + fh + 'px',
+      backgroundImage: FOAM,
+    });
+    if (!seaEl.children.length) {
+      for (let i = 0; i < 6; i++) {
+        const g = document.createElement('i');
+        g.className = 'glint';
+        g.style.cssText = `left:${(8 + i * 16 + rnd(-4, 4)).toFixed(0)}%;top:${(12 + (i % 3) * 22 + rnd(0, 8)).toFixed(0)}%;width:${rnd(30, 70).toFixed(0)}px;animation-delay:${(-i * .7).toFixed(1)}s`;
+        seaEl.appendChild(g);
+      }
+    }
+    G = { wide, seaW, horizon, water, beach, sandX: sandBox.x, sandY: sandBox.y };
+    placeHomes();
+  }
+
+  // Things on the beach sit on a loose grid so they never pile up.
+  function placeHomes() {
+    if (!G) return;
+    const k = Math.max(1, items.length);
+    const bch = G.beach;
+    const cols = Math.max(1, Math.min(k, Math.round(Math.sqrt(k * bch.w / bch.h))));
+    const rowsN = Math.ceil(k / cols);
+    const cw = bch.w / cols, ch = bch.h / rowsN;
+    S = clamp(Math.min(cw, ch) * .8, 54, 128);
+    field.style.setProperty('--s', S + 'px');
+    if (!placeHomes.cells || placeHomes.cells.length !== k) placeHomes.cells = shuffle(Array.from({ length: cols * rowsN }, (_, i) => i)).slice(0, k);
+    items.forEach((b, i) => {
+      const c = placeHomes.cells[i];
+      const inRow = Math.min(cols, k - (c / cols | 0) * cols);
+      const shift = c >= (rowsN - 1) * cols ? (cols - inRow) * cw / 2 : 0;
+      b.hx = bch.x + shift + ((c % cols) + .5) * cw + (b.jx || 0) * cw;
+      b.hy = bch.y + ((c / cols | 0) + .5) * ch + (b.jy || 0) * ch;
+      if (b.state === 'rest' || b.state === 'slide') { b.x = b.hx; b.y = b.hy; b.state = 'rest'; }
+      if (b.state === 'float') hopHome(b);
+    });
+  }
+  addEventListener('resize', layout);
+
+  // Where a seat is in the bay right now (the boat bobs and rocks).
+  function boatPoint(lx, ly) {
+    const { bw, bh } = boat;
+    const px = boat.cx + boat.ox, py = boat.water + boat.bob;
+    const dx = (lx - BOX.w / 2) / BOX.w * bw, dy = (ly - BOX.water) / BOX.h * bh;
+    const a = boat.rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    return { x: px + dx * c - dy * s, y: py + dx * s + dy * c };
+  }
+  const SEATS = { 1: [200], 2: [132, 268], 3: [104, 200, 296] };
+  const seatSize = () => clamp(boat.bw * .21, 40, 130);
+  function seatXY(i) {
+    const xs = SEATS[round.need] || SEATS[3];
+    const sS = seatSize();
+    // the thing's centre sits a little above the rail, so its bottom is tucked into the boat
+    return boatPoint(xs[i], BOX.rail + 6 - sS * .5 / boat.bh * BOX.h);
+  }
+  // Is (x, y) over the boat's deck?
+  // whole = the whole boat, sail and all (for letting go of something on it); otherwise just above the deck.
+  function overBoat(x, y, whole = false) {
+    const lx = (x - boat.cx - boat.ox) / boat.bw * BOX.w + BOX.w / 2;
+    const ly = (y - boat.water - boat.bob) / boat.bh * BOX.h + BOX.water;
+    return whole ? lx > 14 && lx < 386 && ly > 6 && ly < BOX.rail + 70
+      : lx > 30 && lx < 370 && ly > BOX.rail - 110 && ly < BOX.rail + 50;
+  }
+
+  // ---------- A round ----------
+  // phase 'sail-in': the boat comes in. 'play': load it. 'sail-out': off it goes.
+  let round = { phase: 'none', count: 0 }, rounds = 0, order = [], nextT = 0, timers = [];
+  let items = [];
+
+  function newRound() {
+    clearTimeout(nextT);
+    clearTimeout(idleT);
+    for (const t of timers) clearTimeout(t);
+    timers = [];
+    drags.clear();
+    for (const b of items) b.el.remove();
+    items = [];
+    placeHomes.cells = null;
+    field.querySelectorAll('.splash').forEach(s => s.remove());
+
+    if (!order.length) {
+      order = shuffle(FAMILIES.map((_, i) => i));
+      if (!rounds) order.sort((a, b) => (b === 0) - (a === 0)); // cat first
+      else if (order[0] === round.fam) order.push(order.shift());
+    }
+    const fam = order.shift();
+    const words = FAMILIES[fam].slice();
+    // The very first boat is Cat. After that any word of the family can name the boat.
+    const captain = rounds ? words.splice(Math.random() * words.length | 0, 1)[0] : words.shift();
+    const easy = rounds < 3;
+    const rhymes = shuffle(words).slice(0, easy ? 2 : 3);
+    const others = shuffle(FAMILIES.filter((_, i) => i !== fam).map(f => pick(f))).slice(0, easy ? 1 : 2);
+    round = { phase: 'sail-in', fam, captain, need: rhymes.length, count: 0, coming: 0, wrong: 0 };
+
+    $('capPic').textContent = captain.pic;
+    $('capWord').innerHTML = marked(captain);
+    $('boatPic').textContent = captain.pic;
+    $('boatName').innerHTML = marked(captain);
+    $('hintText').textContent = 'Put things that rhyme with ' + captain.word + ' in the boat';
+    slots.innerHTML = '<i></i>'.repeat(rhymes.length);
+    restart(ask, 'in');
+    boatEl.classList.remove('party');
+
+    shuffle([...rhymes, ...others]).forEach((w, i) => addItem(w, w.fam === fam, i));
+    layout();
+    // The boat sails in from the left, then the things drop onto the beach.
+    sailTo(-(boat.cx + boat.bw * .7 + 40), 0, 1900, 'out', () => {
+      round.phase = 'play';
+      items.forEach((b, i) => timers.push(setTimeout(() => dropIn(b), i * 160)));
+      timers.push(setTimeout(() => { request(); idle(true); }, items.length * 160 + 500));
+    });
+    if (rounds) say(pick(['Here comes a boat!', 'Toot toot! A new boat!', 'Ahoy!']), true);
+    rounds++;
+  }
+
+  function addItem(w, rhymes, i) {
+    const el = document.createElement('div');
+    el.className = 'item';
+    el.innerHTML = `<span class="pic">${w.pic}</span><span class="tag">${marked(w)}</span>`;
+    el.style.setProperty('--dl', (-Math.random() * 2.6).toFixed(2) + 's');
+    el.style.opacity = '0';
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', w.word);
+    el.tabIndex = -1;
+    const b = { el, w, rhymes, i, x: -999, y: -999, vx: 0, vy: 0, rot: rnd(-8, 8), vrot: 0, sc: 1, state: 'wait', hx: 0, hy: 0, jx: rnd(-.12, .12), jy: rnd(-.1, .1), seat: -1, t: 0, tapAt: 0 };
+    el.addEventListener('pointerdown', e => grab(e, b));
+    field.appendChild(el);
+    items.push(b);
+    return b;
+  }
+
+  // Falling onto the beach at the start of a round
+  function dropIn(b) {
+    if (b.state !== 'wait') return;
+    b.el.style.opacity = '';
+    b.x = b.hx; b.y = -S;
+    startHop(b, 'home', 650, 20);
+  }
+
+  function request() {
+    const { captain, count, phase } = round;
+    if (phase !== 'play') return;
+    const c = captain.word;
+    if (rounds === 1 && !count) say(cap(c) + '! This boat is called ' + c + '. What rhymes with ' + c + '? Put them in the boat!', true);
+    else if (!count) say(cap(c) + '! What rhymes with ' + c + '?', true);
+    else say('What else rhymes with ' + c + '?', true);
+  }
+  ask.addEventListener('click', () => { wake(); restart(ask, 'in'); request(); idle(true); });
+
+  // ---------- Grabbing, tapping and throwing (every finger can carry its own thing) ----------
+  const drags = new Map();
+  function grab(e, b) {
+    if (e.button) return;
+    if (b.state === 'seat') { e.preventDefault(); wake(); hush(); say(cap(b.w.word) + '!'); restartRest(b, 'lit', 900); return; }
+    if (round.phase !== 'play') return;
+    if (!['rest', 'slide', 'air', 'float'].includes(b.state) || b.noCatch) return;
+    e.preventDefault();
+    wake();
+    idle(true);
+    try { b.el.setPointerCapture(e.pointerId); } catch {}
+    const r = field.getBoundingClientRect();
+    b.wasRest = b.state === 'rest';
+    b.state = 'drag';
+    b.el.className = 'item drag';
+    drags.set(e.pointerId, { b, ox: b.x - (e.clientX - r.left), oy: b.y - (e.clientY - r.top), far: 0, x0: e.clientX, y0: e.clientY, t0: performance.now(), hist: [[performance.now(), b.x, b.y]] });
+    b.sc = 1.12;
+    pop();
+  }
+  addEventListener('pointermove', e => {
+    const d = drags.get(e.pointerId);
+    if (!d) return;
+    const r = field.getBoundingClientRect(), b = d.b;
+    if (b.state !== 'drag') return;
+    b.x = clamp(e.clientX - r.left + d.ox, 0, W);
+    b.y = clamp(e.clientY - r.top + d.oy, -S / 2, H);
+    d.far = Math.max(d.far, Math.hypot(e.clientX - d.x0, e.clientY - d.y0));
+    const now = performance.now();
+    d.hist.push([now, b.x, b.y]);
+    while (d.hist.length > 2 && now - d.hist[0][0] > 90) d.hist.shift();
+  });
+  function drop(e) {
+    const d = drags.get(e.pointerId);
+    if (!d) return;
+    drags.delete(e.pointerId);
+    const b = d.b;
+    if (b.state !== 'drag') return;
+    const now = performance.now(), h = d.hist[0];
+    const dt = Math.max(.016, (now - h[0]) / 1000);
+    let vx = (b.x - h[1]) / dt, vy = (b.y - h[2]) / dt;
+    const sp = Math.hypot(vx, vy), lim = 4200;
+    if (sp > lim) { vx *= lim / sp; vy *= lim / sp; }
+    if (now - d.hist[d.hist.length - 1][0] > 120) { vx = 0; vy = 0; } // held still before letting go
+    const tap = d.far < 12 && now - d.t0 < 450;
+    if (e.type === 'pointerup' && tap) return tapItem(b);
+    if (e.type === 'pointerup' && overBoat(b.x, b.y, true) && Math.hypot(vx, vy) < 900) return toBoat(b, 260);
+    throwItem(b, vx, vy);
+  }
+  addEventListener('pointerup', drop);
+  addEventListener('pointercancel', drop);
+
+  // First tap says the word. A second tap soon after sends the thing to the boat.
+  function tapItem(b) {
+    const now = performance.now();
+    if (now - b.tapAt < 3000) { b.tapAt = 0; return toBoat(b); }
+    b.tapAt = now;
+    hush();
+    say(cap(b.w.word) + '!');
+    b.sc = 1;
+    if (b.wasRest) { b.state = 'rest'; b.el.className = 'item rest'; }
+    else { b.state = 'air'; b.el.className = 'item air'; b.vx = 0; b.vy = 0; b.t = 0; }
+    restartRest(b, 'lit', 900);
+  }
+  function restartRest(b, cls, ms) {
+    restart(b.el, cls);
+    timers.push(setTimeout(() => b.el.classList.remove(cls), ms));
+  }
+
+  function throwItem(b, vx, vy) {
+    b.state = 'air';
+    b.el.className = 'item air';
+    b.vx = vx; b.vy = vy; b.t = 0;
+    b.vrot = vx * .3;
+    b.sc = 1;
+    if (Math.hypot(vx, vy) > 1400) { whoosh(); if (Math.random() < .3 && !talking) say('Wheee!'); }
+  }
+
+  // Hop along an arc to a target: a seat in the boat, the deck (for things that don't rhyme), or home on the beach.
+  function startHop(b, to, ms = 620, lift) {
+    b.state = 'hop';
+    b.el.className = 'item hop';
+    b.hop = { to, x0: b.x, y0: b.y, s0: b.sc, r0: b.rot, r1: rnd(-8, 8), t0: performance.now(), ms, h: lift ?? Math.max(40, H * .22) };
+  }
+  function hopTarget(b) {
+    if (b.hop.to === 'seat') return { ...seatXY(b.seat), s: seatSize() / S };
+    if (b.hop.to === 'deck') return { ...boatPoint(200, BOX.rail - 30), s: seatSize() / S };
+    return { x: b.hx, y: b.hy, s: 1 };
+  }
+  function hopHome(b) { startHop(b, 'home', 700, Math.max(50, H * .18)); }
+
+  function toBoat(b, ms = 620) {
+    const now = round;
+    if (now.phase !== 'play') return hopHome(b);
+    if (b.rhymes) {
+      if (now.count + now.coming >= now.need) return hopHome(b);
+      const used = new Set(items.filter(o => o.seat >= 0).map(o => o.seat));
+      let seat = 0;
+      while (used.has(seat)) seat++;
+      b.seat = seat;
+      now.coming++;
+      startHop(b, 'seat', ms);
+    } else {
+      startHop(b, 'deck', ms);
+    }
+    whoosh();
+  }
+
+  function landed(b) {
+    const now = round;
+    now.coming--;
+    b.state = 'seat';
+    b.el.className = 'item seat aboard';
+    restart(b.el, 'land');
+    const n = ++now.count;
+    const ring = slots.children[n - 1];
+    if (ring) { ring.textContent = b.w.pic; ring.classList.add('on'); }
+    aboard(n);
+    restart($('boatPic'), 'yes');
+    const c = now.captain.word, w = b.w.word;
+    if (n < now.need) say(cap(w) + '! ' + cap(c) + ', ' + w + '. ' + pick(['They rhyme!', 'Rhyme time!', 'They sound the same at the end!']));
+    else full();
+  }
+
+  // Something that doesn't rhyme: the boat shakes its head and it bounces back to the beach.
+  function nope(b) {
+    const now = round;
+    now.wrong++;
+    boing();
+    restart($('boatPic'), 'no');
+    const c = now.captain.word, w = b.w.word;
+    say(cap(w) + '. ' + cap(c) + '. ' + pick(['Those don\'t rhyme!', 'No rhyme there!', 'That doesn\'t rhyme!']) + (now.wrong % 2 ? '' : ' Try another one!'), true);
+    b.state = 'air';
+    b.el.className = 'item air';
+    b.noCatch = true;
+    const p = boatPoint(200, BOX.rail);
+    const tx = G.wide ? G.beach.x + G.beach.w * .4 : b.hx;
+    b.vx = clamp((tx - p.x) * 1.1, -900, 900);
+    b.vy = -Math.max(700, H * 1.3);
+    b.vrot = b.vx > 0 ? 420 : -420;
+    b.t = 0;
+    if (now.wrong >= 2) hintRhymes();
+  }
+  function hintRhymes() { items.forEach(o => { if (o.rhymes && o.state === 'rest') o.el.classList.add('hint'); }); }
+
+  // Every rhyme aboard: say them all together, toot, and sail away.
+  function full() {
+    const now = round;
+    now.phase = 'sail-out';
+    clearTimeout(idleT);
+    const seated = items.filter(o => o.state === 'seat').sort((p, q) => p.seat - q.seat);
+    const list = [now.captain.word, ...seated.map(o => o.w.word)];
+    say(cap(list.join(', ')) + '! ' + pick(['They all rhyme!', 'All rhymes!']) + ' ' + pick(['All aboard!', 'Off we go!', 'Bye bye, boat!']));
+    timers.push(setTimeout(() => {
+      fanfare();
+      confetti();
+      boatEl.classList.add('party');
+      seated.forEach(o => o.el.classList.add('party'));
+      // Whatever didn't rhyme waves goodbye from the beach
+      items.forEach(o => { if (!o.rhymes) o.el.classList.add('hint'); });
+    }, 300));
+    nextT = setTimeout(sailAway, 3000);
+  }
+  function sailAway(tries = 0) {
+    if (talking && tries < 8) { nextT = setTimeout(sailAway, 400, tries + 1); return; }
+    horn();
+    items.forEach(o => { if (o.state !== 'seat') { o.el.classList.add('bye'); o.state = 'gone'; } });
+    // On wide screens the beach is on the right, so the boat sails back out to the left.
+    const to = G.wide ? -(boat.cx + boat.bw * .7 + 60) : W - boat.cx + boat.bw * .7 + 60;
+    sailTo(0, to, 2600, 'in', () => { nextT = setTimeout(newRound, 300); });
+  }
+
+  function sailTo(from, to, ms, ease, done) {
+    boat.ox = from;
+    boat.anim = { from, to, t0: performance.now(), ms, ease, done };
+  }
+
+  // A splash where something falls in the water (wide screens, where the sea reaches the bottom)
+  function splash(x, y, k = 9) {
+    const s = document.createElement('i');
+    s.className = 'splash';
+    s.style.left = x + 'px'; s.style.top = y + 'px';
+    s.style.setProperty('--k', k);
+    field.appendChild(s);
+    setTimeout(() => s.remove(), 800);
+  }
+
+  // ---------- Physics: thrown things arc, bounce and slide; in the water they bob back to the beach ----------
+  let last = performance.now();
+  function tick(t) {
+    const dt = Math.min(.033, (t - last) / 1000);
+    last = t;
+    // The boat bobs on the waves and rocks a little more while it sails.
+    const a = boat.anim;
+    if (a) {
+      const k = clamp((t - a.t0) / a.ms, 0, 1);
+      const e = a.ease === 'out' ? 1 - (1 - k) ** 3 : k * k * k;
+      boat.ox = a.from + (a.to - a.from) * e;
+      if (k >= 1) { boat.anim = null; a.done && a.done(); }
+    }
+    boat.bob = Math.sin(t / 620) * boat.bw * .012;
+    boat.rot = Math.sin(t / 880) * (boat.anim ? 3.2 : 1.6);
+    boatEl.style.transformOrigin = `50% ${BOX.water / BOX.h * 100}%`;
+    boatEl.style.transform = `translate(${(boat.cx + boat.ox - boat.bw / 2).toFixed(1)}px, ${(boat.water + boat.bob - boat.bh * BOX.water / BOX.h).toFixed(1)}px) rotate(${boat.rot.toFixed(2)}deg)`;
+
+    const g = Math.max(1400, H * 3.2);
+    for (const b of items) {
+      const r = S * b.sc * .42, floor = H - r;
+      if (b.state === 'hop') {
+        const k = clamp((t - b.hop.t0) / b.hop.ms, 0, 1), e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+        const p = hopTarget(b), h = b.hop;
+        b.x = h.x0 + (p.x - h.x0) * e;
+        b.y = h.y0 + (p.y - h.y0) * e - Math.sin(Math.PI * k) * h.h;
+        b.sc = h.s0 + (p.s - h.s0) * e;
+        b.rot = h.r0 + (h.r1 - h.r0) * e;
+        if (k >= 1) {
+          if (h.to === 'seat') landed(b);
+          else if (h.to === 'deck') nope(b);
+          else { b.state = 'rest'; b.noCatch = false; b.el.className = 'item rest'; restart(b.el, 'land'); timers.push(setTimeout(() => b.el.classList.remove('land'), 480)); if (round.wrong >= 2 && round.phase === 'play' && b.rhymes) b.el.classList.add('hint'); }
+        }
+      } else if (b.state === 'seat') {
+        const p = seatXY(b.seat);
+        b.x = p.x; b.y = p.y; b.sc = seatSize() / S; b.rot = boat.rot;
+      } else if (b.state === 'air') {
+        b.t += dt;
+        b.vx -= b.vx * .12 * dt;
+        b.vy += g * dt;
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.rot += b.vrot * dt;
+        // walls and ceiling
+        if (b.x < r) { b.x = r; b.vx = Math.abs(b.vx) * .55; b.vrot *= -.6; }
+        if (b.x > W - r) { b.x = W - r; b.vx = -Math.abs(b.vx) * .55; b.vrot *= -.6; }
+        if (b.y < r - S) { b.y = r - S; b.vy = Math.abs(b.vy) * .5; }
+        // caught by the boat on the way down
+        if (!b.noCatch && round.phase === 'play' && b.t > .08 && b.vy > -80 && overBoat(b.x, b.y)) { toBoat(b, 220); continue; }
+        if (b.y >= floor) {
+          b.y = floor;
+          if (G.wide && b.x < G.sandX - r * .3) { b.state = 'float'; b.vy = 0; b.vrot = 0; splash(b.x, H - r * .4); plop(); b.noCatch = false; continue; }
+          if (b.vy > 260) { b.vy = -b.vy * .4; b.vx *= .78; b.vrot *= .7; if (b.vy < -200) thud(); }
+          else { b.vy = 0; b.state = 'slide'; b.noCatch = false; }
+        }
+      } else if (b.state === 'slide') {
+        b.vx -= b.vx * 6 * dt;
+        b.vrot -= b.vrot * 6 * dt;
+        b.x = clamp(b.x + b.vx * dt, r, W - r);
+        b.rot += b.vrot * dt;
+        if (Math.abs(b.vx) < 14) {
+          // settle on the beach, then wander back to its own spot
+          b.state = 'rest';
+          b.el.className = 'item rest';
+          if (Math.hypot(b.x - b.hx, b.y - b.hy) > S * .6) hopHome(b);
+        }
+      } else if (b.state === 'float') {
+        // bob in the water and drift back to the beach on the waves
+        b.vx += (140 - b.vx) * dt * 2;
+        b.x += b.vx * dt;
+        b.y = H - r * .55 + Math.sin(t / 260 + b.i) * r * .12;
+        b.rot = Math.sin(t / 340 + b.i) * 12;
+        if (b.x > G.sandX + r * .6) hopHome(b);
+      } else if (b.state === 'rest') {
+        b.rot += (0 - b.rot) * Math.min(1, dt * 6);
+      }
+      if (b.state !== 'wait' && b.state !== 'gone') b.el.style.transform = `translate(${(b.x - S / 2).toFixed(1)}px, ${(b.y - S / 2).toFixed(1)}px) rotate(${b.rot.toFixed(1)}deg) scale(${b.sc.toFixed(3)})`;
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  // ---------- A little help ----------
+  // Nobody touching anything? A thing that rhymes wiggles and the voice asks again (twice at most),
+  // then the rhymes glow.
+  let idleT = 0, nudges = 0;
+  function idle(reset) {
+    clearTimeout(idleT);
+    if (reset) nudges = 0;
+    idleT = setTimeout(() => {
+      if (!drags.size && !document.hidden && round.phase === 'play') {
+        const b = items.find(o => o.rhymes && o.state === 'rest');
+        if (b) restart(b.el, 'wig');
+        if (nudges++ < 2) request();
+        else hintRhymes();
+      }
+      idle();
+    }, 8000);
+  }
+
+  // ---------- Keyboard: any key sends the next thing to the boat ----------
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('button, a')) return;
+    if (e.key === 'Tab' || e.key === 'Escape' || /^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    wake();
+    heard = true;
+    if (round.phase !== 'play') return;
+    const waiting = items.filter(o => o.state === 'rest');
+    const b = waiting.find(o => o.el.classList.contains('hint')) || waiting[0];
+    if (b) { say(cap(b.w.word) + '!', true); toBoat(b); }
+  });
+
+  // ---------- Confetti ----------
+  const cv = document.getElementById('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 120; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+  newRound();
+  window.__rhyme = { round: () => round, start: newRound, items: () => items, boat: () => boat, toBoat, tick };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
