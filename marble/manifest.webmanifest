@@ -1,0 +1,38 @@
+{
+  "name": "Marble Run",
+  "short_name": "Marble Run",
+  "description": "Put up ramps, tubes and trampolines, let the marble go and see if it lands in the cup.",
+  "id": "/marble/",
+  "start_url": "/marble/",
+  "scope": "/marble/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#e6dcfb",
+  "theme_color": "#e6dcfb",
+  "icons": [
+    {
+      "src": "/marble/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/marble/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/marble/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/marble/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
