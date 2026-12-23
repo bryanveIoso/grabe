@@ -1,0 +1,38 @@
+{
+  "name": "Big and Small",
+  "short_name": "Big and Small",
+  "description": "Tall ones in the tall barn, short ones in the short barn. Heavy things ride in the wagon, light things fly in the balloon.",
+  "id": "/big/",
+  "start_url": "/big/",
+  "scope": "/big/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#cdeefe",
+  "theme_color": "#cdeefe",
+  "icons": [
+    {
+      "src": "/big/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/big/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/big/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/big/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
