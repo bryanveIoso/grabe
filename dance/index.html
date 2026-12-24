@@ -1,0 +1,1038 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- no-zoom: stops pinch, double-tap and ctrl/wheel zoom, iOS Safari included. Keep this block in every game page. -->
+<style>html{touch-action:pan-x pan-y}</style>
+<script>
+(function(){
+  function stop(e){ if (e.cancelable) e.preventDefault(); }
+  ['gesturestart','gesturechange','gestureend','dblclick'].forEach(function(t){ document.addEventListener(t, stop, {passive:false}); });
+  document.addEventListener('touchmove', function(e){ if (e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) stop(e); }, {passive:false});
+  document.addEventListener('wheel', function(e){ if (e.ctrlKey) stop(e); }, {passive:false});
+  document.addEventListener('keydown', function(e){ if ((e.ctrlKey || e.metaKey) && /^[=+\-_0]$/.test(e.key)) stop(e); });
+})();
+</script>
+<title>Caterpillar Dance · What comes next?</title>
+<meta name="description" content="A dance pattern game for little ones: clap, jump, clap, jump... pick the move that comes next, then watch the caterpillar try your dance.">
+<meta name="theme-color" content="#5a49b8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%23c9367f'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%238c1f56'%3ED%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/dance/apple-touch-icon.png">
+<link rel="manifest" href="/dance/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Caterpillar Dance">
+<meta name="application-name" content="Caterpillar Dance">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/dance/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/dance/">
+<meta property="og:title" content="Caterpillar Dance · What comes next?">
+<meta property="og:description" content="Clap, jump, clap, jump... what comes next? Pick a move and watch the caterpillar dance.">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* A caterpillar dances its pattern (clap, jump, clap, jump) and the last bit of its tail is missing.
+   Pick the move that comes next: it hops on and the whole caterpillar tries the dance. The right move
+   starts a party, a wrong one tangles everybody up and hops off again, so there is no way to fail.
+   Patterns grow from AB to ABC, AAB and ABB. After four dances it turns into a butterfly. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #5a49b8;
+  --rim: #e0559b;
+  --rim-dark: #a62f6c;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#58b878;
+  touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;
+  -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+body{position:fixed;inset:0;color:var(--ink);font-family:var(--font-ui)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+#sa{position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+
+/* Top bar (same as the other games), floating over the sky */
+.stage {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 3; pointer-events: none;
+  padding-top: max(12px, env(safe-area-inset-top, 0px));
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+}
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.top > * { pointer-events: auto; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+}
+@media (max-height: 420px) { .hint .say { display: none; } }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="-1"></canvas>
+<div id="sa"></div>
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">?</i><span class="say" id="hintText">What comes next?</span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+</div>
+<p id="live" aria-live="polite" style="position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)"></p>
+<script>
+(function(){
+'use strict';
+
+/* ---------- helpers ---------- */
+var TAU = Math.PI * 2;
+var INK = '#2d2440';
+function clamp(v, a, b){ return v < a ? a : v > b ? b : v; }
+function lerp(a, b, k){ return a + (b - a) * k; }
+function rnd(a, b){ return a + Math.random() * (b - a); }
+function pick(arr){ return arr[Math.floor(Math.random() * arr.length) % arr.length]; }
+function shuffle(a){ for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t0 = a[i]; a[i] = a[j]; a[j] = t0; } return a; }
+function easeOut(k){ return 1 - Math.pow(1 - k, 3); }
+function easeIn(k){ return k * k * k; }
+function backOut(k){ k = clamp(k, 0, 1); var c = 1.7; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); }
+function hash(i){ var h = Math.imul(i + 7, 374761393) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+
+/* ---------- settings ---------- */
+var STORE = 'dance-settings';
+var settings = {sound:true};
+try {
+  var saved = JSON.parse(localStorage.getItem(STORE) || 'null');
+  if (saved && typeof saved.sound === 'boolean') settings.sound = saved.sound;
+} catch (e) {}
+function save(){ try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch (e) {} }
+
+/* ---------- the dance moves ---------- */
+// Each move has a word, a picture for its badge, a way of moving (pose) and a sound.
+var MOVES = {
+  clap:   {word:'Clap',   say:'Clap!'},
+  jump:   {word:'Jump',   say:'Jump!'},
+  spin:   {word:'Spin',   say:'Spin!'},
+  stomp:  {word:'Stomp',  say:'Stomp!'},
+  wiggle: {word:'Wiggle', say:'Wiggle!'},
+  sing:   {word:'Sing',   say:'La la!'}
+};
+var NAMES = Object.keys(MOVES);
+var ACT = 0.75; // seconds one move takes
+var SUITS = [['#a5e65a', '#7fd14b'], ['#ffd65c', '#ffb84d'], ['#8fdcff', '#5fbdf5'], ['#ffb3d1', '#ff8fb8'], ['#d3b8ff', '#b590f5']];
+var LAMPS = ['#ff6b8b', '#ffd43b', '#5fd3ff', '#8be05f', '#c79bff', '#ff9f43'];
+
+// How a body holds itself. k is how far through the move it is (0 to 1), or -1 when it waits.
+// Arms are angles from hanging down (0) to straight up (PI). dy is up (negative), in body units.
+function pose(m, k){
+  var p = {dx:0, dy:0, sx:1, sy:1, rot:0, flip:1, la:0.8, ra:0.8, ll:0, rl:0}, on = k >= 0, s;
+  if (m === 'clap'){
+    s = on ? Math.abs(Math.cos(k * TAU)) : 0.25;
+    p.la = p.ra = 3.3 - s * 1.2;
+    if (on) p.dy = -8 * Math.abs(Math.sin(k * TAU));
+  } else if (m === 'jump'){
+    p.la = p.ra = 2.3;
+    if (on){
+      if (k < 0.18){ s = k / 0.18; p.sy = 1 - 0.25 * s; p.sx = 1 + 0.15 * s; p.la = p.ra = 2.3 - 1.6 * s; }
+      else if (k < 0.8){ s = Math.sin((k - 0.18) / 0.62 * Math.PI); p.dy = -88 * s; p.sy = 1 + 0.12 * s; p.sx = 1 - 0.07 * s; p.la = p.ra = 2.8; }
+      else { s = Math.sin((k - 0.8) / 0.2 * Math.PI); p.sy = 1 - 0.2 * s; p.sx = 1 + 0.12 * s; }
+    }
+  } else if (m === 'spin'){
+    p.la = 2.4; p.ra = 0.9;
+    if (on){ p.flip = Math.cos(k * TAU * 2); p.dy = -26 * Math.sin(k * Math.PI); p.la = p.ra = 1.9; }
+  } else if (m === 'stomp'){
+    p.la = p.ra = 1.3; p.rl = 0.45;
+    if (on){
+      var h = k < 0.5 ? k * 2 : k * 2 - 1, up = h < 0.6 ? Math.sin(h / 0.6 * Math.PI / 2) : 1 - (h - 0.6) / 0.15;
+      up = clamp(up, 0, 1);
+      if (k < 0.5){ p.rl = up; p.ll = 0; } else { p.ll = up; p.rl = 0; }
+      p.rot = (k < 0.5 ? -1 : 1) * up * 0.14;
+      if (h > 0.75){ s = Math.sin((h - 0.75) / 0.25 * Math.PI); p.sy = 1 - 0.16 * s; p.sx = 1 + 0.1 * s; }
+    }
+  } else if (m === 'wiggle'){
+    p.la = 2.1; p.ra = 1.1;
+    if (on){ s = Math.sin(k * TAU * 2.5) * Math.sin(k * Math.PI); p.rot = s * 0.32; p.dx = s * 14; p.la = 1.7 + s; p.ra = 1.7 - s; }
+  } else if (m === 'sing'){
+    p.la = p.ra = 1.5;
+    if (on){ s = Math.abs(Math.sin(k * TAU)); p.sy = 1 + 0.2 * s; p.sx = 1 - 0.05 * s; p.la = p.ra = 1.5 + 0.7 * s; }
+  }
+  return p;
+}
+
+/* ---------- canvas and layout ---------- */
+var cv = document.getElementById('c'), ctx = cv.getContext('2d');
+var saEl = document.getElementById('sa');
+var W = 0, H = 0, DPR = 1, L = null;
+var SAFE = {l:0, r:0, t:0, b:0}, HUD = {x:0, y:0, w:0};
+
+function computeLayout(){
+  var n = round ? round.seq.length : 5, count = round ? round.opts.length : 2;
+  var portrait = H > W * 1.05, top = SAFE.t + 4, bottom = H - Math.max(SAFE.b + 6, 10);
+  var side = Math.max(SAFE.l, SAFE.r, 4) + 4, usable = W - side * 2, room = bottom - top;
+  // u is the room one body part gets; the head takes a bit more
+  var u = clamp(Math.min(usable / (n + 1.45), room * (portrait ? 0.15 : 0.215), 132), 30, 132);
+  var o = {top:top, bottom:bottom, side:side, u:u, n:n, r:u * 0.46, hr:u * 0.6, portrait:portrait};
+  o.floor = Math.max(top + room * (portrait ? 0.43 : 0.5), top + u * 2.25);
+  o.x0 = (W - u * (n + 1.4)) / 2 + u * 0.68; // middle of the head
+  o.stage = o.floor + u * 0.42;              // bottom edge of the stage
+  var below = bottom - o.stage;
+  o.pr = clamp(Math.min(below * 0.31, usable / (count * 2.7), 78), 24, 78);
+  o.pfloor = Math.min(bottom - 6, o.stage + below * 0.5 + o.pr * 1.25);
+  o.pgap = Math.min(usable / count, o.pr * 3.7);
+  return o;
+}
+function segX(i){ return L.x0 + L.u * 1.08 + i * L.u; }
+function slotPos(){ return {x:segX(round.at), y:L.floor - L.r * 1.32}; }
+function homeOf(p){ p.hx = W / 2 + (p.slot - (round.opts.length - 1) / 2) * L.pgap; p.hy = L.pfloor; }
+
+function resize(){
+  W = window.innerWidth || 800; H = window.innerHeight || 600;
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  try {
+    var cs = getComputedStyle(saEl);
+    SAFE.l = parseFloat(cs.paddingLeft) || 0; SAFE.r = parseFloat(cs.paddingRight) || 0;
+    SAFE.t = parseFloat(cs.paddingTop) || 0; SAFE.b = parseFloat(cs.paddingBottom) || 0;
+  } catch (e) {}
+  var bar = document.querySelector('.top').getBoundingClientRect();
+  if (bar.bottom > 0) SAFE.t = Math.max(SAFE.t, bar.bottom);
+  // the leaves (dances until the butterfly) sit between the hint and the buttons
+  var a = document.querySelector('.hint').getBoundingClientRect().right, b = document.querySelector('.controls').getBoundingClientRect().left;
+  HUD.x = (a + b) / 2; HUD.y = (bar.top + bar.bottom) / 2; HUD.w = Math.min(b - a - 16, 230);
+  L = computeLayout();
+  pieces.forEach(function(p){ homeOf(p); if (!p.held){ p.x = p.hx; p.y = p.hy; p.vx = p.vy = 0; } });
+}
+
+/* ---------- audio ---------- */
+var AC = null, master = null, sfxG = null, noiseBuf = null;
+function initAudio(){
+  if (AC){ if (AC.state !== 'running' && AC.resume) AC.resume(); return; }
+  var C = window.AudioContext || window.webkitAudioContext;
+  if (!C) return;
+  try { AC = new C(); } catch (e) { AC = null; return; }
+  master = AC.createGain(); master.gain.value = settings.sound ? 0.9 : 0; master.connect(AC.destination);
+  sfxG = AC.createGain(); sfxG.gain.value = 0.7; sfxG.connect(master);
+  var len = Math.floor(AC.sampleRate * 1.0);
+  noiseBuf = AC.createBuffer(1, len, AC.sampleRate);
+  var d = noiseBuf.getChannelData(0);
+  for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  // tiny silent blip unlocks iOS audio
+  var src = AC.createBufferSource(); src.buffer = AC.createBuffer(1, 1, AC.sampleRate); src.connect(AC.destination); src.start(0);
+  if (AC.resume) AC.resume();
+}
+function canPlay(){ return AC && settings.sound && AC.state === 'running'; }
+function tone(f, dur, o){
+  if (!canPlay()) return;
+  o = o || {};
+  var t0 = AC.currentTime + (o.delay || 0);
+  var osc = AC.createOscillator(), g = AC.createGain();
+  osc.type = o.type || 'sine';
+  osc.frequency.setValueAtTime(f, t0);
+  if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t0 + (o.slide || dur));
+  var v = o.vol || 0.3, att = o.att || 0.008;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(v, t0 + att);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(g); g.connect(sfxG);
+  osc.start(t0); osc.stop(t0 + dur + 0.05);
+}
+function noise(dur, o){
+  if (!canPlay() || !noiseBuf) return;
+  o = o || {};
+  var t0 = AC.currentTime + (o.delay || 0);
+  var src = AC.createBufferSource(); src.buffer = noiseBuf;
+  var flt = AC.createBiquadFilter(); flt.type = o.ft || 'lowpass';
+  flt.frequency.setValueAtTime(o.f || 1000, t0);
+  if (o.fTo) flt.frequency.exponentialRampToValueAtTime(o.fTo, t0 + dur);
+  flt.Q.value = o.q || 1;
+  var g = AC.createGain(), v = o.vol || 0.3;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(v, t0 + (o.att || 0.01));
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(flt); flt.connect(g); g.connect(sfxG);
+  src.start(t0, Math.random() * 0.5); src.stop(t0 + dur + 0.05);
+}
+function applyVolumes(){ if (master) master.gain.setTargetAtTime(settings.sound ? 0.9 : 0, AC.currentTime, 0.05); }
+// Each move in the pattern has its own note, so the pattern can be heard as well as seen.
+function note(i){ tone([523.25, 659.25, 783.99][i] || 523.25, 0.4, {vol:0.12, type:'triangle'}); }
+var SFX = {
+  clap: function(){ [0.12, 0.5].forEach(function(d){ noise(0.09, {f:1700, ft:'bandpass', q:1, vol:0.5, delay:d * ACT + 0.06, att:0.002}); }); },
+  jump: function(){ tone(230, 0.4, {to:780, slide:0.3, vol:0.16, delay:0.1}); tone(150, 0.14, {to:80, vol:0.16, type:'triangle', delay:ACT * 0.8}); },
+  spin: function(){ noise(0.6, {f:400, fTo:2600, ft:'bandpass', q:1.4, vol:0.24}); },
+  stomp: function(){ [0.36, 0.86].forEach(function(d){ tone(130, 0.22, {to:48, vol:0.4, type:'triangle', delay:d * ACT}); noise(0.1, {f:300, vol:0.3, delay:d * ACT}); }); },
+  wiggle: function(){ for (var i = 0; i < 5; i++) noise(0.07, {f:5200, ft:'highpass', vol:0.12, delay:i * 0.13}); },
+  sing: function(){ [0, 0.3].forEach(function(d, i){ tone(i ? 784 : 659, 0.3, {vol:0.12, att:0.04, delay:d}); tone(i ? 988 : 784, 0.3, {vol:0.07, att:0.04, delay:d}); }); },
+  grab: function(){ tone(520, 0.1, {to:760, vol:0.08, type:'triangle'}); },
+  hop: function(){ tone(400, 0.2, {to:950, vol:0.12, type:'triangle'}); },
+  click: function(){ tone(880, 0.12, {to:1320, vol:0.12, type:'triangle'}); },
+  boing: function(){ tone(170, 0.45, {to:560, slide:0.14, vol:0.18}); },
+  tangle: function(){ [520, 440, 360, 270].forEach(function(f, i){ tone(f, 0.24, {to:f * 0.8, vol:0.13, type:'triangle', delay:i * 0.15}); }); },
+  wrap: function(){ [784, 659, 523, 392].forEach(function(f, i){ tone(f, 0.7, {vol:0.1, delay:0.2 + i * 0.35}); }); },
+  crack: function(){ for (var i = 0; i < 7; i++) noise(0.05, {f:2400, ft:'bandpass', q:2, vol:0.25, delay:i * 0.12}); },
+  fanfare: function(){ [0, 4, 7, 12, 7, 12].forEach(function(s, k){ tone(523.25 * Math.pow(2, s / 12), 0.5, {vol:0.12, delay:k * 0.13}); }); }
+};
+// The party tune: drum, bass and a little melody.
+function groove(beats){
+  var bass = [131, 131, 175, 196], tune = [523, 659, 784, 659, 698, 880, 784, 587, 523, 659, 784, 1047, 880, 784, 659, 523, 659, 784];
+  for (var b = 0; b < beats; b++){
+    var d = b * BEAT;
+    tone(130, 0.2, {to:45, vol:0.36, delay:d});
+    noise(0.05, {f:6000, ft:'highpass', vol:0.12, delay:d + BEAT / 2});
+    if (b % 2) noise(0.12, {f:1800, ft:'bandpass', vol:0.26, delay:d});
+    tone(bass[(b >> 1) % 4], BEAT * 0.8, {vol:0.18, type:'triangle', delay:d});
+    tone(tune[b * 2 % 18], BEAT * 0.5, {vol:0.11, type:'triangle', delay:d}); tone(tune[(b * 2 + 1) % 18], BEAT * 0.5, {vol:0.09, type:'triangle', delay:d + BEAT / 2});
+  }
+}
+
+/* ---------- voice ---------- */
+var canSpeak = 'speechSynthesis' in window, voice = null;
+function pickVoice(){
+  try {
+    var en = speechSynthesis.getVoices().filter(function(v){ return /^en([-_]|$)/i.test(v.lang); });
+    voice = en.find(function(v){ return /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name); })
+      || en.find(function(v){ return v.default; }) || en[0] || null;
+  } catch (e) {}
+}
+if (canSpeak){ pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+// Words wait their turn. onstart and onend let the dance keep time with the voice.
+// fresh = true drops whatever is still waiting (never the word being said).
+var line = [], talking = false, current = null, watchdog = 0, heard = false;
+function say(text, fresh, rate, onstart, onend){
+  if (!settings.sound || !canSpeak) return false;
+  if (fresh) line = [];
+  line.push({text:text, rate:rate || 0.9, onstart:onstart, onend:onend});
+  if (!talking) next();
+  return true;
+}
+function next(){
+  var item = current = line.shift() || null;
+  talking = !!item;
+  if (!item) return;
+  function done(){ if (current !== item) return; clearTimeout(watchdog); if (item.onend) item.onend(); if (current === item) next(); }
+  try {
+    var u = item.u = new SpeechSynthesisUtterance(item.text);
+    if (voice){ u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+    u.rate = item.rate; u.pitch = 1.2;
+    u.onstart = function(){ if (current !== item) return; heard = true; if (item.onstart) item.onstart(); };
+    u.onend = u.onerror = done;
+    watchdog = setTimeout(done, 1200 + item.text.length * 120); // some phones forget to say "done"
+    speechSynthesis.speak(u);
+  } catch (e) { done(); }
+}
+function hush(){ line = []; talking = false; current = null; clearTimeout(watchdog); if (canSpeak){ try { speechSynthesis.cancel(); } catch (e) {} } }
+var liveEl = document.getElementById('live');
+function tell(text){ if (liveEl) liveEl.textContent = text; }
+
+/* ---------- wake lock ---------- */
+var wakeLock = null;
+function wake(){
+  if (wakeLock || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+  try {
+    navigator.wakeLock.request('screen').then(function(l){ wakeLock = l; l.addEventListener('release', function(){ wakeLock = null; }); }).catch(function(){});
+  } catch (e) {}
+}
+
+/* ---------- rounds ---------- */
+var t = 0, idleT = 0, nudges = 0, dances = 0, played = 0;
+var round = null, segs = [], pieces = [], parts = [], timers = [], player = null, moving = null, cocoon = null, party = null;
+var head = {act:-1, move:'clap', mood:'happy', wob:0};
+var catX = 0, crawl = 0, shake = 0;
+var LEAVES = 4; // dances until the caterpillar turns into a butterfly
+var UNITS = {AB:[0, 1], ABC:[0, 1, 2], AAB:[0, 0, 1], ABB:[0, 1, 1]};
+var LEVELS = [['AB', 5, 2], ['AB', 6, 2], ['AB', 5, 3], ['ABC', 6, 3], ['AAB', 6, 3], ['AB', 6, 3], ['ABB', 6, 3]];
+function later(fn, s){ timers.push({at:t + s, fn:fn}); }
+
+function newRound(){
+  var lv = played < LEVELS.length ? LEVELS[played] : [pick(['AB', 'ABC', 'AAB', 'ABB']), 6, 3];
+  if (lv[0] === 'AB' && played >= LEVELS.length) lv = ['AB', pick([5, 6]), 3];
+  var unit = UNITS[lv[0]], last = round ? round.moves[0] : '';
+  var bag = shuffle(NAMES.slice());
+  if (bag[0] === last) bag.push(bag.shift());       // do not start with the same move twice
+  var used = Math.max.apply(null, unit) + 1, seq = [];
+  for (var i = 0; i < lv[1]; i++) seq.push(bag[unit[i % unit.length]]);
+  timers = []; player = null; party = null; cocoon = null;
+  round = {kind:lv[0], unit:unit, moves:bag.slice(0, used), seq:seq, at:lv[1] - 1, answer:seq[lv[1] - 1],
+    opts:shuffle(bag.slice(0, lv[2])), wrong:0, phase:'arrive', suit:SUITS[played % SUITS.length]};
+  segs = seq.map(function(m, i){ return {move:m, filled:i < round.at, act:-1, wob:0, pop:1}; });
+  pieces = []; head.act = -1; head.mood = 'happy';
+  L = computeLayout();
+  idleT = 0; nudges = 0;
+  walk(W, 0, 1.7, easeOut, function(){
+    round.phase = 'show';
+    round.opts.forEach(function(m, i){
+      var p = {move:m, slot:i, x:0, y:0, vx:0, vy:0, held:false, act:-1, pop:-i * 0.25, hey:0, wait:1.5 + i};
+      homeOf(p); p.x = p.hx; p.y = p.hy; pieces.push(p);
+    });
+    ask();
+  });
+  tell(seq.slice(0, -1).map(function(m){ return MOVES[m].word; }).join(', ') + '. What comes next?');
+}
+function walk(from, to, dur, ease, done){ catX = from; moving = {from:from, to:to, t0:t, dur:dur, ease:ease, done:done}; }
+
+// Goes along the caterpillar, one move at a time. Each part dances just as its word is said.
+function perform(count, done){ player = {i:-1, count:count, done:done}; step(player); }
+function step(pl){
+  pl.i++;
+  if (pl.i >= pl.count){ player = null; pl.done(); return; }
+  pl.t0 = t; pl.on = false; pl.over = false;
+  var i = pl.i;
+  function begin(){ if (player === pl && pl.i === i && !pl.on){ pl.on = true; pl.t1 = t; act(segs[i], segX(i), L.floor, L.r, i); } }
+  pl.begin = begin;
+  if (!say(MOVES[segs[i].move].say, false, 1, begin, function(){ if (pl.i === i) pl.over = true; })){ pl.over = true; begin(); }
+}
+function act(who, x, floor, r, i, quiet){
+  who.act = 0;
+  if (quiet) return;
+  SFX[who.move]();
+  if (i !== undefined) note(round.moves.indexOf(who.move));
+  var m = who.move;
+  if (m === 'sing') for (var q = 0; q < 3; q++) parts.push({kind:'note', x:x + rnd(-r, r) * 0.6, y:floor - r * 2.4, vx:rnd(-30, 30), vy:-rnd(50, 90), life:1.1, max:1.1, delay:q * 0.16, size:r * 0.5, col:pick(LAMPS), r:rnd(-0.3, 0.3)});
+  if (m === 'clap') later(function(){ sparks(x, floor - r * 3.1, r, 6); }, ACT * 0.25);
+  if (m === 'stomp') [0.36, 0.74].forEach(function(d, s){ later(function(){ shake = 1; dust(x + (s ? -1 : 1) * r * 0.4, floor, r); }, ACT * d); });
+  if (m === 'jump') later(function(){ dust(x, floor, r); }, ACT * 0.8);
+}
+function ask(){
+  hush(); idleT = 0;
+  round.phase = 'show';
+  perform(round.at, function(){ round.phase = 'ask'; say('What comes next?', false, 0.9); idleT = 0; });
+}
+
+// A move was picked: it hops onto the tail and the whole caterpillar tries the dance.
+function choose(p){
+  if (!round || (round.phase !== 'show' && round.phase !== 'ask') || p.fly) return;
+  hush(); player = null;
+  round.phase = 'test'; round.guess = p; p.held = false;
+  p.fly = {k:0, x:p.x, y:p.y}; p.act = -1;
+  SFX.hop();
+}
+function landed(p){
+  pieces.splice(pieces.indexOf(p), 1);
+  var s = segs[round.at]; s.move = p.move; s.filled = true; s.act = -1; s.pop = 0;
+  SFX.click();
+  later(function(){ perform(segs.length, function(){ if (p.move === round.answer) win(); else oops(p); }); }, 0.35);
+}
+function oops(p){
+  round.phase = 'oops'; round.wrong++;
+  head.mood = 'dizzy'; head.wob = 1;
+  SFX.tangle();
+  for (var i = 0; i < segs.length; i++) (function(i){ later(function(){ segs[i].wob = 1; }, i * 0.07); })(i);
+  say('Oopsie! All tangled!', true, 0.95);
+  later(function(){
+    var s = segs[round.at], pos = slotPos();
+    s.filled = false; s.pop = 0;
+    p.fly = null; p.x = pos.x; p.y = pos.y + L.r * 1.3; p.vx = 0; p.vy = -700; p.wait = 2; p.act = -1;
+    pieces.push(p); SFX.boing();
+  }, 1.15);
+  later(function(){
+    head.mood = 'happy'; idleT = 0; nudges = 0;
+    if (round.wrong > 1){ ask(); hint(); } else { round.phase = 'ask'; say('Try another one. What comes next?', false, 0.9); }
+  }, 1.9);
+}
+function hint(){ pieces.forEach(function(p){ if (p.move === round.answer) p.hey = 1; }); }
+
+var BEAT = 0.56;
+function win(){
+  round.phase = 'party'; played++; dances++;
+  head.mood = 'joy';
+  SFX.fanfare(); confetti(70);
+  say(pick(['You did it! Everybody dance!', 'Hooray! Dance with me!', 'What a dance! Everybody dance!']), true, 1);
+  tell('You did it!');
+  later(function(){
+    var beats = round.unit.length === 3 ? 9 : 8;
+    party = {t0:t, beats:beats, i:-1};
+    groove(beats);
+  }, 1.1);
+}
+function endParty(){
+  party = null; head.mood = 'happy';
+  if (dances >= LEAVES){ later(startCocoon, 0.3); return; }
+  round.phase = 'leave';
+  say(pick(['Again!', 'One more dance!', 'Here comes another dance!']), false, 1);
+  walk(0, -(W + L.u), 1.6, easeIn, newRound);
+}
+
+// Four dances make a butterfly.
+function startCocoon(){
+  round.phase = 'cocoon'; pieces = [];
+  cocoon = {t0:t, stage:0};
+  say('Shh, the caterpillar is sleeping.', true, 0.9);
+  SFX.wrap();
+}
+function updateCocoon(dt){
+  var k = t - cocoon.t0;
+  if (cocoon.stage === 0 && k > 2.7){ cocoon.stage = 1; SFX.crack(); }
+  if (cocoon.stage === 1 && k > 3.6){
+    cocoon.stage = 2; dances = 0; confetti(90); SFX.fanfare();
+    say('A butterfly! Fly, fly, butterfly!', true, 0.95); tell('A butterfly!');
+  }
+  if (cocoon.stage === 2){
+    if (Math.random() < dt * 14){ var b = flyPos(); parts.push({kind:'dot', x:b.x, y:b.y, vx:rnd(-20, 20), vy:rnd(10, 40), life:0.8, max:0.8, size:rnd(2, 5), col:pick(LAMPS)}); }
+    if (k > 9.2) newRound();
+  }
+}
+function flyPos(){
+  var k = t - cocoon.t0 - 3.6, cx = W / 2, cy = L.floor - L.u * 1.1, up = clamp(k / 1.2, 0, 1), away = clamp((k - 4.2) / 1.4, 0, 1);
+  var x = cx + Math.sin(k * 1.5) * W * 0.28 * up, y = cy - L.u * 0.3 * up + Math.sin(k * 3) * L.u * 0.45 * up;
+  return {x:x, y:y - easeIn(away) * (H * 0.9)};
+}
+
+/* ---------- bits that fly about ---------- */
+function sparks(x, y, r, n){ for (var i = 0; i < n; i++){ var a = i * TAU / n + 0.3; parts.push({kind:'dot', x:x, y:y, vx:Math.cos(a) * r * 4, vy:Math.sin(a) * r * 4, life:0.4, max:0.4, size:Math.max(2.5, r * 0.1), col:'#ffe27a'}); } }
+function dust(x, y, r){ for (var i = 0; i < 6; i++){ var s = i < 3 ? -1 : 1; parts.push({kind:'dot', x:x + s * r * 0.4, y:y, vx:s * rnd(40, 150), vy:-rnd(10, 60), life:0.45, max:0.45, size:rnd(3, 7), col:'#fff3dc'}); } }
+function confetti(n){ for (var i = 0; i < n; i++) parts.push({kind:'conf', x:rnd(0, W), y:rnd(-H * 0.5, -10), vx:rnd(-40, 40), vy:rnd(170, 330), life:4, max:4, w:rnd(6, 12), h:rnd(8, 16), r:rnd(0, 6), vr:rnd(-6, 6), col:pick(LAMPS)}); }
+
+/* ---------- touch ---------- */
+var grabs = new Map();
+function findPiece(x, y){
+  var best = null, bd = 1e9;
+  pieces.forEach(function(p){
+    if (p.held || p.fly || p.pop < 0) return;
+    var d = Math.hypot(x - p.x, y - (p.y - L.pr * 1.3));
+    if (d < L.pr * 1.75 && d < bd){ bd = d; best = p; }
+  });
+  return best;
+}
+function tapCat(x, y){
+  if (y > L.stage || y < L.floor - L.u * 2.2 || round.phase === 'arrive' || round.phase === 'leave' || round.phase === 'cocoon') return false;
+  var open = round.phase === 'ask' || round.phase === 'show';
+  if (Math.abs(x - L.x0) < L.u * 0.62){ if (open) ask(); else head.wob = 0.6; return true; }
+  for (var i = 0; i < segs.length; i++) if (Math.abs(x - segX(i)) < L.u * 0.5){
+    if (!segs[i].filled){ if (open){ segs[i].pop = 0; SFX.click(); if (!talking) say('What comes next?', true, 0.9); } return true; }
+    if (segs[i].act < 0 && !party) act(segs[i], segX(i), L.floor, L.r, i);
+    if (round.phase === 'ask') say(MOVES[segs[i].move].say, true, 1);
+    return true;
+  }
+  return false;
+}
+cv.addEventListener('pointerdown', function(e){
+  if (e.button > 0) return;
+  if (e.cancelable) e.preventDefault();
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  initAudio(); wake();
+  idleT = 0;
+  var x = e.clientX, y = e.clientY, open = round.phase === 'ask' || round.phase === 'show';
+  var p = open ? findPiece(x, y) : null;
+  if (p){
+    p.held = true; p.hey = 0; SFX.grab(); act(p, p.x, p.y, L.pr, undefined, true);
+    grabs.set(e.pointerId, {p:p, x:x, y:y, sx:x, sy:y, dx:p.x - x, dy:p.y - y, moved:false});
+    return;
+  }
+  if (tapCat(x, y)) return;
+  sparks(x, y, 40, 8); SFX.click();
+}, {passive:false});
+cv.addEventListener('pointermove', function(e){
+  var g = grabs.get(e.pointerId);
+  if (!g) return;
+  g.x = e.clientX; g.y = e.clientY;
+  if (Math.hypot(g.x - g.sx, g.y - g.sy) > 14) g.moved = true;
+}, {passive:true});
+function nearSlot(p, d){ var s = slotPos(); return Math.hypot(p.x - s.x, p.y - L.pr * 1.3 - s.y) < d; }
+function endPointer(e){
+  var g = grabs.get(e.pointerId);
+  if (!g) return;
+  grabs.delete(e.pointerId);
+  var p = g.p; p.held = false;
+  // a tap picks it, and so does letting go close to the tail (or a push up towards it)
+  if (e.type !== 'pointerup') return;
+  if (!g.moved || nearSlot(p, L.u * 0.75 + L.pr) || p.y - L.pr < L.stage) choose(p);
+  else SFX.boing();
+}
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+cv.addEventListener('lostpointercapture', endPointer);
+cv.addEventListener('touchstart', function(e){ if (e.cancelable) e.preventDefault(); }, {passive:false});
+document.addEventListener('touchmove', function(e){ if (e.cancelable) e.preventDefault(); }, {passive:false});
+document.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+document.addEventListener('visibilitychange', function(){
+  if (document.visibilityState === 'visible'){ if (AC && AC.resume) AC.resume(); wake(); lastT = performance.now(); }
+  else { hush(); if (AC && AC.suspend) AC.suspend(); }
+});
+window.addEventListener('blur', function(){ grabs.forEach(function(g){ g.p.held = false; }); grabs.clear(); });
+window.addEventListener('resize', resize);
+// Browsers keep the voice quiet until the first tap, so the first dance may go unheard: show it again then.
+addEventListener('pointerup', function(){ initAudio(); if (!heard && round && (round.phase === 'ask' || round.phase === 'show')) ask(); heard = true; }, {once:true});
+
+// Keyboard: 1, 2, 3 pick that move; any other key shows the dance again.
+addEventListener('keydown', function(e){
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+  if ((e.key === 'Enter' || e.key === ' ') && document.activeElement && document.activeElement.closest && document.activeElement.closest('button, a')) return;
+  if (e.key === 'Tab' || e.key === 'Escape' || /^F\d+$/.test(e.key)) return;
+  e.preventDefault();
+  initAudio(); heard = true; idleT = 0;
+  if (/^[1-3]$/.test(e.key)){
+    var p = pieces.find(function(q){ return q.slot === +e.key - 1 && !q.held; });
+    if (p){ choose(p); return; }
+  }
+  if (round.phase === 'ask') ask();
+});
+
+/* ---------- top bar ---------- */
+var soundBtn = document.getElementById('soundBtn'), fsBtn = document.getElementById('fsBtn');
+function setSound(on){
+  settings.sound = on; save(); if (AC) applyVolumes();
+  soundBtn.setAttribute('aria-pressed', String(on));
+  soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+  if (!on) hush();
+}
+setSound(settings.sound);
+soundBtn.addEventListener('click', function(){ initAudio(); wake(); setSound(!settings.sound); if (settings.sound){ heard = true; say('Sound on!', true); } });
+// ---------- Full screen ----------
+var fsOk = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+if (!fsOk) fsBtn.hidden = true;
+fsBtn.addEventListener('click', function(){
+  initAudio(); wake();
+  var el = document.documentElement;
+  try {
+    if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else if (el.requestFullscreen) el.requestFullscreen().catch(function(){});
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+  } catch (e) {}
+});
+['fullscreenchange', 'webkitfullscreenchange'].forEach(function(ev){
+  document.addEventListener(ev, function(){
+    var on = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+    setTimeout(resize, 120);
+  });
+});
+
+/* ---------- update ---------- */
+function tick(o, dt){
+  if (o.act >= 0){ o.act += dt / ACT; if (o.act >= 1) o.act = -1; }
+  if (o.wob > 0) o.wob = Math.max(0, o.wob - dt * 0.9);
+  if (o.pop < 1) o.pop = Math.min(1, o.pop + dt * 3.5);
+}
+function update(dt){
+  t += dt; idleT += dt;
+  for (var i = 0; i < timers.length; i++){ var tm = timers[i]; if (t >= tm.at){ timers.splice(i--, 1); tm.fn(); } }
+  if (moving){
+    var mv = moving, k = clamp((t - mv.t0) / mv.dur, 0, 1);
+    catX = mv.from + (mv.to - mv.from) * mv.ease(k); crawl += dt;
+    if (k >= 1){ moving = null; mv.done(); }
+  }
+  tick(head, dt); segs.forEach(function(s){ tick(s, dt); });
+  if (shake > 0) shake = Math.max(0, shake - dt * 5);
+
+  // one move after the other, never faster than the voice
+  var pl = player;
+  if (pl){
+    if (!pl.on && t - pl.t0 > 0.7) pl.begin();
+    if (pl.on && t - pl.t1 > ACT * 0.98 && (pl.over || t - pl.t1 > 1.5)) step(pl);
+  }
+  // everybody dances the whole pattern together, on the beat
+  if (party){
+    var b = Math.floor((t - party.t0) / BEAT);
+    if (b !== party.i){
+      party.i = b;
+      if (b >= party.beats) endParty();
+      else {
+        var m = round.moves[round.unit[b % round.unit.length]];
+        party.move = m;
+        segs.concat(pieces, [head]).forEach(function(s, j){ if (s !== head) s.pmove = m; else s.move = m; s.act = 0; });
+        if (m === 'stomp') shake = 1;
+        if (b % 4 === 3) confetti(16);
+      }
+    }
+  }
+  if (!party && head.act < 0) segs.concat(pieces).forEach(function(s){ s.pmove = null; });
+  if (cocoon) updateCocoon(dt);
+
+  // the moves to pick from
+  grabs.forEach(function(g){
+    var p = g.p;
+    p.x = clamp(g.x + g.dx, L.pr, W - L.pr); p.y = clamp(g.y + g.dy, L.pr * 2, H - 2);
+    p.vx = p.vy = 0;
+  });
+  for (var j = pieces.length - 1; j >= 0; j--){
+    var p = pieces[j];
+    tick(p, dt);
+    if (p.fly){ p.fly.k += dt / 0.38; if (p.fly.k >= 1) landed(p); continue; }
+    if (p.held) continue;
+    // springs back to its leaf
+    p.vx += ((p.hx - p.x) * 110 - p.vx * 13) * dt; p.vy += ((p.hy - p.y) * 110 - p.vy * 13) * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    // they take turns showing what they do
+    if (round.phase === 'ask' && !grabs.size){
+      p.wait -= dt;
+      if (p.wait <= 0){ p.wait = pieces.length * 1.3; act(p, p.x, p.y, L.pr, undefined, true); }
+    }
+  }
+  if (round.phase === 'ask' && !grabs.size && idleT > 9){
+    idleT = 0;
+    if (nudges++ < 2) ask(); // twice at most, then it waits quietly
+    if (nudges > 1) hint();
+  }
+  for (var m2 = parts.length - 1; m2 >= 0; m2--){
+    var pa = parts[m2];
+    if (pa.delay > 0){ pa.delay -= dt; continue; }
+    pa.life -= dt; pa.x += pa.vx * dt; pa.y += pa.vy * dt;
+    if (pa.kind === 'conf'){ pa.r += pa.vr * dt; if (pa.y > H + 30) pa.life = 0; }
+    if (pa.life <= 0) parts.splice(m2, 1);
+  }
+}
+
+/* ---------- drawing ---------- */
+var PATHS = {};
+function path(d, fill, lw, stroke){
+  var p = PATHS[d] || (PATHS[d] = new Path2D(d));
+  if (fill){ ctx.fillStyle = fill; ctx.fill(p); }
+  if (lw){ ctx.lineWidth = lw; ctx.strokeStyle = stroke || INK; ctx.stroke(p); }
+}
+function disc(x, y, r, fill, lw){ ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); if (fill){ ctx.fillStyle = fill; ctx.fill(); } if (lw){ ctx.lineWidth = lw; ctx.strokeStyle = INK; ctx.stroke(); } }
+function oval(x, y, rx, ry, rot, fill, lw){ ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, TAU); ctx.fillStyle = fill; ctx.fill(); if (lw){ ctx.lineWidth = lw; ctx.strokeStyle = INK; ctx.stroke(); } }
+
+// The picture on a badge, about 60 across, centred on 0, 0.
+function icon(m){
+  ctx.lineJoin = ctx.lineCap = 'round';
+  if (m === 'clap'){
+    [-1, 1].forEach(function(s){
+      ctx.save(); ctx.translate(s * 11, 5); ctx.scale(s, 1); ctx.rotate(0.22);
+      path('M-7 16V-10q0-6 5-6 3 0 5 2 4-1 6 3 4 1 4 6V6q0 12-9 14H-1q-6 0-6-4z', '#ffcf4a', 4);
+      path('M3 -13V-3M9 -10V-2', null, 2.6);
+      ctx.restore();
+    });
+    path('M0-29V-20M-15-26l4 7M15-26l-4 7', null, 4, '#f0862c');
+  } else if (m === 'jump'){
+    path('M0-27 21-4H9V13H-9V-4H-21z', '#5fd06a', 4);
+    path('M-19 24H19', null, 5.500);
+  } else if (m === 'spin'){
+    path('M17.300-14A22 22 0 1 0 22 3', null, 13);
+    path('M17.300-14A22 22 0 1 0 22 3', null, 6.500, '#4aa8f5');
+    path('M8-10 27-28 28-3z', '#4aa8f5', 4);
+  } else if (m === 'stomp'){
+    path('M-13-25H6V-3q0 3 5 4 12 2 12 13H-13z', '#ff6b6b', 4);
+    path('M-13-15H6', null, 3.500);
+    path('M-16 13H25V20H-16z', '#fff', 4);
+    path('M-25 27h8M0 28h8M22 27h7M-24 2l-4-4', null, 4, '#f0862c');
+  } else if (m === 'wiggle'){
+    [-13, 1, 15].forEach(function(x, i){
+      ctx.save(); ctx.translate(x - 1, 0);
+      path('M0-24q-10 8 0 16t0 16 0 16', null, 10);
+      path('M0-24q-10 8 0 16t0 16 0 16', null, 4.500, ['#c79bff', '#ff9fd0', '#c79bff'][i]);
+      ctx.restore();
+    });
+  } else {
+    path('M-9 15V-21L18-26V9', null, 5.500);
+    path('M-9-21 18-26V-17L-9-12z', '#ff6fa5', 4);
+    oval(-15, 16, 9, 7, -0.3, '#ff6fa5', 4); oval(12, 11, 9, 7, -0.3, '#ff6fa5', 4);
+  }
+}
+// One dancing body part: feet on (x, y), arms, shoes and its badge.
+function drawBody(o, x, y, r, col, size){
+  var m = o.pmove || o.move, p = pose(m, o.act), k = r / 50 * (size === undefined ? 1 : size);
+  if (o.act < 0) p.sy *= 1 + Math.sin(t * 3 + x * 0.02) * 0.015;
+  var wob = o.wob > 0 ? Math.sin(o.wob * 22) * o.wob * 0.45 : 0, hey = o.hey > 0 ? Math.abs(Math.sin(t * 6)) : 0;
+  ctx.save();
+  ctx.translate(x + p.dx * k, y + (p.dy - hey * 24) * k);
+  ctx.rotate(p.rot + wob);
+  ctx.scale(k * p.sx, k * p.sy);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  // legs
+  [[-19, p.ll], [19, p.rl]].forEach(function(l){
+    var fy = -7 - l[1] * 30, fx = l[0] * (1 + l[1] * 0.3);
+    path2([l[0], -28, fx, fy], 11, INK); path2([l[0], -28, fx, fy], 4.500, col[1]);
+    oval(fx + (l[0] > 0 ? 4 : -4), fy, 14, 8.500, 0, '#ff6b6b', 4.500);
+  });
+  var f = p.flip;
+  ctx.scale(Math.abs(f) < 0.12 ? 0.12 : Math.abs(f), 1);
+  arms(p, col, 40, -84);
+  disc(0, -66, 47, col[0], 5);
+  ctx.save(); ctx.globalAlpha = 0.5; oval(-24, -97, 11, 6, -0.6, '#fff'); ctx.restore();
+  if (f > 0){ disc(0, -64, 36, '#fffaf0', 3.500); ctx.save(); ctx.translate(0, -64); icon(o.move); ctx.restore(); }
+  else { ctx.save(); ctx.globalAlpha = 0.6; oval(0, -66, 22, 34, 0, col[1]); ctx.restore(); }
+  ctx.restore();
+  // swirls round a spinning body
+  if (m === 'spin' && o.act >= 0){
+    ctx.save(); ctx.translate(x, y - (66 - p.dy) * k); ctx.scale(k, k); ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.globalAlpha = 0.85;
+    for (var i = 0; i < 2; i++){ var a = o.act * TAU * 2 + i * Math.PI; ctx.beginPath(); ctx.ellipse(0, i * 22 - 6, 60, 15, 0, a, a + 1.5); ctx.stroke(); }
+    ctx.restore();
+  }
+}
+function path2(a, lw, col){ ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(a[2], a[3]); ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke(); }
+function arms(p, col, sx, sy){
+  [[-1, p.la], [1, p.ra]].forEach(function(q){
+    // the arm swings round the outside, and high arms bend in so the hands can meet
+    var s = q[0], a = q[1], len = 36, x1 = s * sx * 0.72, y1 = sy;
+    var x2 = x1 + s * Math.sin(a) * len * 0.62, y2 = y1 + Math.cos(a) * len - (a > 2 ? 8 : 0);
+    if (a > 2.6) x2 -= s * (a - 2.6) * 26;
+    path2([x1, y1, x2, y2], 13, INK); path2([x1, y1, x2, y2], 5.500, col[1]);
+    disc(x2, y2, 8.500, '#fffaf0', 4);
+  });
+}
+function drawHead(x, y, r){
+  var on = head.act >= 0, p = pose(head.move, on ? head.act : -1), k = r / 60, col = round.suit;
+  if (!on){ p = pose('sing', -1); p.la = p.ra = 0.9; }
+  var wob = head.wob > 0 ? Math.sin(head.wob * 20) * head.wob * 0.35 : 0;
+  var beat = player || party ? Math.sin(t * 8) * 0.06 : Math.sin(t * 2) * 0.03;
+  ctx.save(); ctx.translate(x + p.dx * k, y + p.dy * k); ctx.rotate(p.rot + wob + beat); ctx.scale(k * p.sx, k * p.sy);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  [[-20, p.ll], [20, p.rl]].forEach(function(l){ var fy = -7 - l[1] * 30; path2([l[0], -28, l[0], fy], 11, INK); oval(l[0] + (l[0] > 0 ? 4 : -4), fy, 15, 9, 0, '#ff6b6b', 4.500); });
+  ctx.scale(Math.max(0.15, Math.abs(p.flip)), 1);
+  // antennae
+  [-1, 1].forEach(function(s){
+    var sw = Math.sin(t * 5 + s) * 5;
+    ctx.beginPath(); ctx.moveTo(s * 20, -125); ctx.quadraticCurveTo(s * 24, -150, s * 38 + sw, -158); ctx.lineWidth = 5.500; ctx.strokeStyle = INK; ctx.stroke();
+    disc(s * 38 + sw, -160, 9, '#ff8fb8', 4.500);
+  });
+  arms(p, col, 52, -60);
+  disc(0, -78, 57, col[0], 5);
+  ctx.save(); ctx.globalAlpha = 0.5; oval(-29, -112, 13, 7, -0.6, '#fff'); ctx.restore();
+  if (p.flip > 0){
+    var mood = head.mood, blink = (t % 3.7) < 0.12;
+    if (mood === 'dizzy'){
+      [-20, 20].forEach(function(ex){ ctx.beginPath(); for (var i = 0; i <= 26; i++){ var a = i * 0.5 + t * 7, q = 1 + i * 0.46; ctx.lineTo(ex + Math.cos(a) * q, -86 + Math.sin(a) * q); } ctx.lineWidth = 3.500; ctx.strokeStyle = INK; ctx.stroke(); });
+      ctx.beginPath(); ctx.moveTo(-14, -54); ctx.quadraticCurveTo(-7, -62, 0, -54); ctx.quadraticCurveTo(7, -46, 14, -54); ctx.lineWidth = 4.500; ctx.stroke();
+    } else {
+      [-20, 20].forEach(function(ex){
+        if (mood === 'joy' || blink){ ctx.beginPath(); ctx.arc(ex, -82, 9, Math.PI * 1.1, Math.PI * 1.9); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke(); }
+        else { oval(ex, -86, 7.500, 10, 0, INK); disc(ex + 2.5, -90, 3, '#fff'); }
+      });
+      var open = mood === 'joy' ? 1 : talking ? 0.35 + Math.abs(Math.sin(t * 11)) * 0.6 : 0;
+      ctx.beginPath(); ctx.moveTo(-14, -66); ctx.quadraticCurveTo(0, -60, 14, -66);
+      if (open){ ctx.quadraticCurveTo(12, -66 + 26 * open, 0, -66 + 28 * open); ctx.quadraticCurveTo(-12, -66 + 26 * open, -14, -66); ctx.closePath(); ctx.fillStyle = '#c2385a'; ctx.fill(); }
+      else { ctx.beginPath(); ctx.moveTo(-13, -65); ctx.quadraticCurveTo(0, -51, 13, -65); }
+      ctx.lineWidth = 4.500; ctx.strokeStyle = INK; ctx.stroke();
+    }
+    ctx.globalAlpha = 0.6; oval(-37, -68, 9, 6, 0, '#ff8fab'); oval(37, -68, 9, 6, 0, '#ff8fab'); ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+function drawSlot(x, y, r){
+  var active = round.phase === 'ask' || round.phase === 'show', near = false;
+  if (active) grabs.forEach(function(g){ if (nearSlot(g.p, L.u * 0.75 + L.pr)) near = true; });
+  var s = r * (near ? 1.18 : 1 + Math.sin(t * 4.5) * 0.05);
+  ctx.save(); ctx.translate(x, y - r * 1.32);
+  disc(0, 0, s, near ? '#fff' : 'rgba(255,255,255,.82)');
+  ctx.setLineDash([s * 0.28, s * 0.22]); ctx.lineCap = 'butt'; ctx.lineWidth = Math.max(3, s * 0.1); ctx.strokeStyle = INK; ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = '#c9367f'; ctx.font = '700 ' + Math.round(s * 1.35) + 'px Fredoka, "Arial Rounded MT Bold", system-ui, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', 0, s * 0.09);
+  ctx.restore();
+}
+
+function drawScene(){
+  var u = L.u, f = L.floor, i, x;
+  var sky = ctx.createLinearGradient(0, 0, 0, f);
+  sky.addColorStop(0, '#5a49b8'); sky.addColorStop(0.55, '#b574d6'); sky.addColorStop(1, '#ffc2b8');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, f + 2);
+  for (i = 0; i < 26; i++){ ctx.globalAlpha = 0.35 + 0.45 * Math.abs(Math.sin(t * 1.3 + i)); disc(hash(i) * W, hash(i + 50) * f * 0.5, 1 + hash(i + 90) * 1.6, '#fff'); }
+  ctx.globalAlpha = 1;
+  // hills
+  [['#8a6cc9', 0.95, 2.6, 0], ['#6e58b3', 0.5, 1.7, 2]].forEach(function(h){
+    ctx.fillStyle = h[0]; ctx.beginPath(); ctx.moveTo(0, f);
+    for (x = 0; x <= W + 20; x += 20) ctx.lineTo(x, f - u * h[1] - Math.sin(x / (u * h[2]) + h[3]) * u * 0.28);
+    ctx.lineTo(W + 20, f); ctx.closePath(); ctx.fill();
+  });
+  // a string of lamps, blinking to the music
+  var n = Math.max(5, Math.round(W / 110)), ly = L.top + 4, sag = clamp(u * 0.3, 10, 34);
+  ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath();
+  for (i = 0; i <= n; i++){ x = i * W / n; if (!i) ctx.moveTo(x, ly); else ctx.quadraticCurveTo(x - W / n / 2, ly + sag * 2, x, ly); }
+  ctx.stroke();
+  var beat = party ? party.i : Math.floor(t * (player ? 1.6 : 0.8));
+  for (i = 0; i < n; i++){
+    x = (i + 0.5) * W / n; var lit = (i + beat) % 2 === 0, c = LAMPS[i % LAMPS.length], br = clamp(u * 0.13, 7, 15);
+    if (lit){ ctx.globalAlpha = 0.3; disc(x, ly + sag + br, br * 2.3, c); ctx.globalAlpha = 1; }
+    disc(x, ly + sag + br, br, lit ? c : '#8b82a8', 3);
+    ctx.fillStyle = INK; ctx.fillRect(x - br * 0.4, ly + sag - 2, br * 0.8, br * 0.5);
+  }
+  // grass in front, then the stage
+  ctx.fillStyle = '#58b878'; ctx.fillRect(0, f, W, H - f);
+  ctx.strokeStyle = '#3b9560'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath();
+  for (i = 0; i < 18; i++){ x = hash(i + 100) * W; var gy = L.stage + 18 + hash(i + 200) * (H - L.stage - 26); ctx.moveTo(x - 6, gy); ctx.lineTo(x, gy - 11); ctx.lineTo(x + 6, gy); }
+  ctx.stroke();
+  var back = f - u * 0.16, front = f + u * 0.16;
+  ctx.fillStyle = '#ffe9c9'; ctx.fillRect(0, back, W, front - back);
+  // light-up floor: a tile glows under whoever is dancing
+  for (i = -1; i < segs.length; i++){
+    var o = i < 0 ? head : segs[i], w = i < 0 ? u * 1.12 : u * 0.92, cx = i < 0 ? L.x0 - u * 0.05 : segX(i), glow = o.act >= 0 && !moving;
+    var tc = LAMPS[(i + 1 + (party ? party.i : 0)) % LAMPS.length];
+    ctx.globalAlpha = glow ? 1 : 0.32; ctx.fillStyle = tc; ctx.fillRect(cx - w / 2, back + 3, w, front - back - 6); ctx.globalAlpha = 1;
+    if (glow){ // a beam of light
+      var g = ctx.createLinearGradient(0, f, 0, f - u * 2.2); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(cx - w / 2, f); ctx.lineTo(cx - w * 0.62, f - u * 2.2); ctx.lineTo(cx + w * 0.62, f - u * 2.2); ctx.lineTo(cx + w / 2, f); ctx.fill();
+    }
+  }
+  ctx.fillStyle = '#c9814f'; ctx.fillRect(0, front, W, L.stage - front);
+  ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, back); ctx.lineTo(W, back); ctx.moveTo(0, front); ctx.lineTo(W, front); ctx.moveTo(0, L.stage); ctx.lineTo(W, L.stage); ctx.stroke();
+  ctx.fillStyle = 'rgba(45,36,64,.16)'; ctx.fillRect(0, L.stage + 2, W, 8);
+}
+// Four leaves, then the butterfly: one leaf turns green for every dance.
+function leaf(x, y, s, full){
+  ctx.save(); ctx.translate(x, y); ctx.rotate(-0.5); ctx.scale(s / 30, s / 30); ctx.lineJoin = 'round';
+  path('M-14 0Q-6-13 14 0-6 13-14 0z', full ? '#8be05f' : 'rgba(255,255,255,.35)', 3);
+  if (full) path('M-14 0H7', null, 2.5);
+  ctx.restore();
+}
+function drawHud(){
+  var s = Math.min(34, HUD.w / 6.2);
+  if (s < 13) return;
+  for (var i = 0; i < LEAVES; i++) leaf(HUD.x + (i - 2.2) * s * 1.05, HUD.y, s, i < dances);
+  butterfly(HUD.x + 2.15 * s * 1.05, HUD.y, s * 0.42, dances >= LEAVES || cocoon ? 1 : 0.55);
+}
+function butterfly(x, y, r, alpha, flap){
+  var w = flap === undefined ? 1 : 0.35 + 0.65 * Math.abs(Math.sin(flap));
+  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y); ctx.scale(r / 50, r / 50); ctx.lineJoin = ctx.lineCap = 'round';
+  [-1, 1].forEach(function(s){
+    ctx.save(); ctx.scale(s * w, 1);
+    path('M4 6C30-60 86-66 82-22 80 6 40 14 4 6z', '#ff9f43', 6);
+    path('M4 6C44 8 70 30 56 52 40 72 12 44 4 6z', '#ff6fa5', 6);
+    disc(54, -24, 13, '#ffe27a', 4); disc(38, 36, 9, '#ffe27a', 4);
+    ctx.restore();
+  });
+  path('M-6-34Q-10-54-22-60M6-34Q10-54 22-60', null, 5);
+  oval(0, 8, 11, 38, 0, round.suit[0], 5); disc(0, -28, 17, round.suit[0], 5);
+  disc(-6, -30, 3, INK); disc(6, -30, 3, INK);
+  ctx.beginPath(); ctx.arc(0, -26, 6, 0.3, Math.PI - 0.3); ctx.lineWidth = 3; ctx.stroke();
+  ctx.restore();
+}
+function drawCocoon(){
+  var k = t - cocoon.t0, x = W / 2, y = L.floor - L.u * 0.95;
+  if (cocoon.stage < 2){
+    var s = backOut(clamp((k - 0.7) / 0.6, 0, 1)) * L.u / 100;
+    if (k < 0.7) return;
+    ctx.save(); ctx.translate(x, L.floor); ctx.rotate(cocoon.stage ? Math.sin(t * 38) * 0.1 : Math.sin(t * 3) * 0.05); ctx.scale(s, s);
+    path('M0-190C50-180 62-90 40-30 28 4-28 4-40-30-62-90-50-180 0-190z', '#c8e88a', 6);
+    path('M-46-70Q0-40 46-76M-50-112Q0-82 49-120M-38-32Q0-8 38-36M-38-152Q0-126 38-156', null, 4.500, '#7fae4a');
+    path('M-22-98q8 8 16 0M6-98q8 8 16 0M-6-84q6 6 12 0', null, 4.500);
+    ctx.restore();
+    if (!cocoon.stage){ ctx.fillStyle = '#fff'; ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.font = '700 ' + Math.round(L.u * 0.34) + 'px Fredoka, sans-serif'; ctx.textAlign = 'center';
+      for (var i = 0; i < 2; i++){ var q = (k * 0.6 + i * 0.5) % 1; ctx.globalAlpha = Math.sin(q * Math.PI); ctx.strokeText('z', x + L.u * (0.6 + q * 0.4), y - L.u * (0.5 + q * 0.6)); ctx.fillText('z', x + L.u * (0.6 + q * 0.4), y - L.u * (0.5 + q * 0.6)); }
+      ctx.globalAlpha = 1; }
+  } else { var b = flyPos(); butterfly(b.x, b.y, L.u * 0.72, 1, t * 9); }
+}
+
+function drawCat(){
+  var curl = cocoon ? clamp((t - cocoon.t0) / 0.8, 0, 1) : 0;
+  if (curl >= 1) return;
+  var sz = 1 - easeIn(curl), col = round.suit, mid = W / 2;
+  function at(x){ return lerp(x + catX, mid, easeOut(curl)); }
+  function hop(i){ return moving ? Math.max(0, Math.sin(crawl * 9 - i * 0.9)) * L.u * 0.16 : 0; }
+  // what joins the parts together
+  ctx.lineCap = 'round';
+  var y = L.floor - L.r * 1.15, lastI = segs[round.at].filled ? round.at : round.at - 1;
+  // the joints follow each part, so the caterpillar bends when one jumps and lifts off when all do
+  function joint(i){
+    var o = i < 0 ? head : segs[i], p = pose(o.pmove || o.move, o.act), k = i < 0 ? L.hr * 0.92 / 60 : L.r / 50, up = o.act < 0 ? 0 : p.dy * k;
+    return [at(i < 0 ? L.x0 : segX(i)) + (o.act < 0 ? 0 : p.dx * k), y - hop(i) + up];
+  }
+  if (!curl) [[0.62, INK], [0.4, col[1]]].forEach(function(st){
+    for (var c = 0; c <= lastI; c++) path2(joint(c - 1).concat(joint(c)), L.r * st[0], st[1]);
+  });
+  for (var i = segs.length - 1; i >= 0; i--){
+    var s = segs[i], x = at(segX(i));
+    if (x < -L.u || x > W + L.u) continue;
+    if (s.filled) drawBody(s, x, L.floor - hop(i), L.r, i % 2 ? [col[1], col[0]] : col, sz * (0.7 + 0.3 * backOut(s.pop)));
+    else drawSlot(x, L.floor - hop(i), L.r * (0.8 + 0.2 * backOut(s.pop)));
+  }
+  drawHead(at(L.x0), L.floor - hop(-1), L.hr * 0.92 * sz);
+}
+function drawPieces(){
+  pieces.forEach(function(p){ // the leaf each one waits on
+    if (p.pop < 0) return;
+    var s = L.pr / 50 * backOut(p.pop);
+    ctx.save(); ctx.translate(p.hx, p.hy + 2); ctx.scale(s * Math.min(1, L.pgap / L.pr / 3.35), s); ctx.lineJoin = ctx.lineCap = 'round';
+    path('M-78 0Q-40-26 20-20 62-16 80 2 40 24-10 20-54 18-78 0z', '#9be86a', 5); path('M-66 1Q0-6 58 2', null, 4, '#5fae45');
+    ctx.restore();
+  });
+  pieces.forEach(function(p){
+    if (p.pop < 0) return;
+    if (p.fly){
+      var k = easeOut(clamp(p.fly.k, 0, 1)), x = segX(round.at), r = lerp(L.pr, L.r, k);
+      drawBody(p, lerp(p.fly.x, x, k), lerp(p.fly.y, L.floor, k) - Math.sin(k * Math.PI) * L.u * 0.6, r, round.suit);
+    } else drawBody(p, p.x, p.y, L.pr * (p.held ? 1.1 : 1), round.suit, backOut(p.pop));
+  });
+}
+function render(){
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.save(); if (shake > 0) ctx.translate(0, Math.sin(shake * 20) * shake * 4);
+  drawScene();
+  drawCat();
+  if (cocoon) drawCocoon();
+  drawPieces();
+  parts.forEach(function(p){
+    if (p.delay > 0) return;
+    ctx.globalAlpha = clamp(p.life / Math.min(p.max, 0.5), 0, 1);
+    if (p.kind === 'conf'){ ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.col; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore(); }
+    else if (p.kind === 'note'){ ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.scale(p.size / 40, p.size / 40); icon('sing'); ctx.restore(); }
+    else disc(p.x, p.y, p.size, p.col);
+  });
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  drawHud();
+}
+
+/* ---------- go ---------- */
+resize();
+newRound();
+var lastT = performance.now();
+function frame(now){
+  var dt = Math.min(0.05, Math.max(0, (now - lastT) / 1000)); lastT = now;
+  if (dt > 0 && !window.__hold) update(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(resize);
+
+// exposed for automated checks only
+window.__dance = {get round(){ return round; }, get pieces(){ return pieces; }, get segs(){ return segs; }, get L(){ return L; }, get dances(){ return dances; }, set dances(v){ dances = v; },
+  get cocoon(){ return cocoon; }, set played(v){ played = v; }, slotPos:slotPos, segX:segX, newRound:newRound, choose:choose, update:update, render:render, resize:resize};
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
