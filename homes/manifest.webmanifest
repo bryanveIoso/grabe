@@ -1,0 +1,38 @@
+{
+  "name": "Animal Homes",
+  "short_name": "Animal Homes",
+  "description": "Rain is coming! Take every animal home, and learn nest, den, burrow and hive.",
+  "id": "/homes/",
+  "start_url": "/homes/",
+  "scope": "/homes/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#a8dcfa",
+  "theme_color": "#a8dcfa",
+  "icons": [
+    {
+      "src": "/homes/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/homes/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/homes/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/homes/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
