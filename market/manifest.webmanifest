@@ -1,0 +1,38 @@
+{
+  "name": "Fruit Market",
+  "short_name": "Fruit Market",
+  "description": "Pick a fruit, count out the coins and take it home in your basket.",
+  "id": "/market/",
+  "start_url": "/market/",
+  "scope": "/market/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#d3f1e4",
+  "theme_color": "#d3f1e4",
+  "icons": [
+    {
+      "src": "/market/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/market/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/market/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/market/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

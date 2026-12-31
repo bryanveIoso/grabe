@@ -943,7 +943,7 @@ function drawLight(){
     if (call){ pc(p.x, p.y, q * 1.07 + Math.abs(Math.sin(t * 3)) * r * 0.08); line(w * 1.4, '#fff'); col = LAMP[k][Math.sin(t * 6) > 0 ? 2 : 1]; }
     pc(p.x, p.y, q); fo(col, w);
     ctx.fillStyle = 'rgba(255,255,255,' + (on ? 0.5 : 0.18) + ')'; ell(p.x - r * 0.35, p.y - r * 0.58, r * 0.24, r * 0.12, -0.6);
-    ctx.save(); ctx.translate(p.x, p.y); ctx.scale(q, q); ctx.globalAlpha = on || call ? 1 : 0.55; picto(k); ctx.restore();
+    ctx.save(); ctx.translate(p.x, p.y); ctx.scale(q, q); picto(k, on || call ? '#fffdf8' : DIM[k]); ctx.restore();
   });
   ctx.restore();
   // an arrow points at the lamp to press, once it has been quiet for a bit
@@ -955,12 +955,13 @@ function drawLight(){
   }
 }
 // a hand for stop, a turtle for slow, an arrow for go: no reading needed
-function picto(k){
-  ctx.fillStyle = '#fffdf8';
+var DIM = {red:'#cda5a9', yellow:'#ccbfa5', green:'#a1bfad'};
+function picto(k, col){
+  ctx.fillStyle = col = col || '#fffdf8';
   if (k === 'red'){
     rrect(-0.3, -0.12, 0.58, 0.56, 0.2); ctx.fill();
     [[-0.3, -0.38], [-0.145, -0.5], [0.01, -0.5], [0.165, -0.4]].forEach(function(f){ rrect(f[0], f[1], 0.13, 0.62, 0.065); ctx.fill(); });
-    ctx.beginPath(); ctx.moveTo(0.2, 0.26); ctx.lineTo(0.46, 0); line(0.15, '#fffdf8');
+    ctx.beginPath(); ctx.moveTo(0.2, 0.26); ctx.lineTo(0.46, 0); line(0.15, col);
   } else if (k === 'yellow'){
     pe(0.42, 0.02, 0.15, 0.13); ctx.fill();
     [-0.26, 0.16].forEach(function(x){ rrect(x, 0.1, 0.16, 0.24, 0.07); ctx.fill(); });
