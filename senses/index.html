@@ -1,0 +1,1139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- no-zoom: stops pinch, double-tap and ctrl/wheel zoom, iOS Safari included. Keep this block in every game page. -->
+<style>html{touch-action:pan-x pan-y}</style>
+<script>
+(function(){
+  function stop(e){ if (e.cancelable) e.preventDefault(); }
+  ['gesturestart','gesturechange','gestureend','dblclick'].forEach(function(t){ document.addEventListener(t, stop, {passive:false}); });
+  document.addEventListener('touchmove', function(e){ if (e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) stop(e); }, {passive:false});
+  document.addEventListener('wheel', function(e){ if (e.ctrlKey) stop(e); }, {passive:false});
+  document.addEventListener('keydown', function(e){ if ((e.ctrlKey || e.metaKey) && /^[=+\-_0]$/.test(e.key)) stop(e); });
+})();
+</script>
+<title>Five Senses · See, hear, smell, taste and touch</title>
+<meta name="description" content="A first senses game for little ones: hear the bell with your ears, smell the flower with your nose, taste the sour lemon with your tongue. Give each thing to the right part of a friend's face and watch the funny reaction.">
+<meta name="theme-color" content="#cfeeff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%235a7df0'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%233a56bd'%3E5%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/senses/apple-touch-icon.png">
+<link rel="manifest" href="/senses/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Five Senses">
+<meta name="application-name" content="Five Senses">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/senses/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/senses/">
+<meta property="og:title" content="Five Senses · See, hear, smell, taste and touch">
+<meta property="og:description" content="Ding ding! Which part hears the bell? Give each thing to the eyes, ears, nose, tongue or hand and watch the funny reaction.">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* A friend sits behind a picnic table. One thing lands on the table: a bell, a flower, a lemon.
+   The voice asks what we use to hear it, smell it or taste it. Drag or throw the thing to the eyes,
+   ears, nose, tongue or a hand, or just tap that part and the thing hops over. The right part gets a
+   funny reaction. Another part says kindly what it is for, and the thing hops back. All five senses
+   and there is a little party, then the next friend sits down. Nothing to lose. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #cfeeff;
+  --rim: #5a7df0;
+  --rim-dark: #3a56bd;
+  --floor: #f2b877;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--floor);
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+
+/* The garden behind everything */
+.scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: linear-gradient(#ffd9c4, #ffeede 60%); }
+.scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 6px;
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 0;
+}
+
+/* Top bar (same as the other games) */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+
+.scene { background: linear-gradient(#a9e0ff, #e2f6ff 62%); }
+.cloud { animation: drift 60s ease-in-out infinite alternate; }
+.cloud.b { animation-duration: 80s; animation-direction: alternate-reverse; }
+@keyframes drift { from { transform: translateX(-50px); } to { transform: translateX(90px); } }
+/* One badge per sense: eye, ear, nose, tongue, hand */
+.found { display: flex; gap: 6px; }
+.found b {
+  display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
+  background: #fff; box-shadow: inset 0 0 0 2.5px color-mix(in srgb, var(--rim) 45%, transparent);
+}
+.found b svg { width: 72%; height: 72%; opacity: .28; filter: grayscale(1); }
+.found b.got { background: #fff7c2; box-shadow: inset 0 0 0 2.5px #ffc94d; }
+.found b.got svg { opacity: 1; filter: none; }
+.found b.new { animation: got .5s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes got { from { transform: scale(.3); } }
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+  .found { gap: 3px; }
+  .found b { width: 28px; height: 28px; font-size: 16px; }
+  .hint { padding-left: 8px; }
+  .hint > i { display: none; }
+}
+[hidden] { display: none !important; }
+
+
+/* Speech bubble: the thing, then the sense that goes with it */
+.ask {
+  position: relative; justify-self: center; max-width: 100%;
+  display: flex; align-items: center; gap: .25em; padding: .14em .5em .16em .3em; border: 0; border-radius: .6em;
+  background: #fff; color: var(--rim-dark); cursor: pointer; text-align: left;
+  box-shadow: 0 5px 0 rgba(45, 36, 64, .14);
+  font: 700 clamp(30px, 7.4vmin, 72px)/1 var(--font-display);
+}
+.ask::after { content: ""; position: absolute; left: calc(50% - .2em); bottom: -.15em; width: .4em; height: .4em; background: #fff; border-radius: .08em; transform: rotate(45deg); }
+.ask.in { animation: got .5s cubic-bezier(.3, 1.6, .5, 1) both; }
+.ask .pic { display: block; width: 1.35em; height: 1.35em; flex: none; position: relative; z-index: 1; }
+.ask .pic svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ask .pic + .pic { margin-left: -.08em; }
+.ask b { position: relative; z-index: 1; white-space: nowrap; }
+.ask b.q { color: #d8c9d2; }
+.ask .glow { display: none; }
+.ask b.bump { display: inline-block; animation: got .45s cubic-bezier(.3, 1.6, .5, 1); }
+
+
+/* The table where the friend sits and things land */
+.field { position: relative; min-height: 0; touch-action: none; }
+.table {
+  position: absolute; left: -80px; right: -80px; bottom: -60px; z-index: 2; pointer-events: none;
+  border-top: 5px solid var(--ink);
+  background:
+    linear-gradient(#ffffff 0 10px, transparent 10px),
+    repeating-linear-gradient(90deg, rgba(90, 125, 240, .30) 0 34px, transparent 34px 68px),
+    repeating-linear-gradient(0deg, rgba(90, 125, 240, .30) 0 34px, transparent 34px 68px),
+    #f4f8ff;
+}
+
+.friend { position: absolute; left: 0; top: 0; z-index: 1; cursor: pointer; touch-action: none; }
+.friend > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.friend.walk { transition: transform .8s cubic-bezier(.5, 0, .3, 1); }
+.friend.walk .all { animation: hop .4s ease-in-out infinite !important; }
+.friend .all { transform-box: fill-box; transform-origin: 50% 100%; animation: breathe 3s ease-in-out infinite; }
+.friend.party .all { animation: hop .5s ease-in-out infinite; }
+.friend.boop .all { animation: boop .45s cubic-bezier(.3, 1.7, .5, 1); }
+@keyframes breathe { 50% { transform: scale(1.01, .992); } }
+@keyframes boop { 30% { transform: scale(1.05, .92); } 65% { transform: scale(.97, 1.04); } }
+@keyframes hop { 0%, 100% { transform: translateY(0) scale(1, 1); } 15% { transform: translateY(0) scale(1.03, .96); } 50% { transform: translateY(-4%) scale(.98, 1.03); } }
+.part { transform-box: fill-box; transform-origin: 50% 50%; }
+.part.ear.l { transform-origin: 100% 60%; }
+.part.ear.r { transform-origin: 0% 60%; }
+.part.hand { transform-origin: 50% 100%; }
+/* The part that is working gets big and busy */
+.friend[data-do="hear"] .ear.l { animation: earL .36s ease-in-out infinite alternate; }
+.friend[data-do="hear"] .ear.r { animation: earR .36s ease-in-out infinite alternate; }
+@keyframes earL { from { transform: scale(1.15) rotate(-10deg); } to { transform: scale(1.3) rotate(12deg); } }
+@keyframes earR { from { transform: scale(1.15) rotate(10deg); } to { transform: scale(1.3) rotate(-12deg); } }
+.friend[data-do="hear"] .head { transform-box: fill-box; transform-origin: 50% 90%; animation: sway .72s ease-in-out infinite alternate; }
+@keyframes sway { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+.friend[data-do="see"] .eye { animation: big 1s ease-in-out infinite alternate; }
+@keyframes big { from { transform: scale(1.12); } to { transform: scale(1.25); } }
+.friend[data-do="smell"] .nose { animation: sniff .5s ease-in-out infinite; }
+@keyframes sniff { 0%, 100% { transform: scale(1.1); } 50% { transform: scale(1.5, 1.3) translateY(-3px); } }
+.friend[data-do="taste"] .lick { transform-box: fill-box; transform-origin: 50% 0; animation: lick .5s ease-in-out infinite; }
+@keyframes lick { 0%, 100% { transform: scale(1, .8); } 50% { transform: scale(1.12, 1.25); } }
+.friend[data-do="touch"] .hand.r { animation: stroke .6s ease-in-out infinite alternate; }
+@keyframes stroke { from { transform: rotate(-14deg) scale(1.08); } to { transform: rotate(12deg) scale(1.08); } }
+.friend.shiver .all { animation: shiver .12s linear infinite; }
+@keyframes shiver { 25% { transform: translateX(-.8%); } 75% { transform: translateX(.8%); } }
+.friend.pop .nod { animation: got .4s cubic-bezier(.3, 1.6, .5, 1); }
+.ring circle { transform-box: fill-box; transform-origin: 50% 50%; animation: spot 1.3s ease-in-out infinite; }
+@keyframes spot { 50% { transform: scale(1.14); } }
+.twinkle { transform-box: fill-box; transform-origin: 50% 50%; animation: twinkle .7s ease-in-out infinite alternate; }
+.twinkle.b { animation-delay: -.35s; }
+@keyframes twinkle { from { transform: scale(.4) rotate(0); opacity: .4; } to { transform: scale(1.1) rotate(20deg); opacity: 1; } }
+.float { animation: float 1.5s ease-out infinite; }
+.float.b { animation-delay: -.5s; }
+.float.c { animation-delay: -1s; }
+@keyframes float { 0% { transform: translateY(14px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(-44px); opacity: 0; } }
+
+/* The thing to give. Its spot and spin are set from the script. */
+.piece {
+  position: absolute; left: 0; top: 0; width: var(--d); height: var(--d);
+  touch-action: none; cursor: grab; will-change: transform; z-index: 4;
+}
+.piece > svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.piece.drag { cursor: grabbing; z-index: 8; }
+.piece .glow { opacity: 0; transition: opacity .2s; }
+.piece.hint .glow { opacity: 1; }
+.piece.hint > svg { animation: wig .7s ease infinite; }
+.piece.in { transition: transform .24s cubic-bezier(.5, 0, .7, .4), opacity .24s ease-in; opacity: 0; }
+.piece.bye { transition: transform .5s ease-in, opacity .5s ease-in; opacity: 0; pointer-events: none; }
+@keyframes wig { 25% { transform: rotate(-14deg) scale(1.1); } 60% { transform: rotate(12deg) scale(1.08); } }
+
+
+/* While a part is using it, the thing stays beside that part */
+.piece.use { transition: transform .3s cubic-bezier(.3, 1.4, .5, 1); z-index: 5; }
+.piece.use > svg { animation: shake .4s ease-in-out infinite alternate; }
+@keyframes shake { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+.piece.puff > svg { animation: got .4s cubic-bezier(.3, 1.6, .5, 1); }
+
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cloud, .friend .all, .friend .part, .friend .head, .friend .lick, .piece.hint > svg, .piece.use > svg, .twinkle, .ring circle, .float { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="scene" aria-hidden="true">
+  <svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice">
+    <g stroke="#2d2440" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <circle cx="870" cy="96" r="46" fill="#ffd93b"/>
+      <path d="M870 28v-16M938 96h16M918 48l12-12M822 48l-12-12M802 96h-16M918 144l12 12" fill="none" opacity=".55"/>
+      <g class="cloud"><path d="M150 130c-24 0-26-34-2-37 3-24 37-30 48-12 12-22 50-18 53 8 24 0 28 34 3 41z" fill="#fff"/></g>
+      <g class="cloud b"><path d="M560 84c-18 0-20-26-1-28 3-18 28-22 36-9 9-16 38-13 40 6 18 0 21 26 2 31z" fill="#fff"/></g>
+      <path d="M-20 330C120 250 280 260 420 320c140-70 380-80 620-10V620H-20z" fill="#b6eaa6"/>
+      <path d="M-20 400c200-50 420 0 560-14s340-30 480 4V620H-20z" fill="#95df85"/>
+      <path d="M96 392v-90" stroke-width="20"/><path d="M96 392v-90" stroke="#a8774a" stroke-width="12"/>
+      <path d="M96 172c34-14 66 14 58 44 26 14 22 58-10 62-14 26-60 30-78 6-34 4-54-34-34-58-14-32 26-68 64-54z" fill="#6fcf6a"/>
+      <g fill="#ff6f7f" stroke-width="3"><circle cx="66" cy="232" r="9"/><circle cx="112" cy="204" r="9"/><circle cx="124" cy="254" r="9"/></g>
+      <g stroke-width="3"><path d="M868 396v-34" stroke="#3f9d4c" stroke-width="5"/><g fill="#ff8fb3"><circle cx="868" cy="342" r="9"/><circle cx="880" cy="352" r="9"/><circle cx="875" cy="366" r="9"/><circle cx="861" cy="366" r="9"/><circle cx="856" cy="352" r="9"/></g><circle cx="868" cy="355" r="7" fill="#ffd93b"/>
+      <path d="M936 412v-28" stroke="#3f9d4c" stroke-width="5"/><g fill="#fff"><circle cx="936" cy="366" r="8"/><circle cx="947" cy="375" r="8"/><circle cx="943" cy="388" r="8"/><circle cx="929" cy="388" r="8"/><circle cx="925" cy="375" r="8"/></g><circle cx="936" cy="377" r="6" fill="#ffd93b"/></g>
+    </g>
+  </svg>
+</div>
+
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">5</i><span class="say" id="hintText">Five senses</span><span class="found" id="found" aria-label="Senses used"></span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  
+  </header>
+  <button class="ask" id="ask" type="button" aria-label="Say it again"><span class="pic" id="pic"></span><b id="word" class="q">?</b></button>
+  <main class="field" id="field" aria-live="polite"><div class="table" id="table" aria-hidden="true"></div></main>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+  'use strict';
+
+  const INK = '#2d2440';
+  const s = w => `stroke="${INK}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
+  const tube = (d, col, w, edge = 7) => `<path d="${d}" fill="none" ${s(w + edge)}/><path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const picSvg = inner => `<svg viewBox="-50 -50 100 100" aria-hidden="true">${inner}</svg>`;
+
+  // ---------- The five senses ----------
+  // at: where the parts are in the friend's picture, and how far around them still counts.
+  // hold: where the thing waits while that part is using it, and how big it is then.
+  const HANDSHAPE = 'M-22 34V4Q-34 0-34-12-34-22-26-22-20-22-17-12V-30Q-17-40-9-40-2-40-2-30V-34Q-2-44 6-44 14-44 14-34V-26Q14-34 21-34 29-34 29-24V6Q29 26 16 36';
+  const SENSES = {
+    see: { word: 'See', verb: 'see', part: 'eyes', one: 'Eyes', job: 'Eyes see.', at: [[-52, -84], [52, -84]], r: 46, hold: [150, -140, .95],
+      icon: `<path d="M-44 0Q0-46 44 0 0 46-44 0z" fill="#fff" ${s(6)}/><circle r="17" fill="#4aa8e8" ${s(5)}/><circle r="8" fill="${INK}"/><circle cx="6" cy="-6" r="4.500" fill="#fff"/>` },
+    hear: { word: 'Hear', verb: 'hear', part: 'ears', one: 'Ears', job: 'Ears hear.', at: [[-150, -44], [150, -44]], r: 56, hold: [172, -78, .85],
+      icon: `<path d="M-14 42C-34 22-34-40 4-42 36-42 38-6 20 10 10 20 14 42-2 44-8 44-12 44-14 42z" fill="#ffc79a" ${s(6)}/><path d="M-10 10C-18-10-8-26 6-26s18 16 8 26c-6 6-8 8-8 14" fill="none" ${s(5)}/>` },
+    smell: { word: 'Smell', verb: 'smell', part: 'nose', one: 'Noses', job: 'Noses smell.', at: [[0, -28]], r: 40, hold: [56, 14, .72],
+      icon: `<path d="M-8-40C-10-10-34 0-34 20-34 36-18 38-12 32-6 40 6 40 12 32 18 38 34 36 34 20 34 0 12-10 8-40" fill="#ffc79a" ${s(6)}/><path d="M-20 24q4-7 9 0M20 24q-4-7-9 0" fill="none" ${s(5)}/>` },
+    taste: { word: 'Taste', verb: 'taste', part: 'tongue', one: 'Tongues', job: 'Tongues taste food.', at: [[0, 44]], r: 46, hold: [16, 78, .74],
+      icon: `<path d="M-40-24Q0-38 40-24 40-4 24 2H-24Q-40-4-40-24z" fill="#5a2340" ${s(6)}/><path d="M-22-6H22V18Q22 42 0 42T-22 18z" fill="#ff7a9a" ${s(6)}/><path d="M0 0V22" stroke="#e0507a" stroke-width="5" stroke-linecap="round"/>` },
+    touch: { word: 'Touch', verb: 'touch', part: 'hands', one: 'Hands', job: 'Hands touch and feel.', at: [[-150, 118], [150, 118]], r: 58, hold: [138, 84, .85],
+      icon: `<path d="${HANDSHAPE}" fill="#ffc79a" ${s(6)}/>` },
+  };
+  const ORDER = ['see', 'hear', 'smell', 'taste', 'touch'];
+
+  // ---------- The things ----------
+  // Each is drawn in a 100 x 100 box around (0, 0). far: up in the sky, only eyes can reach it.
+  const eyes2 = (y = 0, d = 9, r = 3.4) => `<circle cx="${-d}" cy="${y}" r="${r}" fill="${INK}"/><circle cx="${d}" cy="${y}" r="${r}" fill="${INK}"/>`;
+  const smile = (y, w = 6) => `<path d="M${-w} ${y}q${w} ${w} ${w * 2} 0" fill="none" ${s(3)}/>`;
+  const THINGS = {
+    see: [
+      { k: 'rainbow', the: 'the rainbow', hi: 'Look! A rainbow!', yay: 'Wow! So many colors!', far: true, face: 'wow',
+        art: `<g transform="scale(.86)"><g fill="none"><path d="M-36 28a36 36 0 0 1 72 0" stroke="${INK}" stroke-width="42"/><path d="M-50 28a50 50 0 0 1 100 0" stroke="#ff5a5f" stroke-width="9"/><path d="M-41 28a41 41 0 0 1 82 0" stroke="#ffc94d" stroke-width="9.500"/><path d="M-32 28a32 32 0 0 1 64 0" stroke="#7ed957" stroke-width="9.500"/><path d="M-23 28a23 23 0 0 1 46 0" stroke="#4cb8f0" stroke-width="9.500"/></g><g fill="#fff" ${s(4)}><path d="M-52 42c-12 0-12-18 0-18 3-12 20-12 23-2 12-1 14 20 0 20z"/><path d="M30 42c-12 0-12-18 0-18 3-12 20-12 23-2 12-1 14 20 0 20z"/></g></g>` },
+      { k: 'moon', the: 'the moon', hi: 'Look up! The moon!', yay: 'Ooh! The moon is so bright!', far: true, face: 'wow',
+        art: `<path d="M10-44A44 44 0 1 0 44 16 36 36 0 0 1 10-44z" fill="#ffe27a" ${s(5)}/><circle cx="-18" cy="0" r="3.600" fill="${INK}"/><path d="M-24 14q8 8 16 2" fill="none" ${s(3.500)}/><path d="M28-34l4 9 10 1-8 6 3 10-9-6-9 6 3-10-8-6 10-1z" fill="#fff" ${s(3.500)}/>` },
+      { k: 'kite', the: 'the kite', hi: 'Look! A kite, way up high!', yay: 'Wow! It flies so high!', far: true, face: 'wow',
+        art: `<path d="M6 26Q-14 34-6 44T-28 48" fill="none" ${s(4)}/><path d="M6-46L38-12 6 28-26-12z" fill="#ff6f9f" ${s(5)}/><path d="M6-46L38-12H6z" fill="#ffc94d"/><path d="M6 28L-26-12H6z" fill="#7c8cff"/><path d="M6-46L38-12 6 28-26-12zM6-46V28M-26-12H38" fill="none" ${s(4.500)}/><path d="M-10 32l-10 2 6 8zM-10 32l8-6 0 11z" fill="#7ed957" ${s(3)}/>` },
+    ],
+    hear: [
+      { k: 'bell', the: 'the bell', hi: 'Ding ding! A bell!', yay: 'Ding ding ding! Ears love a bell!', face: 'dance',
+        art: `<circle cy="34" r="9" fill="#e09a1e" ${s(4.500)}/><path d="M-34 28C-26 20-28-24 0-28 28-24 26 20 34 28z" fill="#ffd04a" ${s(5)}/><path d="M-16 14q0-24 9-30" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".8"/><rect x="-7" y="-46" width="14" height="19" rx="6" fill="#ff6f6f" ${s(4.500)}/><path d="M-44-14q-7 10 0 20M44-14q7 10 0 20" fill="none" ${s(3.500)}/>` },
+      { k: 'drum', the: 'the drum', hi: 'Boom boom! A drum!', yay: 'Boom, boom, boom! What a loud drum!', face: 'dance',
+        art: `<path d="M-36-6V24Q0 46 36 24V-6z" fill="#ff5a5f" ${s(5)}/><path d="M-36 4L-22 32-6 10 8 36 22 10 36 24" fill="none" stroke="#fff" stroke-width="4.500" stroke-linejoin="round"/><path d="M-36-6V24Q0 46 36 24V-6" fill="none" ${s(5)}/><ellipse cy="-6" rx="36" ry="14" fill="#fff4dc" ${s(5)}/>${tube('M-34-42L-8-12', '#e8b36a', 5, 5)}${tube('M34-42L10-12', '#e8b36a', 5, 5)}<circle cx="-8" cy="-12" r="6" fill="#7c8cff" ${s(3.500)}/><circle cx="10" cy="-12" r="6" fill="#7c8cff" ${s(3.500)}/>` },
+      { k: 'bird', the: 'the little bird', hi: 'Tweet tweet! A little bird!', yay: 'Tweet, tweet! What a pretty song!', face: 'dance',
+        art: `<path d="M-24 12L-46 4-40 22z" fill="#3f9fe0" ${s(4.500)}/><path d="M-28 12C-28-12-10-30 10-28 30-26 34-8 28 8 20 30-26 36-28 12z" fill="#5cbcf5" ${s(5)}/><path d="M-4 26C8 28 22 20 24 6 12 2-4 10-4 26z" fill="#fff" opacity=".8"/><path d="M-16 6Q-4-6 6 6-2 20-16 6z" fill="#3f9fe0" ${s(4)}/><circle cx="16" cy="-12" r="4" fill="${INK}"/><path d="M29-14L45-16 30-4z" fill="#ffb938" ${s(4)}/><path d="M-4 30v10M8 28v11" ${s(4)}/><g ${s(3.500)}><path d="M-26-24v-16l12-3v15" fill="none"/><circle cx="-30" cy="-24" r="4" fill="${INK}"/><circle cx="-18" cy="-28" r="4" fill="${INK}"/></g>` },
+    ],
+    smell: [
+      { k: 'flower', the: 'the flower', hi: 'Oh! A pretty flower!', yay: 'Mmm! It smells so sweet!', face: 'ahh', sniff: '',
+        art: `<path d="M0 0V44" ${s(11)}/><path d="M0 0V44" stroke="#4fb052" stroke-width="5" stroke-linecap="round"/><path d="M2 36C8 20 22 18 32 22 28 36 16 42 2 36z" fill="#7ed957" ${s(4)}/><g fill="#ff8fb8" ${s(4.500)}>${[0, 60, 120, 180, 240, 300].map(a => `<ellipse cy="-31" rx="12" ry="14" transform="rotate(${a} 0 -14)"/>`).join('')}</g><circle cy="-14" r="13" fill="#ffd93b" ${s(4.500)}/>${`<g transform="translate(0 -16)">${eyes2(0, 5, 2.4)}${smile(4, 4)}</g>`}` },
+      { k: 'sock', the: 'the stinky sock', hi: 'Uh oh! A stinky sock!', yay: 'Pee yew! That sock is stinky!', face: 'yuck', sniff: 'Pee yew!',
+        art: `<path d="M-14-40H18V4Q20 14 34 20 44 26 38 36 34 42 22 40L-8 34Q-18 30-16 14z" fill="#fff" ${s(5)}/><path d="M-14-26H18M-15-10H18M-16 6H19" stroke="#ff6f6f" stroke-width="7"/><path d="M-14-40H18V4Q20 14 34 20 44 26 38 36 34 42 22 40L-8 34Q-18 30-16 14z" fill="none" ${s(5)}/><path d="M26 18Q18 28 24 40" fill="none" ${s(3.500)}/><g fill="none" stroke="#7fae2e" stroke-width="5" stroke-linecap="round"><path d="M-34-26q-8 8 0 16t0 16M34-34q-8 8 0 16t0 14"/></g>` },
+      { k: 'soap', the: 'the soap', hi: 'Look! Bubbly soap!', yay: 'Ahh! It smells nice and clean!', face: 'ahh', sniff: '',
+        art: `<path d="M-36 6Q-36-10-20-10H22Q38-10 38 6V20Q38 34 22 34H-20Q-36 34-36 20z" fill="#b48cf2" ${s(5)}/><rect x="-24" y="0" width="50" height="22" rx="10" fill="#cdb0fa" ${s(3)}/><path d="M1 17c-7-5-9-8-9-11a5 5 0 0 1 9-2 5 5 0 0 1 9 2c0 3-2 6-9 11z" fill="#fff"/><g fill="#dff6ff" ${s(3.500)}><circle cx="-24" cy="-22" r="11"/><circle cx="-2" cy="-32" r="13"/><circle cx="20" cy="-22" r="9"/><circle cx="34" cy="-36" r="6"/></g><path d="M-8-36q2-6 7-6M-30-24q1-5 5-5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>` },
+    ],
+    taste: [
+      { k: 'lemon', the: 'the lemon', hi: 'A yellow lemon!', yay: 'Ooh! So sour!', face: 'sour',
+        art: `<path d="M-44 6C-36 2-34-2-30-8-18-28 18-30 30-8 34-2 38 0 44 4 38 10 34 12 30 18 18 38-18 36-30 18-34 12-38 10-44 6z" fill="#ffe14a" ${s(5)}/><path d="M-20-6q6-10 16-12" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".9"/><path d="M8-22C10-38 26-44 38-40 36-26 24-18 8-22z" fill="#7ed957" ${s(4)}/><g transform="translate(0 6)">${eyes2(0, 9, 3)}<path d="M-5 10q5-5 10 0" fill="none" ${s(3)}/></g>` },
+      { k: 'icecream', the: 'the ice cream', hi: 'Yummy! Ice cream!', yay: 'Yum! So sweet and cold!', face: 'yum',
+        art: `<path d="M-19 4L0 48 19 4z" fill="#f2b35c" ${s(5)}/><path d="M-10 24L9 8M-4 36L15 14M10 24L-9 8" ${s(2.500)}/><path d="M-27 2C-34-16-20-24-20-24-20-46 20-46 20-24 20-24 34-16 27 2 20 12 14 2 8 8 2 14-6 12-10 6-16 12-24 10-27 2z" fill="#ffb3cf" ${s(5)}/><path d="M-10-32q4-6 12-6" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cy="-44" r="7" fill="#ff4d5e" ${s(4)}/><g stroke-width="4" stroke-linecap="round"><path d="M-14-14l5 3" stroke="#7c8cff"/><path d="M4-20l5-3" stroke="#7ed957"/><path d="M12-8l4 4" stroke="#ffd93b"/><path d="M-4-4l5-2" stroke="#4cb8f0"/></g>` },
+      { k: 'pretzel', the: 'the pretzel', hi: 'Yummy! A pretzel!', yay: 'Yum! Crunchy and salty!', face: 'yum',
+        art: (() => { const d = 'M-14 30C-2 14 34 4 32-16 30-34 6-34 0-12-6-34-30-34-32-16-34 4 2 14 14 30'; return `<path d="${d}" fill="none" ${s(21)}/><path d="${d}" fill="none" stroke="#c47a3a" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><g fill="#fff"><circle cx="-30" cy="-14" r="2.600"/><circle cx="-20" cy="-27" r="2.600"/><circle cx="20" cy="-27" r="2.600"/><circle cx="30" cy="-14" r="2.600"/><circle cx="0" cy="12" r="2.600"/><circle cx="-20" cy="4" r="2.600"/><circle cx="20" cy="4" r="2.600"/><circle cx="10" cy="24" r="2.600"/><circle cx="-10" cy="24" r="2.600"/></g>`; })() },
+    ],
+    touch: [
+      { k: 'bunny', the: 'the bunny', hi: 'Aww! A little bunny!', yay: 'Aww! So soft and fluffy!', face: 'aww',
+        art: `<g fill="#fff" ${s(4.500)}><ellipse cx="-11" cy="-28" rx="8" ry="19" transform="rotate(-10 -11 -28)"/><ellipse cx="11" cy="-28" rx="8" ry="19" transform="rotate(10 11 -28)"/><path d="M0 44C-28 44-34 30-32 18-38 12-30 2-24 2-24-12-12-16 0-16S24-12 24 2C30 2 38 12 32 18 34 30 28 44 0 44z"/></g><g fill="#ffb3c8"><ellipse cx="-11" cy="-27" rx="3.500" ry="12" transform="rotate(-10 -11 -27)"/><ellipse cx="11" cy="-27" rx="3.500" ry="12" transform="rotate(10 11 -27)"/><ellipse cx="-16" cy="11" rx="5" ry="3"/><ellipse cx="16" cy="11" rx="5" ry="3"/></g><g transform="translate(0 2)">${eyes2(0, 10, 3.4)}<path d="M-3.500 6h7L0 10z" fill="#ff7a9a" ${s(2)}/><path d="M-6 13q3 4 6 0 3 4 6 0" fill="none" ${s(2.600)}/></g><g ${s(3)}><path d="M-10 34v8M10 34v8"/></g>` },
+      { k: 'ice', the: 'the ice cube', hi: 'Look! An ice cube!', yay: 'Brrr! So cold!', face: 'brr',
+        art: `<path d="M-32-20Q-30-28-22-30L4-36Q10-37 16-34L32-26Q36-24 36-18V20Q36 26 30 28L6 38Q0 40-6 38L-28 28Q-34 26-34 20z" fill="#bfeaff" ${s(5)}/><path d="M-32-20L2-10 36-20M2-10V38" fill="none" ${s(3.500)} opacity=".45"/><path d="M-24-4V12M10 0l14-5" stroke="#fff" stroke-width="6" stroke-linecap="round"/><g transform="translate(-15 14)">${eyes2(0, 7, 2.8)}${smile(6, 5)}</g>` },
+      { k: 'feather', the: 'the feather', hi: 'Look! A feather!', yay: 'Hee hee! It tickles!', face: 'giggle',
+        art: `<path d="M-26 32C-42 4-14-32 38-45 44-30 42-18 36-8L25-8 31 1C25 13 15 21 5 25L-4 17-3 29C-11 34-18 35-26 32z" fill="#7fd8f5" ${s(5)}/><path d="M-20 26C-28 6-6-24 32-39 14-20-2 4-20 26z" fill="#c9f1fd"/><path d="M-43 47C-28 24-4-8 26-34" fill="none" ${s(4.500)}/><path d="M-25 22L-27 8M-13 6L-13-9M1-11L4-22" fill="none" ${s(3)}/>` },
+    ],
+  };
+
+  // ---------- The friends ----------
+  // Drawn in a 410 x 400 box, big head first: every part is easy to hit with a small finger.
+  const FRIENDS = [
+    { name: 'Mia', skin: '#f6c79b', deep: '#e9a877', hair: '#5a3825', shirt: '#ffc94d', style: 'pigtails', bow: '#ff6f9f' },
+    { name: 'Kofi', skin: '#a66b45', deep: '#8a5434', hair: '#33232b', shirt: '#4ccb94', style: 'curls' },
+    { name: 'Zuzu', skin: '#b79bf5', deep: '#957bdc', hair: '#8f6fe0', shirt: '#ff9f6b', style: 'monster' },
+    { name: 'Finn', skin: '#fbdcc0', deep: '#f0b896', hair: '#e8743b', shirt: '#5cbcf5', style: 'tuft', freckles: true },
+  ];
+  const VB = [-205, -200, 410, 400];
+  const EYE = [[-52, -84], [52, -84]];
+
+  function hairBack(f) {
+    const w = s(7);
+    if (f.style === 'pigtails') return [-1, 1].map(d => `<path d="M${d * 104} -112C${d * 150} -160 ${d * 196} -130 ${d * 184} -84 ${d * 178} -106 ${d * 150} -96 ${d * 128} -76z" fill="${f.hair}" ${w}/><circle cx="${d * 118}" cy="-106" r="13" fill="${f.bow}" ${s(5)}/>`).join('');
+    if (f.style === 'curls') return `<g fill="${f.hair}" ${w}>${[[-128, -82], [-122, -122], [-94, -154], [-56, -176], [-12, -184], [34, -180], [76, -164], [108, -134], [128, -92]].map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="32"/>`).join('')}</g>`;
+    if (f.style === 'monster') return [-1, 1].map(d => `<path d="M${d * 52} -150Q${d * 62} -192 ${d * 92} -190 ${d * 100} -160 ${d * 88} -134z" fill="#ffe27a" ${w}/>`).join('');
+    return '';
+  }
+  function hairFront(f) {
+    const w = s(7);
+    if (f.style === 'pigtails') return `<path d="M-134-74C-138-150-70-186 0-184S138-150 134-74C120-112 96-134 60-140 24-120-30-116-66-138-104-128-124-108-134-74z" fill="${f.hair}" ${w}/>`;
+    if (f.style === 'curls') return `<g fill="${f.hair}">${[[-96, -140], [-60, -156], [-20, -162], [22, -162], [62, -154], [96, -138]].map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="25"/>`).join('')}</g><path d="M-118-124q12 14 26 4 12 12 26-2 14 10 28-4 14 10 28 0 14 12 28 0 14 12 28 2 14 12 26-2 12 8 22-2V-152H-118z" fill="${f.hair}"/><path d="M-118-124q12 14 26 4 12 12 26-2 14 10 28-4 14 10 28 0 14 12 28 0 14 12 28 2 14 12 26-2 12 8 22-2" fill="none" ${s(6)}/>`;
+    if (f.style === 'monster') return `<path d="M-46-172L-34-196-14-178 2-200 18-178 38-196 46-170" fill="${f.hair}" ${w}/><g fill="${f.deep}"><circle cx="-104" cy="-14" r="9"/><circle cx="-92" cy="12" r="6"/><circle cx="104" cy="-14" r="9"/><circle cx="92" cy="12" r="6"/></g>`;
+    return `<path d="M-130-92C-126-146-84-182-30-182-34-194-20-200-8-192 0-206 22-202 20-186 78-184 124-146 130-92 106-120 84-130 56-130 62-138 60-146 60-146 40-126 0-122-34-132-34-138-30-146-30-146-60-140-108-130-130-92z" fill="${f.hair}" ${w}/>`;
+  }
+  const hand = (f, d) => `<g transform="translate(${d * 150} 122) scale(${d * -1.18} 1.18) rotate(${-8})"><g class="part hand ${d < 0 ? 'l' : 'r'}"><path d="${HANDSHAPE}" fill="${f.skin}" ${s(6)}/><path d="M-6 12q10 8 20-2" fill="none" stroke="${f.deep}" stroke-width="5" stroke-linecap="round"/></g></g>`;
+  const ear = (f, d) => `<g class="part ear ${d < 0 ? 'l' : 'r'}"><ellipse cx="${d * 146}" cy="-44" rx="34" ry="42" fill="${f.skin}" ${s(7)}/><path d="M${d * 138} -26C${d * 136} -62 ${d * 164} -70 ${d * 164} -46 ${d * 164} -34 ${d * 150} -36 ${d * 150} -24" fill="none" stroke="${f.deep}" stroke-width="7" stroke-linecap="round"/></g>`;
+
+  function friendSvg(f) {
+    const w = s(7);
+    return `<svg viewBox="${VB.join(' ')}" aria-hidden="true"><g class="all">
+      ${[-1, 1].map(d => tube(`M${d * 62} 150Q${d * 118} 200 ${d * 146} 160`, f.skin, 30, 14)).join('')}
+      <path d="M-84 260V160Q-84 104 0 104T84 160V260z" fill="${f.shirt}" ${w}/>
+      ${[-1, 1].map(d => tube(`M${d * 62} 146L${d * 84} 166`, f.shirt, 42, 14)).join('')}
+      <path d="M-84 260V160Q-84 104 0 104T84 160V260z" fill="${f.shirt}"/>
+      <path d="M-34 100Q0 128 34 100" fill="${f.deep}" ${s(6)}/>
+      <g class="head">${hairBack(f)}${ear(f, -1)}${ear(f, 1)}
+        <path d="M0-180C88-180 136-124 136-52 136 34 76 104 0 104S-136 34-136-52C-136-124-88-180 0-180z" fill="${f.skin}" ${w}/>
+        ${f.freckles ? `<g fill="${f.deep}"><circle cx="-88" cy="-14" r="4"/><circle cx="-74" cy="-4" r="4"/><circle cx="-94" cy="2" r="4"/><circle cx="88" cy="-14" r="4"/><circle cx="74" cy="-4" r="4"/><circle cx="94" cy="2" r="4"/></g>` : ''}
+        <path id="tint" d="M0-176C84-176 132-122 132-52 132 32 74 100 0 100S-132 32-132-52C-132-122-84-176 0-176z" fill="none"/>
+        ${hairFront(f)}<g class="nod"><g id="exp"></g></g></g>
+      ${hand(f, -1)}${hand(f, 1)}
+      <g id="fx"></g><g id="ring" class="ring"></g>
+    </g></svg>`;
+  }
+
+  // ---------- Faces ----------
+  const openEye = (i, r = 28, pr = 15) => `<g class="part eye"><circle cx="${EYE[i][0]}" cy="${EYE[i][1]}" r="${r}" fill="#fff" ${s(6)}/><g class="pupil"><circle cx="${EYE[i][0]}" cy="${EYE[i][1]}" r="${pr}" fill="${INK}"/><circle cx="${EYE[i][0] + pr * .38}" cy="${EYE[i][1] - pr * .38}" r="${pr * .36}" fill="#fff"/></g></g>`;
+  const arcEye = i => `<g class="part eye"><path d="M${EYE[i][0] - 24} ${EYE[i][1] + 8}Q${EYE[i][0]} ${EYE[i][1] - 26} ${EYE[i][0] + 24} ${EYE[i][1] + 8}" fill="none" ${s(9)}/></g>`;
+  const shutEye = i => `<g class="part eye"><path d="M${EYE[i][0] - 24} ${EYE[i][1] - 4}Q${EYE[i][0]} ${EYE[i][1] + 20} ${EYE[i][0] + 24} ${EYE[i][1] - 4}" fill="none" ${s(9)}/></g>`;
+  const winceEye = i => { const d = i ? 1 : -1, x = EYE[i][0], y = EYE[i][1]; return `<g class="part eye"><path d="M${x + d * 22} ${y - 18}L${x - d * 18} ${y}L${x + d * 22} ${y + 18}" fill="none" ${s(9)}/></g>`; };
+  const starEye = i => `<g class="part eye"><circle cx="${EYE[i][0]}" cy="${EYE[i][1]}" r="30" fill="#fff" ${s(6)}/><path transform="translate(${EYE[i][0]} ${EYE[i][1]}) scale(1.55)" d="M0-14l4 9.500 10 1-7.500 6.700 2.300 10L0 8l-8.800 5.200 2.300-10L-14-3.500l10-1z" fill="#ffc94d" ${s(2.600)}/></g>`;
+  const brows = (a, b) => `<path d="M-78 ${-124 + a}Q-52 ${-134 + (a + b) / 2} -28 ${-124 + b}M78 ${-124 + a}Q52 ${-134 + (a + b) / 2} 28 ${-124 + b}" fill="none" ${s(7)}/>`;
+  const TINT = { yuck: 'rgba(130, 205, 70, .5)', brr: 'rgba(90, 185, 255, .55)' }; // a stinky green or a chilly blue face
+  const TONGUE = '#ff7a9a';
+  const lick = (y, w = 21, h = 34) => `<g class="lick"><path d="M${-w} ${y}H${w}V${y + h * .4}Q${w} ${y + h} 0 ${y + h}T${-w} ${y + h * .4}z" fill="${TONGUE}" ${s(6)}/><path d="M0 ${y + 4}V${y + h * .55}" stroke="#e0507a" stroke-width="5" stroke-linecap="round"/></g>`;
+  // The everyday mouth always has the tongue out, so there is a tongue to find
+  const mouth = `<path d="M-46 18Q0 32 46 18 44 58 0 58T-46 18z" fill="#5a2340" ${s(6)}/>${lick(38)}`;
+  function face(k, f) {
+    const nose = `<g class="part nose"><ellipse cy="-26" rx="22" ry="18" fill="${f.style === 'monster' ? '#ff9ec0' : f.deep}" ${s(6)}/><path d="M-11-17q3-5 7-1M11-17q-3-5-7-1" fill="none" ${s(4)}/><path d="M-11-34q4-5 10-5" fill="none" stroke="#fff" stroke-width="4.500" stroke-linecap="round" opacity=".65"/></g>`;
+    const cheeks = op => `<ellipse cx="-92" cy="-8" rx="20" ry="12" fill="#ff7f9f" opacity="${op}"/><ellipse cx="92" cy="-8" rx="20" ry="12" fill="#ff7f9f" opacity="${op}"/>`;
+    const grin = `<path d="M-48 18Q0 34 48 18 44 72 0 72T-48 18z" fill="#5a2340" ${s(6)}/><path d="M-26 58Q0 38 26 58 14 70 0 70T-26 58z" fill="${TONGUE}"/>`;
+    switch (k) {
+      case 'wow': return cheeks(.5) + starEye(0) + starEye(1) + nose + grin;
+      case 'dance': return cheeks(.6) + arcEye(0) + arcEye(1) + nose + grin;
+      case 'ahh': return cheeks(.7) + shutEye(0) + shutEye(1) + nose + `<path d="M-34 26Q0 60 34 26" fill="none" ${s(8)}/>`;
+      case 'yuck': return brows(4, 12) + winceEye(0) + winceEye(1) + nose + `<path d="M-44 34q11-14 22 0t22 0 22 0 22 0" fill="none" ${s(8)}/>` + lick(38, 16, 28);
+      case 'sour': return cheeks(.8) + brows(2, 12) + winceEye(0) + winceEye(1) + nose + `<g class="lick"><ellipse cy="44" rx="11" ry="10" fill="#5a2340" ${s(7)}/></g><path d="M-34 36l10 4M-34 52l10-3M34 36l-10 4M34 52l-10-3" ${s(5)}/>`;
+      case 'yum': return cheeks(.7) + arcEye(0) + arcEye(1) + nose + `<path d="M-46 22Q0 62 46 22" fill="none" ${s(8)}/>` + `<g transform="translate(14 0) rotate(-14 0 42)">${lick(42, 17, 30)}</g>`;
+      case 'aww': return cheeks(.8) + openEye(0, 30, 21) + openEye(1, 30, 21) + brows(4, -6) + nose + `<path d="M-30 28Q0 62 30 28" fill="none" ${s(8)}/>`;
+      case 'brr': return openEye(0, 30, 9) + openEye(1, 30, 9) + brows(-6, -10) + nose + `<rect x="-38" y="26" width="76" height="28" rx="13" fill="#fff" ${s(6)}/><path d="M-36 40H36M-19 28V52M0 28V52M19 28V52" ${s(4)}/>`;
+      case 'giggle': return cheeks(.8) + winceEye(0) + winceEye(1) + nose + grin;
+      case 'hmm': return cheeks(.4) + brows(0, -8) + openEye(0) + openEye(1) + nose + mouth;
+      default: return cheeks(.45) + openEye(0) + openEye(1) + nose + mouth;
+    }
+  }
+  const star = (x, y, k, c = '') => `<g transform="translate(${x} ${y}) scale(${k})"><path class="twinkle ${c}" d="M0-12l3.500 8.500 8.500 3.500-8.500 3.500L0 12l-3.500-8.500L-12 0l8.500-3.500z" fill="#ffd93b" ${s(2.5)}/></g>`;
+  const note = (x, y, c, col) => `<g transform="translate(${x} ${y})"><g class="float ${c}"><path d="M0 0V-30L20-36V-8" fill="none" ${s(6)}/><circle cx="-6" cy="2" r="8" fill="${col}" ${s(4)}/><circle cx="14" cy="-6" r="8" fill="${col}" ${s(4)}/></g></g>`;
+  const heart = (x, y, c) => `<g transform="translate(${x} ${y})"><g class="float ${c}"><path d="M0 14C-10 7-15 1-15-5A8 8 0 0 1 0-9 8 8 0 0 1 15-5C15 1 10 7 0 14z" fill="#ff5a7a" ${s(4)}/></g></g>`;
+  const wisp = (x, y, c, col) => `<g transform="translate(${x} ${y})"><path class="float ${c}" d="M0 0q-9-9 0-18t0-18" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round"/></g>`;
+  const FX = {
+    wow: star(-112, -150, 2) + star(-20, -186, 1.5, 'b') + star(-172, -96, 1.4, 'b'),
+    dance: note(-176, -100, '', '#ff6f9f') + note(-120, -150, 'b', '#7c8cff') + note(96, -150, 'c', '#4ccb94'),
+    ahh: wisp(-36, 6, '', '#ff9ec0') + wisp(-58, -4, 'b', '#b48cf2') + heart(112, -130, 'c'),
+    yuck: wisp(-40, 8, '', '#7fae2e') + wisp(-64, 0, 'b', '#7fae2e') + wisp(98, -10, 'c', '#7fae2e'),
+    sour: star(-120, 40, 1.6) + star(120, 46, 1.3, 'b'),
+    yum: heart(-116, -120, '') + heart(116, -136, 'b') + star(-120, 40, 1.4),
+    aww: heart(-116, -120, '') + heart(-150, -60, 'b') + heart(100, -140, 'c'),
+    brr: `<g fill="none" stroke="#4cb8f0" stroke-width="6" stroke-linecap="round">${[[-150, -140], [-168, 20], [120, -150]].map(p => `<path transform="translate(${p[0]} ${p[1]})" d="M0-15V15M-13-7.500L13 7.500M-13 7.500L13-7.500"/>`).join('')}</g>`,
+    giggle: star(-120, -150, 1.6) + star(116, -150, 1.5, 'b') + heart(-150, -40, 'c'),
+  };
+
+  // ---------- Bits and pieces ----------
+  const $ = id => document.getElementById(id);
+  const field = $('field'), table = $('table'), ask = $('ask'), pic = $('pic'), word = $('word'), hintText = $('hintText'), found = $('found');
+  const soundBtn = $('soundBtn'), fsBtn = $('fsBtn');
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = a => a[Math.random() * a.length | 0];
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  function restart(el, cls) { el.classList.remove(cls); void el.getBoundingClientRect(); el.classList.add(cls); }
+  let timers = [];
+  const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
+
+
+// ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('senses-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine', to = 0) {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  const pop = () => { tone(520, 0, .08, .1, 'triangle'); tone(880, .05, .14, .1, 'triangle'); };
+  const whoosh = () => tone(300, 0, .3, .06, 'sine', 900);
+  const tap = v => tone(180 + v * 60, 0, .09, clamp(v * .1, .02, .1), 'triangle', 120);
+    const giggle = () => [0, 1, 2, 3].forEach(k => tone(700 + (k % 2) * 160, k * .08, .1, .07, 'triangle'));
+  const fanfare = () => [0, 4, 7, 12, 7, 12].forEach((n, k) => tone(523.25 * Math.pow(2, n / 12), k * .13, .5, .12));
+  const notes = (list, step, dur, vol, type) => list.forEach((f, k) => tone(f, k * step, dur, vol, type));
+  // The sound each thing makes
+  const NOISE = {
+    bell: () => [0, .28, .56].forEach(t => { tone(1568, t, .7, .1); tone(3136, t, .4, .04); tone(4186, t, .2, .02); }),
+    drum: () => [0, .3, .6].forEach(t => { tone(130, t, .26, .4, 'sine', 55); tone(300, t, .06, .12, 'triangle', 120); }),
+    bird: () => [0, .16, .32, .6, .76].forEach((t, k) => tone(k % 2 ? 2600 : 2100, t, .13, .08, 'sine', k % 2 ? 1900 : 2900)),
+    sock: () => { tone(220, 0, .3, .1, 'triangle', 150); tone(185, .3, .4, .1, 'triangle', 110); },
+    ice: () => notes([2093, 2637, 3136], .07, .2, .05),
+    feather: () => notes([880, 988, 1046, 1175, 1318], .06, .12, .06, 'triangle'),
+    lemon: () => tone(700, 0, .35, .08, 'triangle', 1500),
+  };
+  const noise = o => (NOISE[o.k] || (() => notes([659, 784, 988], .09, .25, .08)))();
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // Lines wait their turn. fresh = true drops whatever is still waiting (never the line being said).
+  let line = [], talking = false, watchdog = 0, turn = 0;
+  function say(text, fresh = false, rate = .85) {
+    if (!soundOn || !canSpeak) return;
+    if (fresh) line = [];
+    line.push([text, rate]);
+    if (!talking) next();
+  }
+  function next() {
+    const item = line.shift();
+    talking = !!item;
+    if (!item) return;
+    const mine = ++turn; // a line that was cut off must not start the next one
+    const done = () => { if (mine !== turn) return; turn++; clearTimeout(watchdog); next(); };
+    try {
+      const u = new SpeechSynthesisUtterance(item[0]);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = item[1];
+      u.pitch = 1.2;
+      u.onstart = () => { heard = true; };
+      u.onend = u.onerror = done;
+      watchdog = setTimeout(done, 1200 + item[0].length * 120); // some phones forget to say "done"
+      speechSynthesis.speak(u);
+    } catch { done(); }
+  }
+  function hush() { turn++; line = []; talking = false; clearTimeout(watchdog); if (canSpeak) { try { speechSynthesis.cancel(); } catch {} } }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on) hush();
+    try { localStorage.setItem('senses-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) request(true); });
+
+
+  // Browsers keep the voice quiet until the first tap, so the first request may go unheard: say it then.
+  let heard = false;
+  addEventListener('pointerup', () => { wake(); if (!heard && round.phase === 'play') { hush(); request(true, true); } heard = true; }, { capture: true, once: true });
+
+  // ---------- The garden's size ----------
+  let W = 0, H = 0, D = 100, top0 = 0; // field size, thing size, field top on screen
+  let box = { x: 0, y: 0, w: 0, h: 0 }; // where the friend is
+  let land = false;                     // wide screens: the thing lands beside the friend
+  let friendEl = null;
+  const part = id => friendEl.querySelector('#' + id);
+
+  function measure() {
+    W = field.clientWidth; H = field.clientHeight;
+    top0 = field.getBoundingClientRect().top;
+    const ar = VB[2] / VB[3];
+    land = W > H * 1.25;
+    D = clamp(land ? Math.min(H * .32, W * .16) : Math.min(W * .3, H * .22), 78, 170);
+    const deck = land ? H * .13 : D * 1.12;
+    let fh = (H - deck) * 1.0, fw = fh * ar;
+    const most = land ? W * .62 : W * 1.02;
+    if (fw > most) { fw = most; fh = fw / ar; }
+    box = { x: land ? W * .42 - fw / 2 : (W - fw) / 2, y: H - deck - fh, w: fw, h: fh };
+    table.style.height = deck + 60 + 'px';
+    if (friendEl) placeFriend();
+  }
+  function placeFriend() {
+    Object.assign(friendEl.style, { width: box.w + 'px', height: box.h + 'px', left: box.x + 'px', top: box.y + 'px' });
+  }
+  const U = () => box.w / VB[2]; // one picture unit in pixels
+  const toField = ([x, y]) => ({ x: box.x + (x - VB[0]) * U(), y: box.y + (y - VB[1]) * U() });
+  const floorY = () => H - 4;
+  const G = () => Math.max(H, 500) * 3.2;
+
+  // The part nearest to a point: { sense, i (which eye, ear or hand) }, or null when it's too far from all
+  function nearest(x, y, reach = 1, extra = 0) {
+    let best = null, bd = reach;
+    for (const k of ORDER) SENSES[k].at.forEach((a, i) => {
+      const m = toField(a), d = Math.hypot(x - m.x, y - m.y) / (SENSES[k].r * U() + extra);
+      if (d < bd) { bd = d; best = { sense: k, i }; }
+    });
+    return best;
+  }
+  const under = p => nearest(p.x, p.y, 1, p.r * .12);
+  // A flying thing only stops at the part it was thrown at, not at one it passes on the way
+  const caught = p => {
+    if (!p.aim) return null;
+    const m = toField(SENSES[p.aim.sense].at[p.aim.i]), d = Math.hypot(p.x - m.x, p.y - m.y);
+    const hit = d < SENSES[p.aim.sense].r * U() * .55 || (p.near !== undefined && d > p.near && p.near < SENSES[p.aim.sense].r * U() * 1.3);
+    p.near = d;
+    return hit ? p.aim : null;
+  };
+  // Follow a throw ahead of time and see which part it comes closest to. The right one wins when it's close.
+  function thrown(p) {
+    let x = p.x, y = p.y, vx = p.vx, vy = p.vy, best = null, bd = 1.05;
+    const g = G(), dt = 1 / 90;
+    for (let t = 0; t < 1.4 && y < floorY() - p.r + 1; t += dt) {
+      vy += g * dt; vx *= Math.pow(.92, dt); x += vx * dt; y += vy * dt;
+      if (y < -top0 + p.r) { y = -top0 + p.r; vy = Math.abs(vy) * .4; }
+      if (x < p.r || x > W - p.r) vx = -vx * .5;
+      for (const k of ORDER) SENSES[k].at.forEach((a, i) => {
+        const m = toField(a), d = Math.hypot(x - m.x, y - m.y) / (SENSES[k].r * U()) * (k === round.o?.sense ? .7 : 1);
+        if (d < bd) { bd = d; best = { sense: k, i }; }
+      });
+    }
+    p.aim = best; p.near = undefined;
+  }
+  let hovering = '';
+  function hover(spot) {
+    const k = spot ? spot.sense + spot.i : '';
+    if (k === hovering) return;
+    hovering = k;
+    if (spot) rings([spot.sense], spot.i, true); else rings(hinting ? [round.o.sense] : []);
+  }
+  // Glowing rings around the parts of a sense
+  function rings(list, only = -1, hot = false) {
+    part('ring').innerHTML = list.map(k => SENSES[k].at.map(([x, y], i) => only >= 0 && i !== only ? '' :
+      `<circle cx="${x}" cy="${y}" r="${SENSES[k].r}" fill="#fff6a8" fill-opacity="${hot ? .5 : .28}" stroke="${hot ? '#ff9f1a' : INK}" stroke-width="${hot ? 9 : 6}" stroke-dasharray="${hot ? 'none' : '11 10'}" stroke-linecap="round"/>`).join('')).join('');
+  }
+
+  // ---------- The game ----------
+  // phase 'play': waiting for the child. 'busy': a part is using the thing. 'done': in between.
+  let set = -1, F = FRIENDS[0], step = 0, plan = [];
+  let round = { phase: 'done' }, hinting = false;
+  let pieces = [], idleT = 0, nudges = 0;
+  const seen = {}; // the last thing for each sense, so a new one comes next time
+
+  function showFound(fresh = '') {
+    const got = plan.slice(0, step).map(o => o.sense);
+    found.innerHTML = ORDER.map(k => `<b class="${got.includes(k) ? 'got' : ''} ${k === fresh ? 'new' : ''}">${picSvg(SENSES[k].icon)}</b>`).join('');
+  }
+  function setFace(k, doing = '') {
+    part('exp').innerHTML = face(k, F);
+    part('tint').setAttribute('fill', TINT[k] || 'none');
+    part('fx').innerHTML = doing ? FX[k] || '' : '';
+    friendEl.dataset.do = doing;
+    friendEl.classList.toggle('shiver', k === 'brr' && !!doing);
+    restart(friendEl, 'pop');
+  }
+
+  function newFriend(first) {
+    for (const t of timers) clearTimeout(t);
+    timers = [];
+    set++;
+    F = FRIENDS[set % FRIENDS.length];
+    // Each set has all five senses. The first goes in order and shows the way; after that they are mixed.
+    plan = (set === 0 ? ORDER.slice() : shuffle(ORDER.slice())).map(k => {
+      const n = set === 0 ? 0 : (seen[k] + 1) % THINGS[k].length;
+      seen[k] = n;
+      return { ...THINGS[k][n], sense: k };
+    });
+    step = 0;
+    showFound();
+    const old = friendEl;
+    friendEl = document.createElement('div');
+    friendEl.className = 'friend';
+    friendEl.innerHTML = friendSvg(F);
+    friendEl.addEventListener('pointerdown', poke);
+    field.insertBefore(friendEl, table);
+    placeFriend();
+    round = { phase: 'done' };
+    setFace('ok');
+    ask.style.visibility = 'hidden';
+    hintText.textContent = `This is ${F.name}`;
+    if (old) {
+      old.classList.add('walk');
+      old.style.transform = `translateX(${-(box.x + box.w + 60)}px)`;
+      setTimeout(() => old.remove(), 850);
+      friendEl.style.transform = `translateX(${W - box.x + 60}px)`;
+      void friendEl.offsetWidth;
+      friendEl.classList.add('walk');
+      friendEl.style.transform = '';
+    }
+    const el = friendEl;
+    setTimeout(() => el.classList.remove('walk'), 850);
+    say(first ? `Hi! I'm ${F.name}. Let's play with our five senses!` : `Hi! I'm ${F.name}!`, true);
+    whenQuiet(newRound, first ? 900 : 1500, 5200);
+  }
+
+  function newRound() {
+    const o = plan[step];
+    nudges = 0;
+    hinting = false;
+    round = { phase: 'play', o, wrong: 0, taps: 0 };
+    setFace('ok');
+    rings([]);
+    ask.style.visibility = '';
+    pic.innerHTML = picSvg(o.art);
+    ask.querySelectorAll('.pic.sense').forEach(e => e.remove());
+    word.textContent = '?';
+    word.className = 'q';
+    restart(ask, 'in');
+    hintText.textContent = `What do we use to ${SENSES[o.sense].verb}?`;
+    const el = document.createElement('div');
+    el.className = 'piece';
+    el.innerHTML = picSvg(`<circle class="glow" r="54" fill="#fff6a8" stroke="#ffc94d" stroke-width="5"/>${o.art}`);
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', o.the);
+    dropIn({ el, o }, land ? Math.min(W - D * .7, box.x + box.w + D * .3) : W * .5);
+    noise(o);
+    request(true, true);
+    if (set === 0) later(() => { if (round.phase === 'play' && round.o === o) showHint(); }, 3600);
+    idle();
+  }
+
+  // The voice shows the thing and asks what we use. Once there is a hint, it tells.
+  function request(fresh = false, whole = false) {
+    if (round.phase !== 'play') return;
+    const o = round.o, S = SENSES[o.sense];
+    if (whole) say(o.hi, fresh);
+    say(hinting && (round.wrong || nudges) ? `We ${S.verb} with our ${S.part}. Find the ${S.part}!` : `What do we use to ${S.verb} ${o.the}?`, fresh && !whole);
+  }
+  function idle() {
+    clearTimeout(idleT);
+    idleT = setTimeout(() => {
+      if (round.phase === 'play' && !document.hidden) { nudges++; showHint(); request(true); }
+      idle();
+    }, 9000);
+  }
+  function showHint() {
+    hinting = true;
+    if (!hovering) rings([round.o.sense]);
+    const p = pieces[0];
+    if (p && p.state !== 'drag') p.el.classList.add('hint');
+  }
+
+  // Tap the thing: it says hello again. The very first one, or one with a hint, hops to the right part.
+  const tapped = p => {
+    if (round.phase !== 'play') { hopUp(p); return; }
+    round.taps++;
+    if (hinting) { giveTo(p, { sense: round.o.sense, i: SENSES[round.o.sense].at.length - 1 }); return; }
+    hopUp(p);
+    hush();
+    noise(round.o);
+    request(true, true);
+    if (round.taps >= 2) showHint();
+  };
+  function hopUp(p) { p.vy = -G() * .2; p.va = rnd(-5, 5); p.aim = null; p.noSnap = Infinity; tone(500, 0, .08, .08, 'triangle'); }
+  function giveTo(p, spot) { p.near = undefined; toss(p, toField(SENSES[spot.sense].at[spot.i]), spot); }
+
+  // ---------- Things that fly ----------
+  function dropIn(p, x) {
+    p.r = D / 2;
+    Object.assign(p, { x, y: -top0 - p.r, vx: rnd(-60, 60), vy: rnd(0, 120), a: rnd(-.4, .4), va: rnd(-3, 3), state: 'air', hist: [], noSnap: Infinity, aim: null });
+    p.el.style.setProperty('--d', D + 'px');
+    p.el.style.transform = `translate(${p.x - p.r}px, ${p.y - p.r}px)`;
+    p.el.addEventListener('pointerdown', e => grab(e, p));
+    field.appendChild(p.el);
+    pieces.push(p);
+  }
+
+  function bye(p) {
+    if (p.state === 'gone') { p.el.remove(); return; }
+    p.state = 'gone';
+    p.el.classList.add('bye');
+    p.el.style.transform = `translate(${p.x - p.r}px, ${p.y - p.r + 20}px) scale(.3)`;
+    setTimeout(() => p.el.remove(), 550);
+  }
+
+  let drag = null;
+  function grab(e, p) {
+    if (p.state === 'stuck' || p.state === 'gone') return;
+    e.preventDefault();
+    wake();
+    if (drag) return;
+    p.el.setPointerCapture?.(e.pointerId);
+    p.state = 'drag';
+    p.aim = null;
+    p.el.classList.add('drag');
+    p.el.classList.remove('hint');
+    const fr = field.getBoundingClientRect();
+    drag = { p, id: e.pointerId, ox: e.clientX - fr.left - p.x, oy: e.clientY - fr.top - p.y, sx: e.clientX, sy: e.clientY, t0: performance.now(), moved: false };
+    p.hist = [[performance.now(), p.x, p.y]];
+    p.noSnap = 0;
+    p.vx = p.vy = 0;
+    tone(600, 0, .06, .06, 'triangle');
+    idle();
+  }
+  addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const p = drag.p, fr = field.getBoundingClientRect();
+    if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 8) drag.moved = true;
+    p.x = clamp(e.clientX - fr.left - drag.ox, p.r, W - p.r);
+    p.y = clamp(e.clientY - fr.top - drag.oy, -top0 + p.r, floorY() - p.r);
+    const now = performance.now();
+    p.hist.push([now, p.x, p.y]);
+    while (p.hist.length > 2 && now - p.hist[0][0] > 90) p.hist.shift();
+    p.a = clamp((e.clientX - drag.sx) / 600, -.5, .5);
+    hover(round.phase === 'play' ? under(p) : null);
+  });
+  const letGo = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const p = drag.p, quick = !drag.moved && performance.now() - drag.t0 < 400;
+    drag = null;
+    p.el.classList.remove('drag');
+    hover(null);
+    if (p.state !== 'drag') return;
+    p.state = 'air';
+    if (quick) { tapped(p); return; }
+    const spot = round.phase === 'play' && under(p);
+    if (spot) { stick(p, spot); return; }
+    // Throw: speed from the last few moves
+    const h = p.hist, a = h[0], b = h[h.length - 1], dt = (b[0] - a[0]) / 1000;
+    if (dt > .005 && performance.now() - b[0] < 120) {
+      p.vx = clamp((b[1] - a[1]) / dt, -4200, 4200);
+      p.vy = clamp((b[2] - a[2]) / dt, -4200, 4200);
+    } else { p.vx = p.vy = 0; }
+    p.va = p.vx / (p.r * 2);
+    thrown(p);
+    if (Math.hypot(p.vx, p.vy) > 700) whoosh();
+  };
+  addEventListener('pointerup', letGo);
+  addEventListener('pointercancel', letGo);
+
+  // Toss something in an arc that comes down right on a spot
+  function toss(p, m, aim) {
+    const g = G(), T = clamp(Math.hypot(m.x - p.x, m.y - p.y) / 1300, .45, .75);
+    p.vx = (m.x - p.x) / T;
+    p.vy = (m.y - p.y) / T - .5 * g * T;
+    p.va = p.vx / (p.r * 2);
+    p.state = 'air';
+    p.aim = aim;
+    p.noSnap = 0;
+    p.el.classList.remove('hint');
+    whoosh();
+  }
+
+  let last = 0;
+  function frame(t) {
+    const dt = Math.min(.033, (t - (last || t)) / 1000);
+    last = t;
+    const g = G(), fy = floorY(), ceil = -top0;
+    const free = pieces.filter(p => p.state === 'air' || p.state === 'rest');
+    for (const p of free) {
+      if (p.state === 'rest') {
+        p.vx *= Math.pow(.02, dt);
+        if (Math.abs(p.vx) < 4) p.vx = 0;
+        p.x += p.vx * dt;
+        p.va = p.vx / p.r;
+        if (!p.vx) p.a += (Math.round(p.a / 6.2832) * 6.2832 - p.a) * Math.min(1, dt * 5); // settle the right way up
+      } else {
+        p.vy += g * dt;
+        p.vx *= Math.pow(.92, dt);
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.y >= fy - p.r) {
+          p.y = fy - p.r;
+          p.noSnap = Math.min(p.noSnap, 0);
+          p.aim = null;
+          if (p.vy > 160) { tap(Math.min(1, p.vy / 1600)); p.vy = -p.vy * .42; p.vx *= .8; p.va = p.vx / p.r; }
+          else { p.vy = 0; p.state = 'rest'; }
+        }
+        if (p.y < ceil + p.r) { p.y = ceil + p.r; p.vy = Math.abs(p.vy) * .4; }
+        const spot = round.phase === 'play' && t > p.noSnap && caught(p);
+        if (spot) { stick(p, spot); continue; }
+      }
+      if (p.x < p.r) { p.x = p.r; p.vx = Math.abs(p.vx) * .5; p.va = -p.va; }
+      if (p.x > W - p.r) { p.x = W - p.r; p.vx = -Math.abs(p.vx) * .5; p.va = -p.va; }
+      p.a += p.va * dt;
+    }
+    // They bump into each other instead of overlapping
+    for (let i = 0; i < free.length; i++) for (let j = i + 1; j < free.length; j++) {
+      const a = free[i], b = free[j];
+      if (a.state === 'stuck' || b.state === 'stuck') continue;
+      let dx = b.x - a.x, dy = b.y - a.y;
+      if (Math.abs(dx) + Math.abs(dy) < 1) dx = 1; // right on top of each other: slide apart
+      const dist = Math.hypot(dx, dy), min = a.r + b.r;
+      if (dist >= min) continue;
+      const nx = dx / dist, ny = dy / dist, push = (min - dist) / 2;
+      a.x -= nx * push; b.x += nx * push;
+      if (a.state === 'air') a.y -= ny * push;
+      if (b.state === 'air') b.y += ny * push;
+      a.y = Math.min(a.y, fy - a.r); b.y = Math.min(b.y, fy - b.r);
+      const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+      if (rel < 0) {
+        const imp = -rel * .75;
+        a.vx -= imp * nx; a.vy -= imp * ny; b.vx += imp * nx; b.vy += imp * ny;
+        if (ny < -.3 && a.state === 'rest') a.state = 'air';
+        if (ny > .3 && b.state === 'rest') b.state = 'air';
+        if (Math.abs(rel) > 300) tap(.4);
+      }
+    }
+    for (const p of pieces) {
+      if (p.state === 'air' || p.state === 'rest' || p.state === 'drag')
+        p.el.style.transform = `translate(${p.x - p.r}px, ${p.y - p.r}px) rotate(${p.a}rad)`;
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // Do something once the voice has finished its line: not before min, never later than max milliseconds
+  function whenQuiet(fn, min, max = min + 9000) {
+    const t0 = performance.now(), mine = round;
+    const look = () => {
+      if (round !== mine) return;
+      if (performance.now() - t0 > max || (!talking && !line.length)) fn();
+      else later(look, 120);
+    };
+    later(look, min);
+  }
+
+  // The eyes follow whatever is moving
+  function look() {
+    const p = pieces[0], u = U();
+    for (const el of friendEl.querySelectorAll('.pupil')) {
+      const i = el.parentNode === friendEl.querySelector('.eye') ? 0 : 1, m = toField(EYE[i]);
+      let x = 0, y = 0;
+      if (p && p.state !== 'gone') {
+        const dx = p.x - m.x, dy = p.y - m.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / (60 * u)) * 11;
+        x = dx / d * k; y = dy / d * k;
+      }
+      el.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+    }
+    requestAnimationFrame(look);
+  }
+
+  // ---------- A thing reaches a part ----------
+  function stick(p, spot) {
+    if (round.phase !== 'play') return;
+    round.phase = 'busy';
+    p.state = 'stuck';
+    p.aim = null;
+    clearTimeout(idleT);
+    p.el.classList.remove('hint');
+    hovering = '';
+    rings([]);
+    const S = SENSES[spot.sense], side = S.at.length > 1 && spot.i === 0 ? -1 : 1;
+    const right = spot.sense === round.o.sense;
+    const m = toField(right ? [S.hold[0] * side, S.hold[1]] : S.at[spot.i]), k = right ? S.hold[2] : .8;
+    p.x = clamp(m.x, p.r * k, W - p.r * k); p.y = Math.max(m.y, p.r * k - top0); p.a = 0;
+    p.el.classList.add('use');
+    p.el.style.transform = `translate(${p.x - p.r}px, ${p.y - p.r}px) scale(${k})`;
+    pop();
+    later(() => right ? works(p) : notThat(p, spot), 280);
+  }
+
+  function works(p) {
+    const o = round.o, S = SENSES[o.sense];
+    hush();
+    step++;
+    showFound(o.sense);
+    setFace(o.face, o.sense);
+    noise(o);
+    if (o.face === 'giggle' || o.face === 'aww') later(giggle, 350);
+    if (o.sense === 'hear') { later(() => noise(o), 1100); later(() => noise(o), 2200); }
+    word.textContent = S.word;
+    word.className = 'bump';
+    pic.insertAdjacentHTML('afterend', `<span class="pic sense">${picSvg(S.icon)}</span>`);
+    hintText.textContent = `We ${S.verb} with our ${S.part}`;
+    say(o.yay);
+    say(`We ${S.verb} with our ${S.part}!`);
+    whenQuiet(() => {
+      bye(p);
+      pieces = [];
+      if (step >= plan.length) party(); else newRound();
+    }, 3600, 9000);
+  }
+
+  // Not that part: it says kindly what happens there, then the thing hops back to the table
+  function notThat(p, spot) {
+    const o = round.o, S = SENSES[spot.sense], The = o.the[0].toUpperCase() + o.the.slice(1);
+    round.wrong++;
+    hush();
+    setFace('hmm');
+    let line;
+    if (o.far && spot.sense !== 'see') line = `${The} is too far away for that!`;
+    else if (spot.sense === 'see') line = `Eyes can see ${o.the}. But what do we use to ${SENSES[o.sense].verb} it?`;
+    else if (spot.sense === 'hear') line = `Shh! ${The} is very quiet. Ears hear sounds.`;
+    else if (spot.sense === 'smell') line = o.sense === 'taste' ? `Sniff, sniff. Noses smell. But what do we use to taste it?` : `Sniff, sniff. No smell! Noses smell things.`;
+    else if (spot.sense === 'taste') line = `Oh no! ${The} is not for eating. Tongues taste food.`;
+    else line = `Hands can hold ${o.the}. But what do we use to ${SENSES[o.sense].verb} it?`;
+    say(line);
+    whenQuiet(() => {
+      setFace('ok');
+      p.el.classList.remove('use');
+      p.vx = (land ? 1 : p.x < W / 2 ? 1 : -1) * rnd(.15, .4) * W;
+      p.vy = -rnd(300, 560);
+      p.va = p.vx / p.r;
+      p.state = 'air';
+      p.aim = null;
+      p.noSnap = Infinity;
+      tone(300, 0, .16, .08); tone(360, .14, .2, .08);
+      round.phase = 'play';
+      showHint();
+      if (spot.sense !== 'see' && spot.sense !== 'touch') request();
+      idle();
+    }, 1700, 6500);
+  }
+
+  // ---------- All five: a party, then the next friend ----------
+  function party() {
+    round = { phase: 'done' };
+    clearTimeout(idleT);
+    setFace('dance');
+    friendEl.classList.add('party');
+    ask.style.visibility = 'hidden';
+    hintText.textContent = 'All five senses!';
+    fanfare();
+    confetti();
+    ORDER.forEach((k, i) => later(() => { rings([k], -1, true); tone([523, 587, 659, 784, 1046][i], 0, .3, .12); }, 1300 + i * 750));
+    later(() => rings([]), 1300 + 5 * 750);
+    say(`Hooray! You used all five senses!`, true);
+    say('See, hear, smell, taste, and touch!');
+    whenQuiet(() => { friendEl.classList.remove('party'); newFriend(false); }, 5600, 10000);
+  }
+
+  // Tap a part of the friend: the thing hops over to it
+  function poke(e) {
+    e.preventDefault();
+    wake();
+    if (!heard) heard = true;
+    const fr = field.getBoundingClientRect(), spot = nearest(e.clientX - fr.left, e.clientY - fr.top, 1.35);
+    const p = pieces[0];
+    if (round.phase === 'play' && spot && p && (p.state === 'rest' || p.state === 'air')) { idle(); giveTo(p, spot); return; }
+    restart(friendEl, 'boop');
+    const el = friendEl;
+    setTimeout(() => el.classList.remove('boop'), 500);
+    giggle();
+    if (round.phase === 'play') { hush(); request(true); idle(); }
+  }
+
+  ask.addEventListener('click', () => { wake(); heard = true; if (round.phase === 'play') { hush(); noise(round.o); request(true, true); idle(); } });
+
+  // ---------- Keyboard: 1 to 5 pick a part; any other key helps ----------
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('button, a')) return;
+    if (e.key === 'Tab' || e.key === 'Escape' || /^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    wake();
+    heard = true;
+    const p = pieces[0];
+    if (round.phase !== 'play' || !p || p.state === 'drag') return;
+    const n = parseInt(e.key, 10);
+    if (n >= 1 && n <= 5) giveTo(p, { sense: ORDER[n - 1], i: SENSES[ORDER[n - 1]].at.length - 1 });
+    else if (hinting) giveTo(p, { sense: round.o.sense, i: SENSES[round.o.sense].at.length - 1 });
+    else { showHint(); hush(); request(true); }
+  });
+
+  // ---------- Fit the garden to the screen ----------
+  let rt = 0;
+  addEventListener('resize', () => {
+    cancelAnimationFrame(rt);
+    rt = requestAnimationFrame(() => {
+      measure();
+      for (const p of pieces) {
+        p.el.style.setProperty('--d', D + 'px');
+        p.r = D / 2;
+        if (p.state !== 'air' && p.state !== 'rest') continue;
+        p.x = land ? Math.min(W - D * .7, box.x + box.w + D * .3) : W * .5;
+        p.y = Math.min(p.y, floorY() - p.r);
+        p.vx = 0; p.aim = null; p.noSnap = Infinity;
+        p.state = 'air';
+      }
+    });
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); });
+
+  // ---------- Confetti ----------
+  const cv = document.getElementById('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 120; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+
+  measure();
+  newFriend(true);
+  requestAnimationFrame(frame);
+  requestAnimationFrame(look);
+  window.__senses = { round: () => round, pieces: () => pieces, spot: (k, i = 0) => toField(SENSES[k].at[i]), box: () => box };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
