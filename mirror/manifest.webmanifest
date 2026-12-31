@@ -1,0 +1,38 @@
+{
+  "name": "Mirror Paint",
+  "short_name": "Mirror Paint",
+  "description": "Paint one side and the other side copies you, then watch your picture come alive.",
+  "id": "/mirror/",
+  "start_url": "/mirror/",
+  "scope": "/mirror/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#cdeffd",
+  "theme_color": "#cdeffd",
+  "icons": [
+    {
+      "src": "/mirror/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/mirror/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/mirror/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/mirror/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
