@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- no-zoom: stops pinch, double-tap and ctrl/wheel zoom, iOS Safari included. Keep this block in every game page. -->
+<style>html{touch-action:pan-x pan-y}</style>
+<script>
+(function(){
+  function stop(e){ if (e.cancelable) e.preventDefault(); }
+  ['gesturestart','gesturechange','gestureend','dblclick'].forEach(function(t){ document.addEventListener(t, stop, {passive:false}); });
+  document.addEventListener('touchmove', function(e){ if (e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) stop(e); }, {passive:false});
+  document.addEventListener('wheel', function(e){ if (e.ctrlKey) stop(e); }, {passive:false});
+  document.addEventListener('keydown', function(e){ if ((e.ctrlKey || e.metaKey) && /^[=+\-_0]$/.test(e.key)) stop(e); });
+})();
+</script>
+<title>Sock Match · Find the two that are the same</title>
+<meta name="description" content="A matching game for little ones: it is laundry day and Pip the centipede has cold feet. Find the two socks with the same color and pattern, hang them on the line, then put them on Pip.">
+<meta name="theme-color" content="#d9f0ff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%234c8df0'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%232a62ba'%3ES%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/socks/apple-touch-icon.png">
+<link rel="manifest" href="/socks/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Sock Match">
+<meta name="application-name" content="Sock Match">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/socks/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/socks/">
+<meta property="og:title" content="Sock Match · Find the two that are the same">
+<meta property="og:description" content="Blue stripes! Where is the other one? Match the socks, hang them on the line and warm up all of Pip's feet.">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&display=swap">
+<style>
+/* Laundry day. Pip the centipede has cold feet, and the socks are in a jumble on the blanket. Pick any sock and it
+   hangs on the line; the voice names it (blue stripes!) and asks for the other one. The right one hangs beside it as
+   a pair. A wrong one says what it is and hops back down. When every pair is up, Pip puts them all on and
+   dances away, and a new load of washing drops in: two pairs, then three, then four. Nothing to lose. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #d9f0ff;
+  --rim: #4c8df0;
+  --rim-dark: #2a62ba;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#d9f0ff;
+  touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;
+  -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+body{position:fixed;inset:0;color:var(--ink);font-family:var(--font-ui)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+#sa{position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+
+/* Top bar (same as the other games), floating over the game */
+.stage {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 3; pointer-events: none;
+  padding-top: max(12px, env(safe-area-inset-top, 0px));
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+}
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.top > * { pointer-events: auto; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+}
+@media (max-height: 420px) { .hint .say { display: none; } }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="-1"></canvas>
+<div id="sa"></div>
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">★</i><span class="say" id="hintText">Pick a sock</span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+</div>
+<script>
+(function(){
+'use strict';
+/* ---------- helpers ---------- */
+var TAU = Math.PI * 2;
+function clamp(v, a, b){ return v < a ? a : v > b ? b : v; }
+function lerp(a, b, k){ return a + (b - a) * k; }
+function rnd(a, b){ return a + Math.random() * (b - a); }
+function pick(arr){ return arr[Math.floor(Math.random() * arr.length) % arr.length]; }
+function shuffle(a){ for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
+function hash(i, j){ var h = (Math.imul(i, 374761393) + Math.imul(j, 668265263) + 12345) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function ease(k){ k = clamp(k, 0, 1); return k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; }
+function easeOutBack(k){ var c = 1.7; k = clamp(k, 0, 1) - 1; return 1 + k * k * ((c + 1) * k + c); }
+
+/* ---------- settings ---------- */
+var STORE = 'socks-settings';
+var settings = {sound:true};
+try {
+  var saved = JSON.parse(localStorage.getItem(STORE) || 'null');
+  if (saved && typeof saved.sound === 'boolean') settings.sound = saved.sound;
+} catch (e) {}
+function save(){ try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch (e) {} }
+
+/* ---------- canvas, clock and little timers ---------- */
+var cv = document.getElementById('c'), ctx = cv.getContext('2d');
+var saEl = document.getElementById('sa');
+var W = 0, H = 0, DPR = 1, U = 40, G = 2000, L = null;
+var SAFE = {l:0, r:0, t:0, b:0};
+var t = 0, last = performance.now(), idleT = 0, timers = [];
+var CONF_COLS = ['#ff6b70', '#ffd43b', '#4aa8e8', '#7fd36a', '#ff8fb8', '#b48cf2', '#ff9f43'];
+function later(sec, fn){ timers.push({at:t + sec, fn:fn}); }
+function runTimers(){
+  for (var i = 0; i < timers.length; i++) if (timers[i].at <= t){ var fn = timers[i].fn; timers.splice(i, 1); i--; fn(); }
+}
+
+/* ---------- audio ---------- */
+var AC = null, master = null, sfxG = null, musG = null, noiseBuf = null, nextNote = 0, mstep = 0;
+var MUSIC_VOL = 0.13;
+function initAudio(){
+  if (AC){ if (AC.state !== 'running' && AC.resume) AC.resume(); return; }
+  var C = window.AudioContext || window.webkitAudioContext;
+  if (!C) return;
+  try { AC = new C(); } catch (e) { AC = null; return; }
+  master = AC.createGain(); master.gain.value = settings.sound ? 0.9 : 0; master.connect(AC.destination);
+  sfxG = AC.createGain(); sfxG.gain.value = 0.7; sfxG.connect(master);
+  musG = AC.createGain(); musG.gain.value = MUSIC_VOL; musG.connect(master);
+  var len = Math.floor(AC.sampleRate * 1.0);
+  noiseBuf = AC.createBuffer(1, len, AC.sampleRate);
+  var d = noiseBuf.getChannelData(0);
+  for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  // tiny silent blip unlocks iOS audio
+  var src = AC.createBufferSource(); src.buffer = AC.createBuffer(1, 1, AC.sampleRate); src.connect(AC.destination); src.start(0);
+  nextNote = AC.currentTime + 0.3;
+  if (AC.resume) AC.resume();
+}
+function canPlay(){ return AC && settings.sound && AC.state === 'running'; }
+function tone(f, dur, o){
+  if (!canPlay()) return;
+  o = o || {};
+  var t0 = o.when || AC.currentTime + (o.delay || 0);
+  var osc = AC.createOscillator(), g = AC.createGain();
+  osc.type = o.type || 'sine';
+  osc.frequency.setValueAtTime(f, t0);
+  if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t0 + (o.slide || dur));
+  var v = o.vol || 0.3, att = o.att || 0.008;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(v, t0 + att);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(g); g.connect(o.dest || sfxG);
+  osc.start(t0); osc.stop(t0 + dur + 0.05);
+}
+function noise(dur, o){
+  if (!canPlay() || !noiseBuf) return;
+  o = o || {};
+  var t0 = AC.currentTime + (o.delay || 0);
+  var src = AC.createBufferSource(); src.buffer = noiseBuf;
+  var flt = AC.createBiquadFilter(); flt.type = o.ft || 'lowpass';
+  flt.frequency.setValueAtTime(o.f || 1000, t0);
+  if (o.fTo) flt.frequency.exponentialRampToValueAtTime(o.fTo, t0 + dur);
+  flt.Q.value = o.q || 1;
+  var g = AC.createGain(), v = o.vol || 0.3;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(v, t0 + (o.att || 0.01));
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(flt); flt.connect(g); g.connect(sfxG);
+  src.start(t0, Math.random() * 0.4); src.stop(t0 + dur + 0.05);
+}
+var PENTA = [0, 2, 4, 7, 9];
+function pentaFreq(k, base){ base = base || 523.25; var oct = Math.floor(k / 5), n = ((k % 5) + 5) % 5; return base * Math.pow(2, (12 * oct + PENTA[n]) / 12); }
+function chime(f, delay){
+  tone(f, 1.1, {vol:0.22, delay:delay || 0});
+  tone(f * 2, 0.7, {vol:0.07, delay:delay || 0});
+  tone(f * 3, 0.4, {vol:0.03, type:'triangle', delay:delay || 0});
+}
+var ROOTS = [0, 5, -3, 7];
+function musicTick(){
+  if (!AC || AC.state !== 'running') return;
+  if (!settings.sound){ nextNote = AC.currentTime + 0.1; return; }
+  var spb = 60 / 88 / 2;
+  if (nextNote < AC.currentTime) nextNote = AC.currentTime + 0.05;
+  while (nextNote < AC.currentTime + 0.3){
+    var bar = Math.floor(mstep / 8) % 4, beat = mstep % 8, root = ROOTS[bar];
+    if (beat === 0) tone(130.81 * Math.pow(2, root / 12), 1.8, {vol:0.15, att:0.05, dest:musG, when:nextNote});
+    if (beat === 4) tone(130.81 * Math.pow(2, (root + 7) / 12), 1.2, {vol:0.08, att:0.05, dest:musG, when:nextNote});
+    var r = hash(mstep, 97);
+    if (beat % 2 === 0 ? r < 0.6 : r < 0.18){
+      var deg = Math.floor(r * 100) % 7 + (beat === 0 ? 0 : 1);
+      tone(pentaFreq(deg, 261.63 * Math.pow(2, root / 12)), 0.7, {vol:0.055, type:'triangle', att:0.02, dest:musG, when:nextNote});
+    }
+    nextNote += spb; mstep++;
+  }
+}
+
+/* ---------- voice ---------- */
+var canSpeak = 'speechSynthesis' in window, voice = null, sayQ = [], talking = false, saidAt = -9, sayId = 0, watchdog = 0;
+function pickVoice(){
+  try {
+    var en = speechSynthesis.getVoices().filter(function(v){ return /^en([-_]|$)/i.test(v.lang); });
+    voice = en.find(function(v){ return /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name); })
+      || en.find(function(v){ return v.default; }) || en[0] || null;
+  } catch (e) {}
+}
+if (canSpeak){ pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+// Words wait their turn, so nothing is cut off when little fingers are fast.
+// say() drops whatever was still waiting; tell() adds to the end of the line.
+function say(text, rate){ sayQ.length = 0; tell(text, rate); }
+function tell(text, rate){
+  if (!settings.sound || !canSpeak) return;
+  sayQ.push([text, rate || 0.85]);
+  if (!talking) nextWord();
+}
+function nextWord(){
+  var item = sayQ.shift();
+  talking = !!item;
+  if (!item) return;
+  var id = ++sayId;
+  function done(){ if (id !== sayId) return; clearTimeout(watchdog); saidAt = t; sayId++; nextWord(); }
+  try {
+    var u = new SpeechSynthesisUtterance(item[0]);
+    if (voice){ u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+    u.rate = item[1];
+    u.pitch = 1.2;
+    u.onend = u.onerror = done;
+    watchdog = setTimeout(done, 1400 + item[0].length * 110); // some phones forget to say "done"
+    speechSynthesis.speak(u);
+  } catch (e) { done(); }
+}
+// Drop everything, the word being said too: for a new request that can't wait
+function sayNow(text, rate){ hush(); tell(text, rate); }
+function hush(){ sayQ.length = 0; talking = false; sayId++; clearTimeout(watchdog); if (canSpeak){ try { speechSynthesis.cancel(); } catch (e) {} } }
+// Little remarks: only when nobody is talking, and not the same one again and again
+var chatCd = {};
+function chat(text, key, gap){
+  if (talking || t - saidAt < 0.8) return;
+  if (key){ if (chatCd[key] > t) return; chatCd[key] = t + (gap || 6); }
+  tell(text);
+}
+// Run fn once the voice has finished (or right away with the sound off), but not before min seconds
+function afterTalk(min, fn, max){
+  var end = t + (max || 9);
+  later(min, function wait(){ if (talking && t < end) later(0.15, wait); else fn(); });
+}
+var hintEl = document.getElementById('hintText');
+function setHint(text){ if (hintEl && hintEl.textContent !== text) hintEl.textContent = text; }
+
+/* ---------- wake lock ---------- */
+var wakeLock = null;
+function wake(){
+  if (wakeLock || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+  try {
+    navigator.wakeLock.request('screen').then(function(l){ wakeLock = l; l.addEventListener('release', function(){ wakeLock = null; }); }).catch(function(){});
+  } catch (e) {}
+}
+
+/* ---------- drawing helpers ---------- */
+function circ(x, y, r){ ctx.beginPath(); ctx.arc(x, y, Math.max(0.001, r), 0, TAU); ctx.fill(); }
+function ell(x, y, rx, ry, rot){ ctx.beginPath(); ctx.ellipse(x, y, Math.max(0.001, rx), Math.max(0.001, ry), rot || 0, 0, TAU); ctx.fill(); }
+function rr(x, y, w, h, r){
+  r = Math.max(0, Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2));
+  ctx.beginPath(); ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function starPath(c, x, y, r, a, n, inner){
+  n = n || 5; inner = inner || 0.5;
+  c.beginPath();
+  for (var i = 0; i < n * 2; i++){ var q = r * (i % 2 ? inner : 1), b = a + i * Math.PI / n - Math.PI / 2; c.lineTo(x + Math.cos(b) * q, y + Math.sin(b) * q); }
+  c.closePath();
+}
+
+/* ---------- sparks, confetti and puffs ---------- */
+var parts = [];
+function addP(p){ if (parts.length > 420) parts.shift(); p.max = p.life; parts.push(p); }
+function sparks(x, y, n, cols, sp){
+  for (var i = 0; i < n; i++){ var a = rnd(0, TAU), v = rnd(0.4, 1) * (sp || 200); addP({kind:'spark', x:x, y:y, vx:Math.cos(a) * v, vy:Math.sin(a) * v, g:0.1, life:rnd(0.4, 0.8), size:rnd(0.08, 0.17) * U, col:pick(cols || CONF_COLS)}); }
+}
+function confetti(n){
+  for (var i = 0; i < n; i++) addP({kind:'conf', x:rnd(0, W), y:rnd(-0.5, 0) * H, vx:rnd(-40, 40), vy:rnd(120, 260), g:0.04, life:rnd(2.2, 3.6), size:rnd(0.12, 0.22) * U, col:pick(CONF_COLS), rot:rnd(0, TAU), vr:rnd(-6, 6)});
+}
+function puff(x, y, n){ for (var i = 0; i < n; i++) addP({kind:'puff', x:x + rnd(-0.3, 0.3) * U, y:y, vx:rnd(-90, 90), vy:rnd(-60, 10), g:-0.02, life:rnd(0.3, 0.6), size:rnd(0.1, 0.26) * U, col:'#ffffff'}); }
+function stepParts(dt){
+  for (var i = parts.length - 1; i >= 0; i--){
+    var p = parts[i]; p.life -= dt;
+    if (p.life <= 0 || p.y > H + 60){ parts.splice(i, 1); continue; }
+    p.vy += G * p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.vr) p.rot += p.vr * dt;
+  }
+}
+function drawParts(){
+  for (var i = 0; i < parts.length; i++){
+    var p = parts[i], a = clamp(p.life / p.max, 0, 1);
+    ctx.fillStyle = p.col;
+    if (p.kind === 'spark'){ ctx.globalAlpha = a; starPath(ctx, p.x, p.y, p.size * 1.6, p.life * 6); ctx.fill(); }
+    else if (p.kind === 'conf'){ ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.globalAlpha = Math.min(1, a * 3); ctx.fillRect(-p.size, -p.size * 0.4, p.size * 2, p.size * 0.8); ctx.restore(); }
+    else { ctx.globalAlpha = a * 0.8; circ(p.x, p.y, p.size * (1.5 - a * 0.5)); }
+    ctx.globalAlpha = 1;
+  }
+}
+
+/* ---------- things that hop and things that get thrown ---------- */
+// hop: fly along an arc to a spot that may still be moving, then run a callback
+function hopTo(o, to, dur, height, then){ o.mode = 'hop'; o.hop = {x:o.x, y:o.y, r:o.rot || 0, to:to, k:0, d:dur, h:height, then:then}; o.vx = o.vy = o.vr = 0; }
+function stepHop(o, dt){
+  var h = o.hop, p = h.to();
+  h.k = Math.min(1, h.k + dt / h.d);
+  var e = ease(h.k);
+  o.x = lerp(h.x, p.x, e); o.y = lerp(h.y, p.y, e) - Math.sin(Math.PI * h.k) * h.h;
+  o.rot = lerp(h.r, p.rot || 0, e);
+  if (h.k >= 1){ o.hop = null; o.mode = 'rest'; if (h.then) h.then(o); }
+}
+// fly: gravity, bounces off the walls and the floor, a roll, then rest. True on the step it settles.
+function stepFly(o, dt, floorY, r, onBounce){
+  o.air = (o.air || 0) + dt;
+  o.vy += G * dt;
+  o.x += o.vx * dt; o.y += o.vy * dt; o.rot = (o.rot || 0) + (o.vr || 0) * dt;
+  var l = SAFE.l + r, rgt = W - SAFE.r - r;
+  if (o.x < l){ o.x = l; o.vx = Math.abs(o.vx) * 0.6; if (onBounce) onBounce(Math.abs(o.vx)); }
+  if (o.x > rgt){ o.x = rgt; o.vx = -Math.abs(o.vx) * 0.6; if (onBounce) onBounce(Math.abs(o.vx)); }
+  if (o.y < -r * 3){ o.y = -r * 3; o.vy = Math.abs(o.vy) * 0.3; }
+  if (o.y > floorY - r){
+    o.y = floorY - r;
+    if (o.vy > 240){ if (onBounce) onBounce(o.vy); o.vy = -o.vy * 0.46; o.vx *= 0.8; }
+    else { o.vy = 0; o.vx -= o.vx * Math.min(1, 4.5 * dt); }
+    o.vr = o.vx / r;
+    if (o.vy === 0 && Math.abs(o.vx) < 22) return true;
+  }
+  return false;
+}
+
+/* ---------- socks ---------- */
+var ink = '#2d2440';
+var NUM = ['Zero', 'One', 'Two', 'Three', 'Four'];
+var COLORS = {
+  red:{n:'Red', c:'#f4525a', d:'#c4303c', p:'#ffffff'}, blue:{n:'Blue', c:'#4a94f2', d:'#2a69c0', p:'#ffffff'}, yellow:{n:'Yellow', c:'#ffd43b', d:'#e0a30e', p:'#f0701a'},
+  green:{n:'Green', c:'#54c05a', d:'#2f8f38', p:'#ffffff'}, purple:{n:'Purple', c:'#9b6cf0', d:'#6d43c4', p:'#ffe36b'}, orange:{n:'Orange', c:'#ff9838', d:'#d16c10', p:'#ffffff'}, pink:{n:'Pink', c:'#ff8cc0', d:'#d9538f', p:'#ffffff'}
+};
+var PATTERNS = ['stripes', 'dots', 'stars', 'hearts', 'zigzags', 'squares'];
+function nameOf(s){ return COLORS[s.col].n + ' ' + s.pat; }
+
+/* ---------- a round ---------- */
+var started = false, phase = 'drop', phaseT = 0, round = 0, N = 2, socks = [], lone = null, pairs = 0, wrongs = 0, asks = 0, busyT = 0, wig = 0, lastSet = '';
+var pip = {x:0, step:0, happy:0, blink:0, nb:2, worn:0, mode:'wait'};
+function pickPairs(n){
+  var cols = shuffle(Object.keys(COLORS)), pats = shuffle(PATTERNS.slice()), out = [], i;
+  for (i = 0; i < n; i++) out.push({col:cols[i], pat:pats[i]});
+  // with four pairs, two share a color and two share a pattern, so both have to match
+  if (n === 4){ out[1].col = out[0].col; out[2].pat = out[1].pat; }
+  return out;
+}
+function newRound(){
+  round++; N = round === 1 ? 2 : round === 2 ? 3 : round % 3 === 0 ? 4 : pick([3, 4]);
+  var kinds = pickPairs(N); socks = []; lone = null; pairs = 0; wrongs = 0; asks = 0;
+  kinds.forEach(function(k, i){ for (var j = 0; j < 2; j++) socks.push({col:k.col, pat:k.pat, kind:i, x:0, y:0, rot:0, vx:0, vy:0, mode:'wait', spot:0, tilt:rnd(-0.32, 0.32), slot:-1, s:1, jig:0, seed:Math.random() * 9}); });
+  // jumble them, but never leave a pair side by side in the first spots
+  var order = shuffle(socks.map(function(s, i){ return i; }));
+  for (var tries = 0; tries < 20 && order.some(function(v, i){ return i % 2 === 0 && socks[v].kind === socks[order[i + 1]].kind; }); tries++) shuffle(order);
+  order.forEach(function(v, i){ socks[v].spot = i; });
+  phase = 'drop'; phaseT = 0; pip.worn = 0; pip.mode = 'in'; pip.happy = 0;
+  layout();
+  pip.x = -L.pipLen;
+  socks.forEach(function(s){
+    var p = pileSpot(s); s.x = p.x + rnd(-0.6, 0.6) * L.S; s.y = -L.S * 1.5; s.rot = rnd(-2, 2);
+    later(0.25 + s.spot * 0.13, function(){ hopTo(s, function(){ var q = pileSpot(s); return {x:q.x, y:q.y, rot:s.tilt}; }, 0.7, 0, function(){ s.jig = 1; puff(s.x, s.y + L.S * 0.7, 3); tone(170 + s.spot * 18, 0.12, {to:100, vol:0.09, type:'triangle'}); }); });
+  });
+  later(0.5 + socks.length * 0.13 + 0.7, function(){ phase = 'match'; phaseT = 0; idleT = 0; });
+  setHint('Pick a sock');
+}
+function ask(){
+  if (phase !== 'match') return;
+  if (lone) say('Find the other ' + low(lone) + '!'); else say(pairs ? 'Pick another sock!' : 'Pick a sock!');
+}
+function low(s){ return nameOf(s).toLowerCase(); }
+function intro(){
+  if (phase !== 'match' && phase !== 'drop') return;
+  if (lone) return;
+  say('Brr! Pip has cold feet.'); tell('Can you find the socks that match?');
+}
+function pickSock(s, dur){
+  if (phase !== 'match' || busyT > 0 || (lone && lone.mode === 'hop')){ s.mode = 'fly'; s.air = 0; s.vx = rnd(-60, 60); s.vy = -G * 0.12; s.vr = 0; return; }
+  idleT = 0; asks = 0;
+  noise(0.25, {f:600, fTo:2000, ft:'bandpass', q:1.4, vol:0.09});
+  if (!lone){
+    lone = s; s.slot = pairs * 2; wrongs = 0;
+    hopTo(s, function(){ return hangSpot(s.slot); }, dur || 0.6, L.S * 1.2, function(){ s.mode = 'hang'; clip(s, 0); });
+    say(nameOf(s) + '!'); tell('Find the other one!'); setHint('Find ' + low(s));
+    return;
+  }
+  if (s.kind === lone.kind){
+    var a = lone; lone = null; s.slot = a.slot + 1; pairs++; busyT = 1;
+    var last = pairs === N;
+    hopTo(s, function(){ return hangSpot(s.slot); }, dur || 0.6, L.S * 1.2, function(){
+      s.mode = 'hang'; clip(s, 1); a.jig = s.jig = 1; pip.happy = 1.6;
+      var m = hangSpot(a.slot), q = hangSpot(s.slot);
+      for (var i = 0; i < 9; i++) addP({kind:'heart', x:(m.x + q.x) / 2 + rnd(-1, 1) * L.HS, y:m.y + rnd(-0.6, 0.6) * L.HS, vx:rnd(-50, 50), vy:rnd(-150, -60), g:0, life:rnd(0.7, 1.2), size:L.HS * rnd(0.12, 0.22), col:pick(['#ff6b8b', '#ff9fc0', COLORS[s.col].c])});
+      chime(pentaFreq(2 + pairs)); chime(pentaFreq(4 + pairs), 0.1); chime(pentaFreq(7 + pairs), 0.2);
+      say(nameOf(s) + ' and ' + low(s) + '. ' + pick(['They match!', 'The same!', 'A pair!']));
+      if (last){ phase = 'done'; phaseT = 0; afterTalk(1.4, dressPip, 6); }
+      else { setHint('Pick another sock'); afterTalk(1.2, function(){ if (phase === 'match' && !lone && asks === 0 && idleT > 1){ say('Pick another sock!'); } }, 6); }
+    });
+    return;
+  }
+  // not the same: it says what it is, shows itself beside the first one, and hops back down
+  wrongs++; busyT = 2.2;
+  var me = s, want = lone;
+  hopTo(s, function(){ var h = hangSpot(want.slot + 1); return {x:h.x, y:h.y + L.HS * 0.25, rot:0}; }, dur || 0.5, L.S, function(){
+    s.mode = 'show'; s.jig = 1; tone(300, 0.16, {vol:0.12, type:'triangle'}); tone(230, 0.22, {vol:0.12, type:'triangle', delay:0.14});
+    say('That one is ' + low(me) + '.'); tell('Find ' + low(want) + '!');
+    later(1.25, function(){ hopTo(me, function(){ var q = pileSpot(me); return {x:q.x, y:q.y, rot:me.tilt}; }, 0.55, L.S * 0.6, function(){ me.jig = 0.6; busyT = 0; if (wrongs >= 2) wig = 3; }); });
+  });
+}
+function clip(s, k){ s.jig = 1; tone(1500 + k * 300, 0.06, {vol:0.1, type:'square'}); tone(420, 0.14, {to:300, vol:0.08, type:'triangle'}); }
+// every pair flies down onto two of Pip's feet
+function dressPip(){
+  phase = 'dress'; phaseT = 0; setHint('Socks for Pip!'); say('Socks for Pip!');
+  var i = 0;
+  (function next(){
+    if (i >= N){ afterTalk(0.4, party, 4); return; }
+    var k = i++;
+    afterTalk(0.35, function(){
+      tell(NUM[k + 1] + (k ? ' pairs!' : ' pair!'));
+      socks.filter(function(s){ return s.slot >> 1 === k; }).forEach(function(s){ var f = s.slot % 2; hopTo(s, function(){ var q = footSpot(k, f); return {x:q.x + L.P * 0.1, y:q.y - L.P * 0.4, rot:0}; }, 0.65, L.HS, function(){ s.mode = 'worn'; s.foot = [k, f]; if (f){ pip.worn = k + 1; chime([523.25, 587.33, 659.25, 783.99][k]); sparks(s.x, s.y, 8, null, 180); } }); });
+      later(0.75, next);
+    }, 3);
+  })();
+}
+function party(){
+  phase = 'party'; phaseT = 0; pip.happy = 9; confetti(90);
+  [0, 4, 7, 12, 7, 12].forEach(function(s, k){ chime(523.25 * Math.pow(2, s / 12), k * 0.13); });
+  say('Warm feet! Thank you!'); setHint('Warm feet!');
+  afterTalk(2.6, function(){ pip.mode = 'out'; tell('Bye bye, Pip!'); }, 6);
+}
+
+/* ---------- layout ---------- */
+// Clothesline on top (two lines on tall screens once there are more than two pairs), Pip in the middle, the blanket of socks below.
+function layout(){
+  var top = SAFE.t + 4, bottom = H - SAFE.b - 6, l = SAFE.l + 8, r = W - SAFE.r - 8, w = r - l, h = bottom - top, o = {};
+  if (!round){ newRound(); return; }
+  o.wide = w > h * 1.05; o.l = l; o.r = r; o.cx = (l + r) / 2; o.top = top;
+  o.lines = o.wide || N < 3 ? 1 : 2; o.per = Math.ceil(N / o.lines);
+  o.lineW = Math.min(w * (o.wide ? 0.86 : 0.94), h * 1.7); 
+  o.HS = Math.min(h * (o.wide ? 0.16 : o.lines === 2 ? 0.09 : 0.13), o.lineW / (o.per * 3.15));
+  o.lineH = o.HS * 2.55; o.lineY = top + h * (o.wide ? 0.05 : 0.035) + (o.wide ? 0 : Math.max(0, h * 0.42 - o.lineH * o.lines) * 0.5);
+  o.pipY = top + h * (o.wide ? 0.645 : 0.605);                          // the ground under Pip's feet
+  o.P = Math.min(h * (o.wide ? 0.07 : 0.05), w * 0.86 / (N * 2.1 + 2.7)); o.pipLen = o.P * (N * 2.1 + 2.7);
+  o.mat = {x:o.cx - Math.min(w * 0.5, h * 0.9), y:o.pipY + h * 0.04, h:bottom - o.pipY - h * 0.04}; o.mat.w = (o.cx - o.mat.x) * 2;
+  o.cols = o.wide ? N * 2 : N; o.rows = o.wide ? 1 : 2;
+  o.S = Math.min(o.mat.w / o.cols / 1.72, o.mat.h / o.rows / 2.25);
+  o.U = U = clamp(o.S * 0.62, 14, 60);
+  o.floor = bottom - 2;
+  L = o;
+  socks.forEach(function(s){
+    if (s.mode === 'hang'){ var p = hangSpot(s.slot); s.x = p.x; s.y = p.y; }
+    else if (s.mode === 'rest' || s.mode === 'fly' || s.mode === 'held'){ var q = pileSpot(s); s.x = q.x; s.y = q.y; s.rot = s.tilt; s.mode = 'rest'; }
+  });
+}
+function pileSpot(s){ var c = s.spot % L.cols, r = s.spot / L.cols | 0; return {x:L.mat.x + L.mat.w * (c + 0.5) / L.cols - L.S * 0.12, y:L.mat.y + L.mat.h * (r + 0.5) / L.rows}; }
+function lineAt(x, row){ var k = (x - L.cx) / (L.lineW / 2); return L.lineY + row * L.lineH + (1 - k * k) * L.HS * 0.28; }
+// middle of a hanging sock. slot 0 and 1 are the first pair, 2 and 3 the second...
+function hangSpot(slot){
+  var pr = slot >> 1, row = L.lines === 2 ? pr / L.per | 0 : 0, c = pr - row * L.per, inRow = Math.min(L.per, N - row * L.per);
+  var x = L.cx + (c - (inRow - 1) / 2) * L.lineW * 0.94 / L.per + (slot % 2 ? 0.74 : -0.74) * L.HS;
+  return {x:x, y:lineAt(x, row) + L.HS * 0.98, rot:0, line:lineAt(x, row)};
+}
+function pipSeg(i){ return {x:pip.x + L.pipLen * 0.5 - L.P * 2.75 - i * L.P * 2.1, y:L.pipY - L.P * 1.85 - Math.abs(Math.sin(pip.step + i * 0.9)) * L.P * (pip.mode === 'dance' || phase === 'party' ? 0.5 : pip.mode === 'in' || pip.mode === 'out' ? 0.18 : 0.04)}; }
+function footSpot(i, f){ var s = pipSeg(i), mv = pip.mode === 'in' || pip.mode === 'out' || phase === 'party'; return {x:s.x + (f ? 0.6 : -0.5) * L.P + (mv ? Math.sin(pip.step * 1 + i * 1.4 + f * Math.PI) * L.P * 0.2 : 0), y:L.pipY - L.P * 0.36 - (mv ? Math.max(0, Math.cos(pip.step + i * 1.4 + f * Math.PI)) * L.P * 0.3 : 0), rot:0}; }
+
+/* ---------- fingers ---------- */
+function down(p){
+  var best = null, bd = L.S * 1.15;
+  socks.forEach(function(s){ if (s.mode !== 'rest' && s.mode !== 'fly') return; var d = Math.hypot(s.x + L.S * 0.12 - p.x, s.y - p.y); if (d < bd){ bd = d; best = s; } });
+  if (best && phase === 'match'){ p.o = best; best.finger = p; best.gx = best.x - p.x; best.gy = best.y - p.y; best.mode = 'held'; tone(520, 0.1, {to:760, vol:0.08, type:'triangle'}); return; }
+  for (var i = 0; i < socks.length; i++){ var s = socks[i]; if ((s.mode === 'hang' || s.mode === 'worn') && Math.hypot(s.x - p.x, s.y - p.y) < L.HS * 1.2){ s.jig = 1; tone(pentaFreq(3 + s.kind), 0.3, {vol:0.12, type:'triangle'}); chat(nameOf(s) + '!', 'n' + s.kind, 2); return; } }
+  if (Math.abs(p.x - pip.x) < L.pipLen / 2 && p.y > L.pipY - L.P * 3.6 && p.y < L.pipY + L.P * 0.3){ pip.happy = 1.2; for (var k = 0; k < 4; k++) tone(k % 2 ? 1180 : 1000, 0.07, {vol:0.07, type:'triangle', delay:k * 0.075}); chat(phase === 'match' ? 'Brr! Cold feet!' : 'Hee hee!', 'pip', 4); return; }
+  sparks(p.x, p.y, 5, ['#ffffff', '#fff2a8', '#ffc6e2'], 120); tone(pentaFreq(5 + Math.floor(rnd(0, 6))), 0.3, {vol:0.06});
+}
+function move(p){ var o = p.o; if (o){ o.x = p.x + o.gx; o.y = p.y + o.gy; } }
+function overLine(o){ return o.y - L.S * 0.6 < L.lineY + L.lineH * L.lines + L.HS * 0.2; }
+function up(p, vx, vy, tap){
+  var o = p.o; if (!o) return;
+  p.o = null; o.finger = null; o.mode = 'rest';
+  if (tap){ pickSock(o); return; }
+  if (overLine(o)){ pickSock(o, 0.28); return; }
+  o.mode = 'fly'; o.air = 0; o.vx = vx; o.vy = vy; o.vr = clamp(vx / 160, -9, 9);
+  if (Math.hypot(vx, vy) > 900){ noise(0.4, {f:400, fTo:2200, ft:'bandpass', q:1.2, vol:0.14}); chat('Wheee!', 'whee', 6); }
+}
+
+/* ---------- update ---------- */
+function update(dt){
+  phaseT += dt; busyT = Math.max(0, busyT - dt); wig = Math.max(0, wig - dt);
+  pip.nb -= dt; if (pip.nb < 0){ pip.blink = 0.14; pip.nb = rnd(1.6, 4.4); } pip.blink = Math.max(0, pip.blink - dt); pip.happy = Math.max(0, pip.happy - dt);
+  var speed = L.P * 6;
+  if (pip.mode === 'in'){ pip.step += dt * 9; pip.x = Math.min(L.cx, pip.x + Math.max(speed, (L.cx - pip.x) * 1.6) * dt); if (pip.x >= L.cx - 1){ pip.x = L.cx; pip.mode = 'wait'; } }
+  else if (pip.mode === 'out'){ pip.step += dt * 11; pip.x += speed * 1.6 * dt; if (pip.x > W + L.pipLen){ pip.mode = 'gone'; newRound(); tell('More socks! Can you find the ones that match?'); } }
+  else { pip.x = L.cx; pip.step += dt * (phase === 'party' ? 8 : 1.4); }
+  socks.forEach(function(s){
+    s.jig = Math.max(0, s.jig - dt * 1.3);
+    if (s.mode === 'hop') stepHop(s, dt);
+    else if (s.mode === 'fly'){
+      if (stepFly(s, dt, L.floor, L.S * 0.8, function(v){ if (v > 160) tone(140, 0.12, {to:80, vol:Math.min(0.12, v / 10000), type:'triangle'}); })) s.mode = 'rest';
+      if (s.air > 0.1 && s.vy > -350 && phase === 'match' && busyT <= 0 && overLine(s) && !(lone && lone.mode === 'hop')) pickSock(s, 0.3);
+    }
+    else if (s.mode === 'hang'){ var h = hangSpot(s.slot); s.x = h.x; s.y = h.y; }
+    else if (s.mode === 'worn'){ var f = footSpot(s.foot[0], s.foot[1]); s.x = f.x + L.P * 0.1; s.y = f.y - L.P * 0.4; }
+    // a thrown sock that has settled lies down flat again
+    if (s.mode === 'rest' && !s.finger){ var a = Math.atan2(Math.sin(s.rot - s.tilt), Math.cos(s.rot - s.tilt)); s.rot -= a * Math.min(1, dt * 8); }
+  });
+  if (started && phase === 'match' && idleT > 7.5 && busyT <= 0){ idleT = 0; if (asks++ < 2) ask(); wig = 1.6; }
+}
+
+/* ---------- drawing: a sock ---------- */
+// (0, 0) is the middle, 1 is half its height; the toe points right
+function sockPath(){
+  ctx.beginPath(); ctx.moveTo(-0.52, -0.96); ctx.lineTo(0.2, -0.96); ctx.lineTo(0.2, 0.06);
+  ctx.bezierCurveTo(0.26, 0.26, 0.62, 0.24, 0.8, 0.42); ctx.bezierCurveTo(1.04, 0.66, 0.9, 0.97, 0.56, 0.97); ctx.lineTo(-0.1, 0.97); ctx.bezierCurveTo(-0.5, 0.97, -0.58, 0.68, -0.52, 0.34); ctx.closePath();
+}
+function drawPattern(pat, col){
+  var i, j, x, y;
+  ctx.fillStyle = ctx.strokeStyle = col; ctx.lineJoin = 'miter';
+  if (pat === 'stripes') for (i = 0; i < 6; i++) ctx.fillRect(-0.8, -0.62 + i * 0.3, 2, 0.15);
+  else if (pat === 'zigzags'){ ctx.lineWidth = 0.1; for (i = 0; i < 5; i++){ ctx.beginPath(); for (j = 0; j < 14; j++) ctx.lineTo(-0.7 + j * 0.14, -0.5 + i * 0.34 + (j % 2 ? 0.12 : 0)); ctx.stroke(); } }
+  else if (pat === 'squares'){ for (i = 0; i < 9; i++) for (j = 0; j < 9; j++) if ((i + j) % 2 === 0) ctx.fillRect(-0.56 + i * 0.2, -0.68 + j * 0.2, 0.2, 0.2); }
+  else for (j = 0; j < 6; j++) for (i = 0; i < 5; i++){
+    x = -0.36 + i * 0.36 + (j % 2 ? 0.18 : 0); y = -0.5 + j * 0.29;
+    if (pat === 'dots') circ(x, y, 0.095);
+    else if (pat === 'stars'){ starPath(ctx, x, y, 0.15, 0, 5, 0.5); ctx.fill(); }
+    else heartShape(x, y, 0.135);
+  }
+}
+function heartShape(x, y, r){ ctx.beginPath(); ctx.moveTo(x, y + r); ctx.bezierCurveTo(x - r * 1.7, y - r * 0.2, x - r * 0.9, y - r * 1.3, x, y - r * 0.45); ctx.bezierCurveTo(x + r * 0.9, y - r * 1.3, x + r * 1.7, y - r * 0.2, x, y + r); ctx.fill(); }
+function drawSock(s, size, awake){
+  var c = COLORS[s.col], rot = s.rot, py = 0;
+  if (s.mode === 'hang'){ rot = Math.sin(t * 1.7 + s.x * 0.02) * 0.07 + Math.sin(s.jig * 18) * 0.22 * s.jig; py = -0.98; }
+  else if (s.mode === 'show') rot = Math.sin(s.jig * 20) * 0.25 * s.jig;
+  else if (s.jig > 0) rot += Math.sin(s.jig * 16) * 0.12 * s.jig;
+  ctx.save(); ctx.translate(s.x, s.y + py * size); ctx.rotate(rot); ctx.scale(size, size); ctx.translate(0, -py);
+  ctx.save(); ctx.translate(0.03, 0.07); ctx.fillStyle = 'rgba(45,36,64,.14)'; sockPath(); ctx.fill(); ctx.restore();
+  ctx.fillStyle = c.c; sockPath(); ctx.fill();
+  ctx.save(); sockPath(); ctx.clip(); drawPattern(s.pat, c.p);
+  ctx.fillStyle = c.d; ell(-0.52, 0.86, 0.32, 0.36); ell(0.98, 0.78, 0.3, 0.42);
+  ctx.restore();
+  ctx.strokeStyle = c.d; ctx.lineWidth = 0.055; ctx.lineJoin = 'round'; sockPath(); ctx.stroke();
+  ctx.fillStyle = c.d; rr(-0.58, -1.0, 0.84, 0.27, 0.1); ctx.fill(); ctx.fillStyle = c.c; rr(-0.54, -0.96, 0.76, 0.19, 0.07); ctx.fill();
+  // eyes: open once it has found its pair
+  for (var i = -1; i <= 1; i += 2){
+    var x = -0.16 + i * 0.16, y = -0.4;
+    ctx.fillStyle = c.d; circ(x, y, 0.17); ctx.fillStyle = '#ffffff'; circ(x, y, 0.135);
+    if (awake){ ctx.fillStyle = ink; circ(x + 0.02, y + 0.02, 0.085); ctx.fillStyle = '#fff'; circ(x + 0.05, y - 0.02, 0.03); }
+    else { ctx.strokeStyle = ink; ctx.lineWidth = 0.045; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(x, y - 0.03, 0.08, 0.4, Math.PI - 0.4); ctx.stroke(); }
+  }
+  if (awake){ ctx.fillStyle = c.d; circ(-0.16, -0.2, 0.135); ctx.fillStyle = '#ffffff'; circ(-0.16, -0.2, 0.105); ctx.strokeStyle = ink; ctx.lineWidth = 0.045; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(-0.16, -0.25, 0.08, 0.3, Math.PI - 0.3); ctx.stroke(); }
+  ctx.restore();
+}
+function drawPeg(x, y, s, a){
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y); ctx.scale(s, s);
+  ctx.fillStyle = '#c98a4b'; rr(-0.13, -0.26, 0.26, 0.62, 0.08); ctx.fill(); ctx.fillStyle = '#f0c088'; rr(-0.13, -0.26, 0.11, 0.62, 0.06); ctx.fill(); ctx.fillStyle = '#9aa2b5'; ctx.fillRect(-0.15, 0, 0.3, 0.07);
+  ctx.restore();
+}
+
+/* ---------- drawing: garden, line, Pip ---------- */
+function drawScene(){
+  var g = ctx.createLinearGradient(0, 0, 0, L.pipY), i, m = Math.min(W, H); g.addColorStop(0, '#a6dcfb'); g.addColorStop(1, '#eaf8ff'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(255,255,255,.9)';
+  for (i = 0; i < 4; i++){ var s = m * (0.03 + hash(i, 4) * 0.025), x = ((hash(i, 1) + t * (0.004 + i * 0.001)) % 1.3 - 0.15) * W, y = L.top + (L.pipY - L.top) * (0.1 + hash(i, 7) * 0.6); circ(x, y, s); circ(x + s, y + s * 0.2, s * 0.8); circ(x - s, y + s * 0.25, s * 0.7); rr(x - s * 1.6, y + s * 0.2, s * 3.3, s * 0.8, s * 0.4); ctx.fill(); }
+  var gy = L.pipY - L.P * 1.6;
+  ctx.fillStyle = '#7ccf74'; for (i = 0; i < 15; i++) circ((i / 14) * W, gy + L.P * 0.4, L.P * (1.2 + hash(i, 9) * 0.9));   // hedge
+  ctx.fillStyle = '#5fbb5c'; for (i = 0; i < 22; i++){ circ(hash(i, 41) * W, gy + hash(i, 43) * L.P, L.P * 0.12); }
+  ctx.fillStyle = '#a5e08c'; ctx.fillRect(0, gy + L.P * 0.9, W, H);
+  ctx.fillStyle = '#93d57c'; for (i = 0; i < 24; i++) ell(hash(i, 51) * W, L.pipY + hash(i, 53) * (H - L.pipY), m * 0.03, m * 0.007);
+  // posts and lines
+  var x0 = L.cx - L.lineW / 2, x1 = L.cx + L.lineW / 2, pw = Math.max(7, L.HS * 0.2);
+  ctx.fillStyle = '#b97a3e'; rr(x0 - pw, L.lineY - L.HS * 0.3, pw, L.pipY - L.P * 0.5 - L.lineY, pw * 0.4); ctx.fill(); rr(x1, L.lineY - L.HS * 0.3, pw, L.pipY - L.P * 0.5 - L.lineY, pw * 0.4); ctx.fill();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(2.5, L.HS * 0.06); ctx.lineCap = 'round';
+  for (var r = 0; r < L.lines; r++){ ctx.beginPath(); for (i = 0; i <= 24; i++){ var lx = lerp(x0, x1, i / 24); ctx.lineTo(lx, lineAt(lx, r)); } ctx.stroke(); }
+}
+function drawLineHelp(){
+  // empty pegs, and a dashed sock shape beside the one that is waiting for its pair
+  for (var i = 0; i < N * 2; i++){ var h = hangSpot(i), full = socks.some(function(s){ return s.slot === i && s.mode === 'hang'; }); if (!full && phase !== 'dress' && phase !== 'party') drawPeg(h.x - L.HS * 0.14, h.line, L.HS, 0.9); }
+  if (lone && lone.mode === 'hang' && phase === 'match'){
+    var q = hangSpot(lone.slot + 1);
+    ctx.save(); ctx.translate(q.x, q.y); ctx.scale(L.HS, L.HS); ctx.fillStyle = 'rgba(255,255,255,' + (0.4 + 0.25 * Math.sin(t * 4)) + ')'; sockPath(); ctx.fill(); ctx.strokeStyle = COLORS[lone.col].c; ctx.lineWidth = 0.07; ctx.setLineDash([0.16, 0.13]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = COLORS[lone.col].d; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.scale(0.01, 0.01); ctx.font = '700 80px Fredoka, "Arial Rounded MT Bold", system-ui, sans-serif'; ctx.fillText('?', -12, -8); ctx.restore();
+  }
+}
+function drawMat(){
+  var m = L.mat, r = Math.min(m.h * 0.16, 34);
+  ctx.fillStyle = 'rgba(40,90,40,.18)'; rr(m.x, m.y + 6, m.w, m.h, r); ctx.fill();
+  ctx.fillStyle = '#fff4dc'; rr(m.x, m.y, m.w, m.h, r); ctx.fill();
+  ctx.save(); ctx.clip(); ctx.fillStyle = 'rgba(255,170,120,.2)'; var q = Math.max(26, L.S * 0.55), i; for (i = 0; i * q < m.w; i += 2) ctx.fillRect(m.x + i * q, m.y, q, m.h); for (i = 0; i * q < m.h; i += 2) ctx.fillRect(m.x, m.y + i * q, m.w, q); ctx.restore();
+  ctx.strokeStyle = '#ffb38a'; ctx.lineWidth = 4; rr(m.x + 2, m.y + 2, m.w - 4, m.h - 4, r); ctx.stroke();
+}
+function drawPip(){
+  if (pip.mode === 'gone') return;
+  var P = L.P, i, f, cold = pip.worn === 0 && pip.mode === 'wait' && pip.happy <= 0, sh = cold ? Math.sin(t * 38) * P * 0.03 : 0;
+  ctx.fillStyle = 'rgba(40,90,40,.2)'; ell(pip.x, L.pipY + P * 0.02, L.pipLen * 0.48, P * 0.2);
+  function leg(i, f){
+    var s = pipSeg(i), q = footSpot(i, f), worn = i < pip.worn;
+    ctx.strokeStyle = f ? '#1f8f86' : '#187a72'; ctx.lineWidth = P * 0.24; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(s.x + (f ? 0.5 : -0.45) * P + sh, s.y + P * 0.5); ctx.lineTo(q.x - P * 0.1, q.y - P * 0.05); ctx.stroke();
+    if (!worn){ ctx.fillStyle = f ? '#ffb7a8' : '#f39d8d'; ell(q.x + P * 0.12 + sh, q.y + P * 0.2, P * 0.36, P * 0.19); ctx.fillStyle = f ? '#ffd0c5' : '#ffb7a8'; for (var k = 0; k < 3; k++) circ(q.x + P * (0.36 + k * 0.08) + sh, q.y + P * (0.09 + k * 0.08), P * 0.07); }
+    else socks.forEach(function(k){ if (k.mode === 'worn' && k.foot[0] === i && k.foot[1] === f) drawSock(k, P * 0.76, true); });
+  }
+  for (i = N - 1; i >= 0; i--) leg(i, 0);
+  for (i = N - 1; i >= 0; i--){ var s = pipSeg(i); ctx.fillStyle = i % 2 ? '#2fb8ab' : '#46cfc1'; ell(s.x + sh, s.y, P * 1.24, P * 1.05); ctx.fillStyle = 'rgba(255,255,255,.35)'; ell(s.x + sh - P * 0.2, s.y - P * 0.52, P * 0.4, P * 0.2, -0.3); ctx.fillStyle = i % 2 ? '#ffd86b' : '#ffe79a'; ell(s.x + sh, s.y + P * 0.52, P * 0.6, P * 0.3); }
+  for (i = N - 1; i >= 0; i--) leg(i, 1);
+  // head
+  var h0 = pipSeg(0), hx = h0.x + P * 1.55 + sh, hy = h0.y - P * 0.62, tx = 0.4, ty = -0.3; ptrs.forEach(function(p){ var d = Math.hypot(p.x - hx, p.y - hy) || 1; tx = (p.x - hx) / d; ty = (p.y - hy) / d; });
+  ctx.strokeStyle = '#1f8f86'; ctx.lineWidth = P * 0.13; for (f = -1; f <= 1; f += 2){ var ax = hx + f * P * 0.75 + Math.sin(t * 3 + f) * P * 0.12, ay = hy - P * 1.75; ctx.beginPath(); ctx.moveTo(hx + f * P * 0.35, hy - P * 0.8); ctx.quadraticCurveTo(hx + f * P * 0.4, hy - P * 1.5, ax, ay); ctx.stroke(); ctx.fillStyle = '#ffd43b'; circ(ax, ay, P * 0.2); }
+  ctx.fillStyle = '#46cfc1'; circ(hx, hy, P * 1.22); ctx.fillStyle = 'rgba(255,255,255,.35)'; ell(hx - P * 0.4, hy - P * 0.72, P * 0.4, P * 0.2, -0.5);
+  for (f = -1; f <= 1; f += 2){
+    var ex = hx + P * 0.12 + f * P * 0.42, ey = hy - P * 0.16;
+    if (pip.blink > 0 || (phase === 'party' && Math.sin(t * 3) > 0.4)){ ctx.strokeStyle = ink; ctx.lineWidth = P * 0.1; ctx.beginPath(); ctx.arc(ex, ey + P * 0.1, P * 0.2, Math.PI + 0.3, -0.3); ctx.stroke(); }
+    else { ctx.fillStyle = '#fff'; circ(ex, ey, P * 0.33); ctx.fillStyle = ink; circ(ex + tx * P * 0.1, ey + ty * P * 0.1, P * 0.2); ctx.fillStyle = '#fff'; circ(ex + tx * P * 0.1 + P * 0.07, ey + ty * P * 0.1 - P * 0.08, P * 0.07); }
+    ctx.fillStyle = 'rgba(255,120,150,.55)'; ell(hx + P * 0.12 + f * P * 0.78, hy + P * 0.34, P * 0.2, P * 0.13);
+  }
+  if (pip.happy > 0 || pip.worn){ ctx.fillStyle = '#8c2348'; ctx.beginPath(); ctx.arc(hx + P * 0.12, hy + P * 0.38, P * 0.32, 0, Math.PI); ctx.fill(); ctx.fillStyle = '#ff8fa8'; ell(hx + P * 0.12, hy + P * 0.6, P * 0.16, P * 0.08); }
+  else if (cold){ ctx.strokeStyle = ink; ctx.lineWidth = P * 0.09; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); for (i = 0; i <= 6; i++) ctx.lineTo(hx + P * (-0.16 + i * 0.095), hy + P * (i % 2 ? 0.52 : 0.42)); ctx.stroke(); }
+  else { ctx.strokeStyle = ink; ctx.lineWidth = P * 0.09; ctx.beginPath(); ctx.arc(hx + P * 0.12, hy + P * 0.32, P * 0.22, 0.3, Math.PI - 0.3); ctx.stroke(); }
+}
+function drawHearts(){ parts.forEach(function(p){ if (p.kind === 'heart'){ ctx.globalAlpha = clamp(p.life / p.max * 1.5, 0, 1); ctx.fillStyle = p.col; heartShape(p.x, p.y, p.size); ctx.globalAlpha = 1; } }); }
+function render(){
+  drawScene(); drawPip(); drawLineHelp();
+  var hint = wig > 0 && phase === 'match';
+  socks.forEach(function(s){ if (s.mode === 'hang'){ drawSock(s, L.HS, s !== lone); drawPeg(s.x - L.HS * 0.14, hangSpot(s.slot).line, L.HS, 1); } });
+  drawMat();
+  socks.forEach(function(s){
+    if (s.mode !== 'rest' || s.finger) return;
+    // a gentle wiggle shows where to look; the right one glows after two wrong tries
+    if (hint && lone && wrongs >= 2 && s.kind === lone.kind){ ctx.fillStyle = 'rgba(255,225,90,' + (0.5 + 0.3 * Math.sin(t * 8)) + ')'; circ(s.x + L.S * 0.12, s.y, L.S * 1.12); }
+    var y = s.y; if (hint && (!lone || s.kind === lone.kind || wrongs < 2)) s.y -= Math.abs(Math.sin(t * 7 + s.spot)) * L.S * 0.14;
+    drawSock(s, L.S * 0.92, false); s.y = y;
+  });
+  socks.forEach(function(s){ if (s.mode === 'hop' || s.mode === 'fly' || s.mode === 'show'){ var k = s.mode === 'fly' ? L.S * 0.92 : s.mode === 'show' ? L.HS : phase === 'dress' ? lerp(L.HS, L.P * 0.76, s.hop ? s.hop.k : 1) : s.y < L.lineY + L.lineH * L.lines ? L.HS : L.S * 0.92; s.size = s.size ? s.size + (k - s.size) * 0.2 : k; drawSock(s, s.size, s.mode !== 'fly'); } else s.size = 0; });
+  drawParts0(); drawHearts();
+  socks.forEach(function(s){ if (s.finger) drawSock(s, L.S * 1.02, true); });
+}
+function drawParts0(){ var keep = parts; parts = keep.filter(function(p){ return p.kind !== 'heart'; }); drawParts(); parts = keep; }
+
+/* ---------- fingers (every finger can hold its own thing) ---------- */
+// The game gives down(p), move(p) and up(p, vx, vy, tap); this part keeps track of how fast each finger moves.
+var ptrs = new Map();
+cv.addEventListener('pointerdown', function(e){
+  if (e.cancelable) e.preventDefault();
+  if (e.button) return;
+  initAudio(); wake();
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  var p = {id:e.pointerId, x:e.clientX, y:e.clientY, x0:e.clientX, y0:e.clientY, t0:performance.now(), far:0, hist:[[performance.now(), e.clientX, e.clientY]], o:null};
+  ptrs.set(p.id, p);
+  idleT = 0;
+  down(p);
+}, {passive:false});
+cv.addEventListener('pointermove', function(e){
+  var p = ptrs.get(e.pointerId);
+  if (!p) return;
+  idleT = 0;
+  // every in-between point counts, so fast strokes stay smooth
+  var list = move.length > 1 && e.getCoalescedEvents ? e.getCoalescedEvents() : null;
+  if (!list || !list.length) list = [e];
+  for (var i = 0; i < list.length; i++){
+    var x0 = p.x, y0 = p.y;
+    p.x = list[i].clientX; p.y = list[i].clientY;
+    p.far = Math.max(p.far, Math.hypot(p.x - p.x0, p.y - p.y0));
+    move(p, x0, y0);
+  }
+  var now = performance.now();
+  p.hist.push([now, p.x, p.y]);
+  while (p.hist.length > 2 && now - p.hist[0][0] > 90) p.hist.shift();
+}, {passive:true});
+function endPointer(e){
+  var p = ptrs.get(e.pointerId);
+  if (!p) return;
+  ptrs.delete(e.pointerId);
+  // phones only let the voice start once a finger has been lifted
+  if (!started){ started = true; initAudio(); intro(); }
+  letGo(p, e.type === 'pointerup');
+}
+function letGo(p, clean){
+  var now = performance.now(), h = p.hist[0], dt = Math.max(0.016, (now - h[0]) / 1000);
+  var vx = (p.x - h[1]) / dt, vy = (p.y - h[2]) / dt, sp = Math.hypot(vx, vy), lim = 4200;
+  if (sp > lim){ vx *= lim / sp; vy *= lim / sp; }
+  if (now - p.hist[p.hist.length - 1][0] > 120) vx = vy = 0; // held still before letting go
+  up(p, vx, vy, clean && p.far < 12 && now - p.t0 < 500);
+}
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+cv.addEventListener('lostpointercapture', endPointer);
+cv.addEventListener('touchstart', function(e){ if (e.cancelable) e.preventDefault(); }, {passive:false});
+document.addEventListener('touchmove', function(e){ if (e.cancelable) e.preventDefault(); }, {passive:false});
+document.addEventListener('contextmenu', function(e){ if (e.cancelable) e.preventDefault(); }, {passive:false});
+document.addEventListener('visibilitychange', function(){
+  if (document.visibilityState === 'visible'){ if (AC && AC.resume) AC.resume(); wake(); last = performance.now(); }
+  else { if (AC && AC.suspend) AC.suspend(); hush(); }
+});
+window.addEventListener('blur', dropAll);
+function dropAll(){ ptrs.forEach(function(p){ letGo(p, false); }); ptrs.clear(); }
+
+/* ---------- top bar ---------- */
+var soundBtn = document.getElementById('soundBtn'), fsBtn = document.getElementById('fsBtn');
+function setSound(on){
+  settings.sound = on; save();
+  if (AC) master.gain.setTargetAtTime(on ? 0.9 : 0, AC.currentTime, 0.05);
+  soundBtn.setAttribute('aria-pressed', String(on));
+  soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+  if (!on) hush();
+}
+setSound(settings.sound);
+soundBtn.addEventListener('click', function(){ initAudio(); wake(); setSound(!settings.sound); if (settings.sound){ chime(pentaFreq(4)); say('Sound on!'); } });
+// ---------- Full screen ----------
+var fsOk = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+if (!fsOk) fsBtn.hidden = true;
+fsBtn.addEventListener('click', function(){
+  initAudio(); wake();
+  var el = document.documentElement;
+  try {
+    if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else if (el.requestFullscreen) el.requestFullscreen().catch(function(){});
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+  } catch (e) {}
+});
+['fullscreenchange', 'webkitfullscreenchange'].forEach(function(ev){
+  document.addEventListener(ev, function(){
+    var on = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+    setTimeout(resize, 120);
+  });
+});
+
+/* ---------- layout changes ---------- */
+function resize(){
+  dropAll();
+  W = window.innerWidth || 800; H = window.innerHeight || 600;
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  try {
+    var cs = getComputedStyle(saEl);
+    SAFE.l = parseFloat(cs.paddingLeft) || 0; SAFE.r = parseFloat(cs.paddingRight) || 0;
+    SAFE.t = parseFloat(cs.paddingTop) || 0; SAFE.b = parseFloat(cs.paddingBottom) || 0;
+  } catch (e) {}
+  // keep the game clear of the top bar
+  var bar = document.querySelector('.top');
+  if (bar){ var bb = bar.getBoundingClientRect().bottom; if (bb > 0) SAFE.t = Math.max(SAFE.t, bb); }
+  G = clamp(H * 2.6, 1400, 2800);
+  layout();
+}
+
+/* ---------- loop ---------- */
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', function(){ setTimeout(resize, 200); });
+resize();
+function step(dt){
+  t += dt; idleT += dt;
+  musicTick();
+  runTimers();
+  update(dt);
+  stepParts(dt);
+}
+function frame(now){
+  var dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+  if (dt > 0) step(dt);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// exposed for automated checks only
+window.__socks = {get phase(){ return phase; }, get L(){ return L; }, get socks(){ return socks; }, get lone(){ return lone; }, get round(){ return round; }, get N(){ return N; }, step:step, render:render};
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>

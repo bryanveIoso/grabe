@@ -1,0 +1,38 @@
+{
+  "name": "Sock Match",
+  "short_name": "Sock Match",
+  "description": "Match the socks by color and pattern, hang them up and warm Pip's feet.",
+  "id": "/socks/",
+  "start_url": "/socks/",
+  "scope": "/socks/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#d9f0ff",
+  "theme_color": "#d9f0ff",
+  "icons": [
+    {
+      "src": "/socks/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/socks/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/socks/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/socks/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
