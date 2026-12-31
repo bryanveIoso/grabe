@@ -1,0 +1,38 @@
+{
+  "name": "Five Senses",
+  "short_name": "Five Senses",
+  "description": "Ding ding! Which part hears the bell? Give each thing to the eyes, ears, nose, tongue or hand and watch the funny reaction.",
+  "id": "/senses/",
+  "start_url": "/senses/",
+  "scope": "/senses/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#cfeeff",
+  "theme_color": "#cfeeff",
+  "icons": [
+    {
+      "src": "/senses/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/senses/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/senses/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/senses/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
