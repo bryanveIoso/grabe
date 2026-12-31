@@ -1,0 +1,38 @@
+{
+  "name": "Little Vet",
+  "short_name": "Little Vet",
+  "description": "Hear the heart go thump thump, cover the boo-boo, then a cuddle and a star sticker. A friendly first checkup.",
+  "id": "/vet/",
+  "start_url": "/vet/",
+  "scope": "/vet/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#d5f3ea",
+  "theme_color": "#d5f3ea",
+  "icons": [
+    {
+      "src": "/vet/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/vet/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/vet/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/vet/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,1125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- no-zoom: stops pinch, double-tap and ctrl/wheel zoom, iOS Safari included. Keep this block in every game page. -->
+<style>html{touch-action:pan-x pan-y}</style>
+<script>
+(function(){
+  function stop(e){ if (e.cancelable) e.preventDefault(); }
+  ['gesturestart','gesturechange','gestureend','dblclick'].forEach(function(t){ document.addEventListener(t, stop, {passive:false}); });
+  document.addEventListener('touchmove', function(e){ if (e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) stop(e); }, {passive:false});
+  document.addEventListener('wheel', function(e){ if (e.ctrlKey) stop(e); }, {passive:false});
+  document.addEventListener('keydown', function(e){ if ((e.ctrlKey || e.metaKey) && /^[=+\-_0]$/.test(e.key)) stop(e); });
+})();
+</script>
+<title>Little Vet · Give the pets a gentle checkup</title>
+<meta name="description" content="A gentle vet game for little ones: listen to the puppy's heart, look in the kitten's ear, take a temperature, put a bandage on a boo-boo and finish with a cuddle. The voice says what every tool is for.">
+<meta name="theme-color" content="#d5f3ea">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%232bb39a'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%23177565'%3EV%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/vet/apple-touch-icon.png">
+<link rel="manifest" href="/vet/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Little Vet">
+<meta name="application-name" content="Little Vet">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/vet/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/vet/">
+<meta property="og:title" content="Little Vet · Give the pets a gentle checkup">
+<meta property="og:description" content="Hear the heart go thump thump, cover the boo-boo, then a cuddle and a star sticker. A friendly first checkup.">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&family=Noto+Color+Emoji&display=swap">
+<style>
+/* A pet sits on the exam table and needs a checkup. The voice asks for one tool at a time: the
+   stethoscope listens to the heart, the thermometer feels how warm, the little light looks in the
+   ear, the bandage covers the boo-boo, the ruler shows how tall. The tools lie on the floor in front:
+   tap one, drag it, or throw it to the pet. A tool that isn't needed yet says what it is for and hops
+   back. Then a cuddle, a sticker, and the next pet walks in. Nothing hurts and nothing can go wrong. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --bg: #d5f3ea;
+  --rim: #2bb39a;
+  --rim-dark: #177565;
+  --floor: #f3d9b1;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+html {
+  box-sizing: border-box;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--floor);
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  position: relative;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+
+/* The clinic behind everything: wall, window, shelf, poster */
+.scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: linear-gradient(#ffd9c4, #ffeede 60%); }
+.scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 6px;
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 0;
+}
+
+/* Top bar (same as the other games) */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+
+.scene { background: linear-gradient(#bfeadd, #e6f9f2 60%); }
+.cloud { animation: drift 46s linear infinite; }
+@keyframes drift { from { transform: translateX(-60px); } to { transform: translateX(80px); } }
+/* One paw print per part of the checkup */
+.found { display: flex; gap: 6px; }
+.found b {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  background: #fff; box-shadow: inset 0 0 0 2.5px color-mix(in srgb, var(--rim) 55%, transparent);
+  color: #dfe9e6;
+}
+.found b svg { width: 62%; height: 62%; }
+.found b.got { background: #fff7c2; color: #ff9f1a; box-shadow: inset 0 0 0 2.5px #ffc94d; animation: got .5s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes got { from { transform: scale(.3); } }
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+@media (max-width: 760px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+  .found { gap: 3px; }
+  .found b { width: 28px; height: 28px; font-size: 16px; }
+  .hint { padding-left: 8px; }
+  .hint > i { display: none; }
+}
+[hidden] { display: none !important; }
+
+
+/* Speech bubble: the tool the pet needs now */
+.ask {
+  position: relative; justify-self: center; max-width: 100%;
+  display: flex; align-items: center; gap: .25em; padding: .14em .5em .16em .3em; border: 0; border-radius: .6em;
+  background: #fff; color: var(--rim-dark); cursor: pointer; text-align: left;
+  box-shadow: 0 5px 0 rgba(45, 36, 64, .14);
+  font: 700 clamp(30px, 7.4vmin, 72px)/1 var(--font-display);
+}
+.ask::after { content: ""; position: absolute; left: calc(50% - .2em); bottom: -.15em; width: .4em; height: .4em; background: #fff; border-radius: .08em; transform: rotate(45deg); }
+.ask.in { animation: got .5s cubic-bezier(.3, 1.6, .5, 1) both; }
+.ask .pic { display: block; width: 1.35em; height: 1.35em; flex: none; position: relative; z-index: 1; }
+.ask .pic svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ask .pic + .pic { margin-left: -.08em; }
+.ask b { position: relative; z-index: 1; white-space: nowrap; }
+.ask b.q { color: #d8c9d2; }
+.ask .glow { display: none; }
+.ask b.bump { display: inline-block; animation: got .45s cubic-bezier(.3, 1.6, .5, 1); }
+
+
+/* The room where the pet sits and the tools land */
+.field { position: relative; min-height: 0; touch-action: none; }
+.table { position: absolute; pointer-events: none; }
+.table svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+.pet { position: absolute; left: 0; top: 0; cursor: pointer; touch-action: none; }
+.pet > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.pet.walk { transition: transform .8s cubic-bezier(.5, 0, .3, 1); }
+.pet.walk .all { animation: hop .4s ease-in-out infinite !important; }
+.pet .all { transform-box: fill-box; transform-origin: 50% 100%; animation: breathe 3s ease-in-out infinite; }
+.pet.glad .all { animation: hop .6s ease-in-out infinite; }
+.pet.boop .all { animation: boop .45s cubic-bezier(.3, 1.7, .5, 1); }
+.pet.near .ring circle { stroke: #ff9f1a; fill: #fff6a8; fill-opacity: .95; }
+@keyframes breathe { 50% { transform: scale(1.012, .99); } }
+@keyframes boop { 30% { transform: scale(1.06, .9); } 65% { transform: scale(.96, 1.05); } }
+@keyframes hop { 0%, 100% { transform: translateY(0) scale(1, 1); } 15% { transform: translateY(0) scale(1.03, .96); } 50% { transform: translateY(-3.5%) scale(.98, 1.03); } }
+.pop { transform-box: fill-box; transform-origin: 50% 50%; animation: got .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+.ring > g { transform-box: fill-box; transform-origin: 50% 50%; animation: spot 1.5s ease-in-out infinite; }
+@keyframes spot { 50% { transform: scale(1.14); } }
+.beat { transform-box: fill-box; transform-origin: 50% 60%; animation: beat .9s ease-in-out infinite; }
+@keyframes beat { 0%, 60%, 100% { transform: scale(1); } 14% { transform: scale(1.28); } 28% { transform: scale(1.02); } 40% { transform: scale(1.2); } }
+.wave { transform-box: fill-box; transform-origin: 50% 50%; animation: wave .9s ease-out infinite; }
+@keyframes wave { from { transform: scale(.7); opacity: .8; } to { transform: scale(1.7); opacity: 0; } }
+.rise { transform-box: fill-box; transform-origin: 50% 100%; animation: rise 2s ease-out both; }
+@keyframes rise { from { transform: scaleY(.08); } }
+.grow { transform-box: fill-box; transform-origin: 50% 100%; animation: grow 1.4s cubic-bezier(.3, 1.2, .5, 1) both; }
+@keyframes grow { from { transform: scaleY(0); } }
+.after { animation: after .3s ease-out 1.4s both; }
+@keyframes after { from { opacity: 0; } }
+.twinkle { transform-box: fill-box; transform-origin: 50% 50%; animation: twinkle .7s ease-in-out infinite alternate; }
+.twinkle.b { animation-delay: -.35s; }
+@keyframes twinkle { from { transform: scale(.4) rotate(0); opacity: .4; } to { transform: scale(1.1) rotate(20deg); opacity: 1; } }
+.throb { transform-box: fill-box; transform-origin: 50% 50%; animation: spot 1.1s ease-in-out infinite; }
+.patpat { animation: patpat .9s ease-in-out infinite; }
+@keyframes patpat { 50% { transform: translateY(-16px) rotate(-8deg); } }
+
+/* A tool to toss. Its spot and spin are set from the script. */
+.piece {
+  position: absolute; left: 0; top: 0; width: var(--d); height: var(--d);
+  touch-action: none; cursor: grab; will-change: transform; z-index: 4;
+}
+.piece > svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.piece.drag { cursor: grabbing; z-index: 8; }
+.piece .glow { opacity: 0; transition: opacity .2s; }
+.piece.hint .glow { opacity: 1; }
+.piece.hint > svg { animation: wig .7s ease infinite; }
+.piece.in { transition: transform .24s cubic-bezier(.5, 0, .7, .4), opacity .24s ease-in; opacity: 0; }
+.piece.bye { transition: transform .5s ease-in, opacity .5s ease-in; opacity: 0; pointer-events: none; }
+@keyframes wig { 25% { transform: rotate(-14deg) scale(1.1); } 60% { transform: rotate(12deg) scale(1.08); } }
+
+/* Hearts that float up from a cuddle */
+.love { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; pointer-events: none; z-index: 6; animation: love 1.3s ease-out both; }
+.love svg { display: block; width: 100%; height: 100%; }
+@keyframes love { 0% { transform: scale(.2); } 25% { transform: translate(var(--x), -26px) scale(1.15); opacity: 1; } 100% { transform: translate(calc(var(--x) * 2), -130px) scale(.8); opacity: 0; } }
+
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cloud, .pet .all, .piece.hint > svg, .beat, .wave, .twinkle, .throb, .ring > g, .patpat { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="scene" aria-hidden="true">
+  <svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice">
+    <g stroke="#2d2440" stroke-width="4" stroke-linejoin="round">
+      <rect x="90" y="70" width="190" height="160" rx="16" fill="#9fdcff"/>
+      <g class="cloud"><path d="M130 150c-14 0-15-20-1-22 2-14 22-17 28-6 7-13 29-10 31 5 14 0 16 21 2 23z" fill="#fff" stroke-width="3"/></g>
+      <path d="M185 70v160M90 150h190" fill="none" stroke-width="7" stroke="#fff"/>
+      <rect x="90" y="70" width="190" height="160" rx="16" fill="none" stroke-width="6"/>
+      <path d="M72 70q46 50 30 160h-30z" fill="#ffc94d"/>
+      <path d="M298 70q-46 50-30 160h30z" fill="#ffc94d"/>
+      <rect x="690" y="170" width="220" height="16" rx="6" fill="#d49a63"/>
+      <g fill="#fff"><path d="M712 118h44v46q0 6-6 6h-32q-6 0-6-6z" fill="#dff4ff"/><rect x="708" y="106" width="52" height="14" rx="5" fill="#ff8fab"/></g>
+      <g stroke-width="3" fill="#fff"><circle cx="725" cy="152" r="9"/><circle cx="742" cy="154" r="9"/><circle cx="733" cy="140" r="9"/></g>
+      <path d="M778 118h44v46q0 6-6 6h-32q-6 0-6-6z" fill="#dff4ff"/><rect x="774" y="106" width="52" height="14" rx="5" fill="#7c8cff"/>
+      <g stroke-width="3" fill="#e8b36a"><path d="M788 158l20-12M790 140l20 14" stroke-width="13" stroke-linecap="round"/><path d="M788 158l20-12M790 140l20 14" stroke="#e8b36a" stroke-width="7" stroke-linecap="round"/></g>
+      <path d="M846 142h40l-6 28h-28z" fill="#ff9f6b"/><path d="M866 142c-4-20-18-24-28-20 2 14 14 20 28 20zM866 142c0-22 12-34 26-32 0 18-10 30-26 32z" fill="#7ed957"/>
+      <rect x="452" y="56" width="124" height="112" rx="10" fill="#fff"/>
+      <g fill="#2bb39a" stroke="none"><ellipse cx="514" cy="128" rx="24" ry="19"/><ellipse cx="484" cy="104" rx="10" ry="13" transform="rotate(-24 484 104)"/><ellipse cx="504" cy="90" rx="10" ry="14"/><ellipse cx="526" cy="90" rx="10" ry="14"/><ellipse cx="546" cy="104" rx="10" ry="13" transform="rotate(24 546 104)"/></g>
+    </g>
+    <path d="M-20 440H1020V620H-20z" fill="#f3d9b1"/>
+    <path d="M-20 440H1020v10H-20z" fill="#dfbd8c"/>
+    <g stroke="#e6c798" stroke-width="4" fill="none"><path d="M-20 505H1020M-20 570H1020M120 450L40 620M320 450L280 620M500 450V620M680 450l40 170M880 450l80 170"/></g>
+  </svg>
+</div>
+
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">♥</i><span class="say" id="hintText">Checkup time</span><span class="found" id="found" aria-label="Parts of the checkup done"></span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  
+  </header>
+  <button class="ask" id="ask" type="button" aria-label="Say it again"><span class="pic" id="pic"></span><b id="word">Heart</b></button>
+  <main class="field" id="field" aria-live="polite"><div class="table" id="table" aria-hidden="true"></div></main>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+  'use strict';
+
+  const INK = '#2d2440';
+  const s = (w, more = '') => `stroke="${INK}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"${more}`;
+  // A line with an ink edge: draw it thick in ink, then thinner in colour
+  const tube = (d, col, w, edge = 7) => `<path d="${d}" fill="none" ${s(w + edge)}/><path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const HEART = 'M0 34C-24 16-36 2-36-12-36-25-27-33-17-33-9-33-3-29 0-22 3-29 9-33 17-33 27-33 36-25 36-12 36 2 24 16 0 34z';
+  const heart = (k, col = '#ff5a7a') => `<g transform="scale(${k})"><path d="${HEART}" fill="${col}" ${s(5 / k)}/><path d="M-26-12q0-12 11-13" fill="none" stroke="#fff" stroke-width="${5 / k}" stroke-linecap="round" opacity=".7"/></g>`;
+  const PAW = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><ellipse cx="12" cy="16" rx="5.6" ry="4.6"/><ellipse cx="4.800" cy="10.500" rx="2.300" ry="3"/><ellipse cx="9.300" cy="6.500" rx="2.300" ry="3.200"/><ellipse cx="14.700" cy="6.500" rx="2.300" ry="3.200"/><ellipse cx="19.200" cy="10.500" rx="2.300" ry="3"/></svg>';
+
+  // ---------- The tools ----------
+  // Each is drawn in a 100 x 100 box around (0, 0).
+  const strip = `<rect x="-42" y="-15" width="84" height="30" rx="15" fill="#ffd2a3" ${s(4.5)}/><rect x="-16" y="-15" width="32" height="30" fill="#fff3e2" ${s(3.5)}/><g transform="translate(0 1) scale(.27)"><path d="${HEART}" fill="#ff5a7a"/></g><g fill="#dc9d66"><circle cx="-30" cy="-5" r="2.200"/><circle cx="-30" cy="5" r="2.200"/><circle cx="-23" cy="0" r="2.200"/><circle cx="30" cy="-5" r="2.200"/><circle cx="30" cy="5" r="2.200"/><circle cx="23" cy="0" r="2.200"/></g>`;
+  const thermo = grow => `<rect x="-9" y="-40" width="18" height="62" rx="9" fill="#fff" ${s(4.5)}/><circle cy="26" r="15" fill="#ff5a5f" ${s(4.5)}/><rect class="${grow}" x="-4" y="-22" width="8" height="42" rx="4" fill="#ff5a5f"/><circle cx="-4" cy="22" r="4" fill="#fff" opacity=".7"/><path d="M9-28h7M9-16h7M9-4h7" ${s(3)}/>`;
+  const rule = h => `<rect x="-13" y="${-h}" width="26" height="${h}" rx="4" fill="#ffd93b" ${s(4.5)}/><path d="${Array.from({ length: Math.floor((h - 10) / 12) }, (_, i) => `M13 ${-(i + 1) * 12}h${i % 2 ? -13 : -8}`).join('')}" ${s(3)} fill="none"/>`;
+  const TOOLS = {
+    listen: {
+      word: 'Heart', tint: '#ffdbe4',
+      art: tube('M-20-36V-20Q-20 0 0 0T20-20V-36', '#4aa8e8', 6) + tube('M0 0V14Q0 32 14 32T27 20', '#4aa8e8', 6) + `<g fill="#cfd6e6" ${s(4)}><circle cx="-20" cy="-37" r="5"/><circle cx="20" cy="-37" r="5"/><circle cx="28" cy="12" r="13"/></g><circle cx="28" cy="12" r="6" fill="#fff"/>`,
+      need: `<g class="beat">${heart(1.1)}</g>`,
+      ask: n => `Let's hear ${n}'s heart. Get the stethoscope!`,
+      riddle: n => `What do we use to hear ${n}'s heart?`,
+      what: "That's the stethoscope. It listens to your heart.",
+      use: 'The stethoscope listens. Thump thump. Thump thump.',
+      done: n => `${n} has a strong, happy heart!`, face: 'listen', ms: 3600,
+    },
+    temp: {
+      word: 'Warm', tint: '#d9efff',
+      art: `<g transform="rotate(32) translate(0 4)">${thermo('')}</g>`,
+      need: `<circle r="36" fill="#ffd93b" ${s(4.5)}/><g fill="${INK}"><circle cx="-12" cy="-6" r="5"/><circle cx="12" cy="-6" r="5"/></g><path d="M-14 9q14 13 28 0" fill="none" ${s(5)}/><g fill="none" stroke="#ff8a3c" stroke-width="5" stroke-linecap="round"><path d="M-44-16q-6 8 0 16t0 16M44-16q6 8 0 16t0 16"/></g>`,
+      ask: n => `Is ${n} nice and warm? Get the thermometer!`,
+      riddle: n => `What tells us how warm ${n} is?`,
+      what: "That's the thermometer. It tells how warm you are.",
+      use: 'The thermometer goes under the arm. It feels how warm you are.',
+      done: () => 'Beep beep! Just right!', face: 'ok', ms: 2600,
+    },
+    look: {
+      word: 'Ear', tint: '#e8dcff',
+      art: `<g transform="rotate(-38)"><path d="M-14-13L-44-28V28L-14 13z" fill="#fff3a0" ${s(3)} stroke-opacity=".25"/><path d="M-16-15L2-9H36q9 0 9 9t-9 9H2l-18 6z" fill="#9a7cf0" ${s(4.5)}/><path d="M-16-15V15" ${s(5)}/><path d="M2-9V9" ${s(4)}/><rect x="12" y="-4" width="14" height="8" rx="4" fill="#7ed957" ${s(3)}/></g>`,
+      need: `<path d="M-14 40C-34 20-34-40 4-40 34-40 36-6 20 8 10 18 14 40-2 42z" fill="#ffcfa8" ${s(5)}/><path d="M-10 10C-18-10-8-24 6-24s18 14 8 24c-6 6-8 10-8 16" fill="none" ${s(4.500)}/>`,
+      ask: n => `Let's look in ${n}'s ear. Get the little light!`,
+      riddle: n => `What helps us look in ${n}'s ear?`,
+      what: "That's the little light. It helps us see inside your ears.",
+      use: 'The little light looks in your ear. Peekaboo!',
+      done: () => 'What a nice, clean ear!', face: 'giggle', ms: 2600,
+    },
+    bandage: {
+      word: 'Boo-boo', tint: '#ffe3cd',
+      art: `<g transform="rotate(-28)">${strip}</g>`,
+      need: `<g fill="#ffe0c4" ${s(5)}><circle cx="-27" cy="-18" r="10"/><circle cx="-9" cy="-32" r="10"/><circle cx="13" cy="-31" r="10"/><circle cx="29" cy="-15" r="10"/><path d="M0-14C22-14 34 6 30 24 26 40 10 36 0 36S-26 40-30 24C-34 6-22-14 0-14z"/></g><g transform="translate(0 8)"><g class="throb" ><circle r="15" fill="#ffa3b4"/><path d="M-6-5L6 5M6-5L-6 5" fill="none" stroke="#e2486b" stroke-width="4.5" stroke-linecap="round"/></g></g>`,
+      ask: n => `${n} has a boo-boo on the paw. Get the bandage!`,
+      riddle: n => `What helps ${n}'s boo-boo?`,
+      what: "That's a bandage. It covers a boo-boo.",
+      use: 'A soft bandage covers the boo-boo. Gentle, gentle.',
+      done: () => 'All covered up. That feels better!', face: 'ok', ms: 1800,
+    },
+    measure: {
+      word: 'Tall', tint: '#e2f6cf',
+      art: `<g transform="rotate(24) translate(0 44)">${rule(88)}</g>`,
+      need: `<path d="M-26 40V-36M-40-22l14-16 14 16M-40 26l14 16 14-16" fill="none" ${s(6)}/><circle cx="20" cy="-20" r="16" fill="#ffd93b" ${s(4.5)}/><path d="M8 0h24l4 40H4z" fill="#7ed957" ${s(4.500)}/><circle cx="15" cy="-22" r="2.600" fill="${INK}"/><circle cx="25" cy="-22" r="2.600" fill="${INK}"/>`,
+      ask: n => `How tall is ${n}? Get the ruler!`,
+      riddle: n => `What shows how tall ${n} is?`,
+      what: "That's the ruler. It shows how tall you are.",
+      use: 'The ruler shows how tall you are. Up, up, up!',
+      done: n => `Wow! ${n} is growing big!`, face: 'happy', ms: 2400,
+    },
+  };
+  const picSvg = inner => `<svg viewBox="-50 -50 100 100" aria-hidden="true">${inner}</svg>`;
+  const toolSvg = k => picSvg(`<circle class="glow" r="54" fill="#fff6a8" stroke="#ffc94d" stroke-width="5"/><circle r="46" fill="${TOOLS[k].tint}" ${s(4.5)}/><path d="M-33-16a37 37 0 0 1 22-21" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".85"/><g transform="scale(.8)">${TOOLS[k].art}</g>`);
+
+  // ---------- The pets ----------
+  // Drawn in a 360 x 446 box. The head is a circle of radius 100, a little smaller and higher up.
+  const PETS = [
+    { name: 'Biscuit', kind: 'puppy', fur: '#fff1dc', ear: '#b87a48', inner: '#b87a48', muzzle: '#ffffff', belly: '#ffffff', ears: 'floppy', nose: INK, spot: '#d99a62', collar: '#ff5a5f' },
+    { name: 'Mitten', kind: 'kitten', fur: '#a9b4cc', ear: '#a9b4cc', inner: '#ffc0cf', muzzle: '#f4f6fc', belly: '#f4f6fc', ears: 'pointy', nose: '#ff7a9a', whiskers: true, stripes: '#7f8cab', paw: '#f4f6fc', collar: '#ffc94d' },
+    { name: 'Clover', kind: 'bunny', fur: '#e6bd92', ear: '#e6bd92', inner: '#ffc0cf', muzzle: '#fff4e6', belly: '#fff4e6', ears: 'long', nose: '#ff7a9a', whiskers: true, collar: '#7ed957' },
+    { name: 'Peanut', kind: 'piglet', fur: '#ffb9c8', ear: '#ff9db3', inner: '#ff86a0', muzzle: '#ffb9c8', belly: '#ffd6df', ears: 'flap', nose: '#ff8fa9', snout: true, collar: '#4cb8f0' },
+    { name: 'Coco', kind: 'koala', fur: '#9fb2c4', ear: '#9fb2c4', inner: '#f3dfe6', muzzle: '#9fb2c4', belly: '#eef3f8', ears: 'big', nose: '#4a4560', tallNose: true, collar: '#ff9f43' },
+    { name: 'Rusty', kind: 'fox', fur: '#ff9350', ear: '#ff9350', inner: '#4a3a4e', muzzle: '#fff6ea', belly: '#fff6ea', ears: 'pointy', nose: INK, mask: true, paw: '#5a4458', collar: '#4ccb94' },
+  ];
+  const VB = [-180, -228, 360, 446];
+  const HY = -62, HS = .92;                       // where the head's middle is, and its size
+  const EAR = { floppy: [-92, 6], pointy: [-66, -84], long: [-52, -124], flap: [-66, -78], big: [-98, -52] };
+  const head = (x, y) => [x * HS, HY + y * HS];   // from head numbers to picture numbers
+
+  function ears(f) {
+    const w = s(7), two = fn => [-1, 1].map(fn).join('');
+    switch (f.ears) {
+      case 'pointy': return two(d => `<path d="M${d * 92} -34L${d * 80} -124L${d * 24} -86z" fill="${f.ear}" ${w}/><path d="M${d * 80} -54L${d * 74} -104L${d * 44} -82z" fill="${f.inner}"/>`);
+      case 'long': return two(d => `<g transform="rotate(${d * 16} ${d * 38} -80)"><ellipse cx="${d * 38}" cy="-124" rx="24" ry="52" fill="${f.ear}" ${w}/><ellipse cx="${d * 38}" cy="-120" rx="11" ry="36" fill="${f.inner}"/></g>`);
+      case 'flap': return two(d => `<path d="M${d * 26} -90Q${d * 50} -124 ${d * 92} -112Q${d * 104} -76 ${d * 84} -48z" fill="${f.ear}" ${w}/><path d="M${d * 50} -88Q${d * 66} -102 ${d * 84} -98Q${d * 88} -78 ${d * 78} -64z" fill="${f.inner}"/>`);
+      case 'big': return two(d => `<circle cx="${d * 96}" cy="-52" r="44" fill="${f.ear}" ${w}/><circle cx="${d * 98}" cy="-50" r="25" fill="${f.inner}"/>`);
+      default: return '';
+    }
+  }
+  function petSvg(f) {
+    const w = s(7), paw = f.paw || f.fur;
+    let h = `<circle r="100" fill="${f.fur}" ${w}/>`;
+    if (f.stripes) h += `<path d="M-16-94v18M0-97v24M16-94v18" stroke="${f.stripes}" stroke-width="8" stroke-linecap="round"/>`;
+    if (f.spot) h += `<path d="M10-66Q60-84 74-36 78 10 40 14 6 8 4-30 2-56 10-66z" fill="${f.spot}"/>`;
+    if (f.mask) h += `<path d="M0 14Q40 0 93 26 74 92 0 96-74 92-93 26-40 0 0 14z" fill="${f.muzzle}"/>`;
+    else h += `<ellipse cy="50" rx="52" ry="36" fill="${f.muzzle}"/>`;
+    if (f.snout) h += `<ellipse cy="26" rx="32" ry="22" fill="${f.nose}" ${s(6)}/><ellipse cx="-11" cy="26" rx="5" ry="8" fill="${INK}"/><ellipse cx="11" cy="26" rx="5" ry="8" fill="${INK}"/>`;
+    else if (f.tallNose) h += `<ellipse cy="16" rx="19" ry="27" fill="${f.nose}"/><ellipse cx="-6" cy="4" rx="5" ry="8" fill="#fff" opacity=".45"/>`;
+    else if (f.whiskers) h += `<path d="M-11 18h22l-11 13z" fill="${f.nose}" ${s(4)}/>`;
+    else h += `<ellipse cy="22" rx="16" ry="11" fill="${f.nose}"/><ellipse cx="-5" cy="18" rx="5" ry="3" fill="#fff" opacity=".5"/>`;
+    if (f.whiskers) h += `<g ${s(3.5)} opacity=".6"><path d="M-54 36l-38-6M-54 46l-38 4M54 36l38-6M54 46l38 4"/></g>`;
+    const flop = f.ears === 'floppy' ? [-1, 1].map(d => `<ellipse cx="${d * 96}" cy="-8" rx="28" ry="56" fill="${f.ear}" ${w} transform="rotate(${d * 14} ${d * 96} -8)"/>`).join('') : '';
+    return `<svg viewBox="${VB.join(' ')}" aria-hidden="true">
+      <ellipse cx="0" cy="208" rx="118" ry="11" fill="${INK}" opacity=".14"/>
+      <g class="all">
+        ${tail(f)}
+        <path d="M0 14C62 14 96 78 96 132 96 186 58 208 0 208S-96 186-96 132C-96 78-62 14 0 14z" fill="${f.fur}" ${w}/>
+        <ellipse cy="138" rx="58" ry="58" fill="${f.belly}"/>
+        ${[-1, 1].map(d => `<ellipse cx="${d * 62}" cy="194" rx="40" ry="21" fill="${paw}" ${w}/><path d="M${d * 62 - 12} 184v11M${d * 62 + 12} 184v11" ${s(4)}/>`).join('')}
+        <g id="back"></g>
+        ${tube('M-70 72Q-96 100-88 142', f.fur, 32, 14)}${f.paw ? `<circle cx="-88" cy="142" r="16" fill="${paw}"/>` : ''}
+        ${tube('M70 74Q112 92 134 52', f.fur, 32, 14)}
+        <circle cx="138" cy="40" r="28" fill="${paw}" ${w}/>
+        <g fill="#ff9fb6"><ellipse cx="138" cy="47" rx="12" ry="9"/><circle cx="123" cy="32" r="5"/><circle cx="133" cy="25" r="5"/><circle cx="145" cy="25" r="5"/><circle cx="154" cy="33" r="5"/></g>
+        <g id="paw"></g>
+        <path d="M-56 34Q0 66 56 34" fill="none" ${s(20)}/><path d="M-56 34Q0 66 56 34" fill="none" stroke="${f.collar}" stroke-width="10" stroke-linecap="round"/>
+        <g id="chest"></g>
+        <g transform="translate(0 ${HY}) scale(${HS})">${ears(f)}${h}${flop}<g id="exp"></g></g>
+        <g id="front"></g><g id="ring" class="ring"></g>
+      </g></svg>`;
+  }
+  function tail(f) {
+    if (f.kind === 'fox') return `<path d="M60 186C130 206 176 170 168 112 140 120 96 130 70 160z" fill="${f.fur}" ${s(7)}/><path d="M168 112C176 150 160 178 138 188 142 160 146 136 168 112z" fill="#fff6ea" ${s(5)}/>`;
+    if (f.kind === 'kitten') return tube('M76 184Q150 196 146 128', f.fur, 18, 14);
+    if (f.kind === 'puppy') return tube('M80 176Q130 176 138 130', f.ear, 18, 14);
+    if (f.kind === 'piglet') return tube('M88 160q26 8 26-10t-16-6 4 26 26 14', f.fur, 8, 9);
+    return '';
+  }
+
+  // ---------- Faces ----------
+  const EX = 38, EY = -14;
+  const eye = (x, px = 0, py = 2, r = 17) => `<circle cx="${x}" cy="${EY}" r="${r}" fill="#fff" ${s(5)}/><circle cx="${x + px}" cy="${EY + py}" r="10" fill="${INK}"/><circle cx="${x + px + 4}" cy="${EY + py - 4}" r="3.800" fill="#fff"/>`;
+  const arc = x => `<path d="M${x - 15} ${EY + 5}Q${x} ${EY - 16} ${x + 15} ${EY + 5}" fill="none" ${s(7)}/>`;
+  const brow = d => `<path d="${d}" fill="none" ${s(6)}/><g transform="scale(-1 1)"><path d="${d}" fill="none" ${s(6)}/></g>`;
+  const cheeks = `<ellipse cx="-66" cy="28" rx="15" ry="9" fill="#ff7f9f" opacity=".55"/><ellipse cx="66" cy="28" rx="15" ry="9" fill="#ff7f9f" opacity=".55"/>`;
+  function face(k, f) {
+    const my = f.snout || f.tallNose ? 62 : 52; // the mouth sits lower under a big nose
+    const m = d => `<g transform="translate(0 ${my})">${d}</g>`;
+    const smile = m(`<path d="M-20-6Q0 16 20-6" fill="none" ${s(6)}/>`);
+    const grin = m(`<path d="M-26-8Q0 32 26-8Q0 2-26-8z" fill="#5a2340" ${s(5.5)}/><ellipse cy="6" rx="9" ry="4" fill="#ff7a9a"/>`);
+    switch (k) {
+      case 'shy': return cheeks + brow('M-56-40Q-40-46-24-54') + eye(-EX, 3, 5) + eye(EX, 3, 5) + m(`<path d="M-15 0q7.500-9 15 0t15 0" fill="none" ${s(6)}/>`);
+      case 'listen': return cheeks + eye(-EX, 0, -4) + eye(EX, 0, -4) + m(`<ellipse rx="8" ry="9" fill="#5a2340" ${s(5)}/>`);
+      case 'happy': return cheeks + arc(-EX) + arc(EX) + grin;
+      case 'giggle': return cheeks + `<path d="M${-EX - 13} ${EY - 11}L${-EX + 11} ${EY}L${-EX - 13} ${EY + 11}M${EX + 13} ${EY - 11}L${EX - 11} ${EY}L${EX + 13} ${EY + 11}" fill="none" ${s(7)}/>` + grin;
+      default: return cheeks + eye(-EX) + eye(EX) + smile;
+    }
+  }
+
+  // ---------- Where each tool goes, and what you see while it works ----------
+  const star = (x, y, k, c = '') => `<g transform="translate(${x} ${y}) scale(${k})"><path class="twinkle ${c}" d="M0-12l3.500 8.500 8.500 3.500-8.500 3.500L0 12l-3.500-8.500L-12 0l8.500-3.500z" fill="#ffd93b" ${s(2.5)}/></g>`;
+  const boo = `<g transform="translate(138 42)"><g class="throb"><circle r="15" fill="#ffa3b4"/><path d="M-6-5L6 5M6-5L-6 5" fill="none" stroke="#e2486b" stroke-width="4.5" stroke-linecap="round"/></g></g>`;
+  const at = {
+    listen: () => [0, 112],
+    temp: () => [-84, 92],
+    look: f => head(...EAR[f.ears]),
+    bandage: () => [138, 40],
+    measure: () => [0, -150],
+    pat: () => [0, 130],
+  };
+  const SHOW = {
+    listen: () => ({ front: `<g transform="translate(6 118)"><circle class="wave" r="40" fill="none" stroke="#ff5a7a" stroke-width="5"/><g class="beat">${heart(1.05)}</g></g>` +
+      tube('M-46 146Q-120 190-150 120T-128 20', '#4aa8e8', 8) + `<circle cx="-44" cy="142" r="21" fill="#cfd6e6" ${s(6)}/><circle cx="-44" cy="142" r="10" fill="#fff"/><g fill="#cfd6e6" ${s(5)}><circle cx="-127" cy="16" r="8"/></g>` }),
+    temp: () => ({ back: `<g transform="translate(-116 66) rotate(-68) scale(1.4)">${thermo('rise')}</g>`, front: star(-158, 6, 1.4) + star(-126, -6, 1, 'b') }),
+    look: f => {
+      const [x, y] = at.look(f);
+      return { front: `<circle cx="${x}" cy="${y}" r="24" fill="#fff6a8" opacity=".85"/><g transform="translate(${x - 48} ${y + 36}) scale(-1.1)">${TOOLS.look.art}</g>` + star(x + 4, y - 4, 1.2) + star(x + 20, y - 26, 1, 'b') };
+    },
+    bandage: () => ({ paw: '' }),
+    measure: f => ({ front: `<g transform="translate(-152 212)"><g class="grow">${rule(366)}</g></g><path class="after" d="M-134-154H40" fill="none" ${s(5)} stroke-dasharray="4 11"/>` + star(-104, -178, 1.3) + star(96, -172, 1, 'b') }),
+  };
+  const dress = `<g class="pop"><g transform="translate(138 40) rotate(-22) scale(.78)">${strip}</g></g>`;
+  const badge = `<g class="pop"><g transform="translate(44 92)"><circle r="27" fill="#fff" ${s(5)}/><path d="M0-19l5.600 12.600 13.700 1.400-10.300 9.100 2.900 13.400L0 9.700-11.900 16.500-9 3.100-19.300-6l13.700-1.400z" fill="#ffc94d" ${s(3)}/><circle cx="-4" cy="-1" r="1.800" fill="${INK}"/><circle cx="4" cy="-1" r="1.800" fill="${INK}"/><path d="M-4 4q4 3.500 8 0" fill="none" ${s(2)}/></g></g>`;
+
+  // ---------- Bits and pieces ----------
+  const $ = id => document.getElementById(id);
+  const field = $('field'), table = $('table'), ask = $('ask'), pic = $('pic'), word = $('word'), hintText = $('hintText'), found = $('found');
+  const soundBtn = $('soundBtn'), fsBtn = $('fsBtn');
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = a => a[Math.random() * a.length | 0];
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  function restart(el, cls) { el.classList.remove(cls); void el.getBoundingClientRect(); el.classList.add(cls); }
+  let timers = [];
+  const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
+
+// ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('vet-sound') !== 'off'; } catch {}
+  let actx = null;
+  function wake() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine', to = 0) {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  const pop = () => { tone(520, 0, .08, .1, 'triangle'); tone(880, .05, .14, .1, 'triangle'); };
+  const whoosh = () => tone(300, 0, .3, .06, 'sine', 900);
+  const tap = v => tone(180 + v * 60, 0, .09, clamp(v * .1, .02, .1), 'triangle', 120);
+    const giggle = () => [0, 1, 2, 3].forEach(k => tone(700 + (k % 2) * 160, k * .08, .1, .07, 'triangle'));
+  const fanfare = () => [0, 4, 7, 12, 7, 12].forEach((n, k) => tone(523.25 * Math.pow(2, n / 12), k * .13, .5, .12));
+  const purr = () => [0, 1, 2, 3, 4, 5].forEach(k => tone(110, k * .07, .06, .1, 'triangle', 90));
+  // The sound each tool makes while it works
+  const WORK = {
+    listen: () => [0, .9, 1.8, 2.7].forEach(t => { tone(78, t + .1, .14, .5, 'sine', 48); tone(66, t + .34, .16, .4, 'sine', 42); tone(150, t + .1, .05, .12, 'triangle', 80); tone(130, t + .34, .05, .1, 'triangle', 70); }),
+    temp: () => { tone(260, 0, 1.900, .05, 'sine', 780); [2.05, 2.3].forEach(t => tone(1318, t, .14, .1, 'square')); },
+    look: () => [0, 1, 2, 3, 4].forEach(k => tone([1046, 1318, 1568, 1318, 2093][k], k * .16, .3, .07)),
+    bandage: () => { tone(900, 0, .12, .05, 'sawtooth', 300); tone(523, .2, .2, .12); tone(784, .36, .4, .12); },
+    measure: () => { for (let k = 0; k < 9; k++) tone(392 * Math.pow(2, k / 8), k * .15, .16, .1, 'triangle'); tone(1568, 1.45, .4, .1); },
+  };
+
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  // Lines wait their turn. fresh = true drops whatever is still waiting (never the line being said).
+  let line = [], talking = false, watchdog = 0, turn = 0;
+  function say(text, fresh = false, rate = .85) {
+    if (!soundOn || !canSpeak) return;
+    if (fresh) line = [];
+    line.push([text, rate]);
+    if (!talking) next();
+  }
+  function next() {
+    const item = line.shift();
+    talking = !!item;
+    if (!item) return;
+    const mine = ++turn; // a line that was cut off must not start the next one
+    const done = () => { if (mine !== turn) return; turn++; clearTimeout(watchdog); next(); };
+    try {
+      const u = new SpeechSynthesisUtterance(item[0]);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+      u.rate = item[1];
+      u.pitch = 1.2;
+      u.onstart = () => { heard = true; };
+      u.onend = u.onerror = done;
+      watchdog = setTimeout(done, 1200 + item[0].length * 120); // some phones forget to say "done"
+      speechSynthesis.speak(u);
+    } catch { done(); }
+  }
+  function hush() { turn++; line = []; talking = false; clearTimeout(watchdog); if (canSpeak) { try { speechSynthesis.cancel(); } catch {} } }
+
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (!on) hush();
+    try { localStorage.setItem('vet-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) request(true); });
+
+
+  // Browsers keep the voice quiet until the first tap, so the first request may go unheard: say it then.
+  let heard = false;
+  addEventListener('pointerup', () => { wake(); if (!heard && round.phase === 'play') { hush(); request(true); } heard = true; }, { capture: true, once: true });
+
+  // ---------- The room's size ----------
+  let W = 0, H = 0, D = 80, top0 = 0; // field size, tool size, field top on screen
+  let box = { x: 0, y: 0, w: 0, h: 0 }; // where the pet is
+  let land = false;                     // wide screens put the pet on the left and the tools on the right
+  let petEl = null;
+  const part = id => petEl.querySelector('#' + id);
+
+  function measure() {
+    W = field.clientWidth; H = field.clientHeight;
+    top0 = field.getBoundingClientRect().top;
+    land = W > H * 1.15;
+    D = land ? clamp(Math.min(W * .13, H * .26), 62, 132) : clamp(Math.min(W * .215, H * .16), 62, 132);
+    const ar = VB[2] / VB[3];
+    let fh, fw;
+    const deck = clamp(H * .1, 26, 90); // room under the pet for the table
+    const avail = H - (land ? deck : D * 1.12 + deck * .5);
+    fh = avail * .99; fw = fh * ar;
+    const most = W * (land ? .5 : .94);
+    if (fw > most) { fw = most; fh = fw / ar; }
+    box = { x: land ? W * .28 - fw / 2 : (W - fw) / 2, y: avail - fh, w: fw, h: fh };
+    if (!land) box.y = Math.max(0, (avail - fh) * .62);
+    if (petEl) placePet();
+    // The table: a padded top and one leg down to the floor
+    const tw = fw * 1.02, th = H - (box.y + fh * .955), k = 1000 / tw, vh = th * k;
+    Object.assign(table.style, { left: box.x + (fw - tw) / 2 + 'px', top: box.y + fh * .955 + 'px', width: tw + 'px', height: th + 'px' });
+    table.innerHTML = `<svg viewBox="0 0 1000 ${vh}" preserveAspectRatio="none">
+      <path d="M430 90H570L590 ${vh - 30}H410z" fill="#b9c6da" ${s(16)}/><rect x="270" y="${vh - 50}" width="460" height="44" rx="22" fill="#9fb0ca" ${s(16)}/>
+      <rect x="30" y="58" width="940" height="56" rx="24" fill="#e8eef7" ${s(16)}/><rect x="10" y="8" width="980" height="70" rx="35" fill="#4cc9b0" ${s(16)}/>
+      <path d="M70 32H640" stroke="#fff" stroke-width="14" stroke-linecap="round" opacity=".5"/></svg>`;
+  }
+  function placePet() {
+    Object.assign(petEl.style, { width: box.w + 'px', height: box.h + 'px', left: box.x + 'px', top: box.y + 'px' });
+  }
+  const spotAt = k => { const [x, y] = at[k](F); return { x: box.x + (x - VB[0]) / VB[2] * box.w, y: box.y + (y - VB[1]) / VB[3] * box.h }; };
+  const floorY = () => H - 4;
+  const G = () => Math.max(H, 500) * 3.2;
+  // Anywhere on the pet counts: the tool finds its own way to the right spot
+  function under(p) {
+    const x = (p.x - box.x - box.w / 2) / (box.w * .4 + p.r * .5), y = (p.y - box.y - box.h * .5) / (box.h * .47 + p.r * .2);
+    return x * x + y * y < 1 ? 'pet' : null;
+  }
+  const caught = p => p.y < floorY() - p.r * 1.3 ? under(p) : null;
+  const hover = spot => petEl.classList.toggle('near', !!spot);
+
+  // ---------- The game ----------
+  // phase 'play': waiting for a tool. 'busy': a tool is working. 'pat': cuddle time. 'done': in between.
+  let visit = -1, F = PETS[0];
+  let plan = [], step = 0, pats = 0;
+  let round = { phase: 'done' };
+  let pieces = [], idleT = 0, nudges = 0;
+
+  function showFound() {
+    found.innerHTML = Array.from({ length: plan.length + 1 }, (_, i) => `<b class="${i < step ? 'got' : ''}">${PAW}</b>`).join('');
+  }
+  function setFace(k) { part('exp').innerHTML = face(k, F); }
+  function mark(k) {
+    if (!k) { part('ring').innerHTML = ''; return; }
+    const [x, y] = at[k](F);
+    part('ring').innerHTML = k === 'pat'
+      ? `<g><circle cx="${x}" cy="${y}" r="40" fill="#fff" fill-opacity=".75" stroke="${INK}" stroke-width="5" stroke-dasharray="9 9"/></g><g class="patpat" transform="translate(${x} ${y})"><g transform="scale(.8)">${heart(1)}</g></g>`
+      : `<g><circle cx="${x}" cy="${y}" r="33" fill="#fff" fill-opacity="${k === 'bandage' ? .1 : .55}" stroke="${INK}" stroke-width="5" stroke-dasharray="9 8"/></g>`;
+  }
+
+  function newVisit(first) {
+    for (const t of timers) clearTimeout(t);
+    timers = [];
+    visit++;
+    F = PETS[visit % PETS.length];
+    // First the three tools everybody knows, then the ear light and the ruler, then a mix of four
+    plan = visit === 0 ? ['listen', 'bandage', 'temp']
+      : visit === 1 ? ['look', 'measure', 'listen']
+      : shuffle(['bandage', ...shuffle(['listen', 'temp', 'look', 'measure']).slice(0, 3)]);
+    step = 0; pats = 0;
+    showFound();
+    const old = petEl;
+    petEl = document.createElement('div');
+    petEl.className = 'pet';
+    petEl.innerHTML = petSvg(F);
+    petEl.addEventListener('pointerdown', poke);
+    petEl.addEventListener('pointermove', stroke);
+    field.insertBefore(petEl, table.nextSibling);
+    placePet();
+    setFace(visit === 0 ? 'shy' : 'ok');
+    if (plan.includes('bandage')) part('paw').innerHTML = boo;
+    round = { phase: 'done' };
+    ask.style.visibility = 'hidden';
+    hintText.textContent = `${F.name} the ${F.kind}`;
+    if (old) {
+      old.classList.add('walk');
+      old.style.transform = `translateX(${-(box.x + box.w + 60)}px)`;
+      setTimeout(() => old.remove(), 850);
+    }
+    if (!first) {
+      petEl.style.transform = `translateX(${W - box.x + 60}px)`;
+      void petEl.offsetWidth;
+      petEl.classList.add('walk');
+      petEl.style.transform = '';
+    }
+    const el = petEl;
+    setTimeout(() => el.classList.remove('walk'), 850);
+    say(`Hi! I'm ${F.name} the ${F.kind}! I'm here for my checkup.`, true);
+    shuffle(plan.slice()).forEach((k, i) => later(() => spawn(k, i, plan.length), (first ? 250 : 800) + i * 160));
+    whenQuiet(nextStep, first ? 1400 : 1800, 5200);
+  }
+
+  function nextStep() {
+    nudges = 0;
+    if (step >= plan.length) { cuddle(); return; }
+    const k = plan[step];
+    // From the third pet on, the voice asks what a tool is for instead of naming it
+    round = { phase: 'play', k, riddle: visit >= 2, wrong: 0 };
+    setFace(k === 'bandage' || (visit === 0 && step === 0) ? 'shy' : 'ok');
+    mark(k);
+    showAsk(k, round.riddle ? TOOLS[k].need : TOOLS[k].art, TOOLS[k].word);
+    hintText.textContent = round.riddle ? 'Which tool helps?' : 'Find this tool';
+    request(true);
+    if (visit === 0) later(() => { if (round.phase === 'play' && round.k === k) showHint(); }, 3200);
+    idle();
+  }
+  function showAsk(k, art, text) {
+    ask.style.visibility = '';
+    pic.innerHTML = picSvg(art);
+    word.textContent = text;
+    restart(ask, 'in');
+  }
+
+  function request(fresh = false) {
+    if (round.phase === 'pat') { say(pats ? `More cuddles for ${F.name}!` : `Now a gentle cuddle. Pat ${F.name}!`, fresh); return; }
+    if (round.phase !== 'play') return;
+    const t = TOOLS[round.k];
+    say(round.riddle && !round.wrong && nudges < 2 ? t.riddle(F.name) : t.ask(F.name), fresh);
+  }
+  function idle() {
+    clearTimeout(idleT);
+    idleT = setTimeout(() => {
+      if ((round.phase === 'play' || round.phase === 'pat') && !document.hidden) {
+        nudges++;
+        if (round.phase === 'play' && (nudges >= 2 || !round.riddle)) showHint();
+        request(true);
+      }
+      idle();
+    }, 9000);
+  }
+  function showHint() {
+    const p = pieces.find(o => o.kind === round.k && o.state !== 'gone');
+    if (p && p.state !== 'drag') p.el.classList.add('hint');
+  }
+
+  function spawn(kind, i, n) {
+    const el = document.createElement('div');
+    el.className = 'piece';
+    el.innerHTML = toolSvg(kind);
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', TOOLS[kind].word);
+    const r = D / 2, a = land ? Math.min(box.x + box.w + r * 1.2, W - r * 2 * n) : r * 1.1, b = W - r * 1.1;
+    dropIn({ el, kind }, n === 1 ? (a + b) / 2 : a + (b - a) * i / (n - 1));
+  }
+  const tapped = p => {
+    if (round.phase === 'play') toss(p, spotAt(round.k), 'pet');
+    else { p.vy = -G() * .22; p.va = rnd(-5, 5); p.noSnap = Infinity; tone(500, 0, .08, .08, 'triangle'); }
+  };
+  const thrown = () => {};
+
+  // ---------- Things that fly ----------
+  function dropIn(p, x) {
+    p.r = D / 2;
+    Object.assign(p, { x, y: -top0 - p.r, vx: rnd(-60, 60), vy: rnd(0, 120), a: rnd(-.4, .4), va: rnd(-3, 3), state: 'air', hist: [], noSnap: Infinity, aim: null });
+    p.el.style.setProperty('--d', D + 'px');
+    p.el.style.transform = `translate(${p.x - p.r}px, ${p.y - p.r}px)`;
+    p.el.addEventListener('pointerdown', e => grab(e, p));
+    field.appendChild(p.el);
+    pieces.push(p);
+  }
+
+  function bye(p) {
+    if (p.state === 'gone') { p.el.remove(); return; }
+    p.state = 'gone';
+    p.el.classList.add('bye');
+    p.el.style.transform = `translate(${p.x - p.r}px, ${p.y - p.r + 20}px) scale(.3)`;
+    setTimeout(() => p.el.remove(), 550);
+  }
+
+  let drag = null;
+  function grab(e, p) {
+    if (p.state === 'stuck' || p.state === 'gone') return;
+    e.preventDefault();
+    wake();
+    if (drag) return;
+    p.el.setPointerCapture?.(e.pointerId);
+    p.state = 'drag';
+    p.aim = null;
+    p.el.classList.add('drag');
+    p.el.classList.remove('hint');
+    const fr = field.getBoundingClientRect();
+    drag = { p, id: e.pointerId, ox: e.clientX - fr.left - p.x, oy: e.clientY - fr.top - p.y, sx: e.clientX, sy: e.clientY, t0: performance.now(), moved: false };
+    p.hist = [[performance.now(), p.x, p.y]];
+    p.noSnap = 0;
+    p.vx = p.vy = 0;
+    tone(600, 0, .06, .06, 'triangle');
+    idle();
+  }
+  addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const p = drag.p, fr = field.getBoundingClientRect();
+    if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 8) drag.moved = true;
+    p.x = clamp(e.clientX - fr.left - drag.ox, p.r, W - p.r);
+    p.y = clamp(e.clientY - fr.top - drag.oy, -top0 + p.r, floorY() - p.r);
+    const now = performance.now();
+    p.hist.push([now, p.x, p.y]);
+    while (p.hist.length > 2 && now - p.hist[0][0] > 90) p.hist.shift();
+    p.a = clamp((e.clientX - drag.sx) / 600, -.5, .5);
+    hover(round.phase === 'play' ? under(p) : null);
+  });
+  const letGo = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const p = drag.p, quick = !drag.moved && performance.now() - drag.t0 < 400;
+    drag = null;
+    p.el.classList.remove('drag');
+    hover(null);
+    if (p.state !== 'drag') return;
+    p.state = 'air';
+    if (quick) { tapped(p); return; }
+    const spot = round.phase === 'play' && under(p);
+    if (spot) { stick(p, spot); return; }
+    // Throw: speed from the last few moves
+    const h = p.hist, a = h[0], b = h[h.length - 1], dt = (b[0] - a[0]) / 1000;
+    if (dt > .005 && performance.now() - b[0] < 120) {
+      p.vx = clamp((b[1] - a[1]) / dt, -4200, 4200);
+      p.vy = clamp((b[2] - a[2]) / dt, -4200, 4200);
+    } else { p.vx = p.vy = 0; }
+    p.va = p.vx / (p.r * 2);
+    thrown(p);
+    if (Math.hypot(p.vx, p.vy) > 700) whoosh();
+  };
+  addEventListener('pointerup', letGo);
+  addEventListener('pointercancel', letGo);
+
+  // Toss something in an arc that comes down right on a spot
+  function toss(p, m, aim) {
+    const g = G(), T = clamp(Math.hypot(m.x - p.x, m.y - p.y) / 1300, .45, .75);
+    p.vx = (m.x - p.x) / T;
+    p.vy = (m.y - p.y) / T - .5 * g * T;
+    p.va = p.vx / (p.r * 2);
+    p.state = 'air';
+    p.aim = aim;
+    p.noSnap = 0;
+    p.el.classList.remove('hint');
+    whoosh();
+  }
+
+  let last = 0;
+  function frame(t) {
+    const dt = Math.min(.033, (t - (last || t)) / 1000);
+    last = t;
+    const g = G(), fy = floorY(), ceil = -top0;
+    const free = pieces.filter(p => p.state === 'air' || p.state === 'rest');
+    for (const p of free) {
+      if (p.state === 'rest') {
+        p.vx *= Math.pow(.02, dt);
+        if (Math.abs(p.vx) < 4) p.vx = 0;
+        p.x += p.vx * dt;
+        p.va = p.vx / p.r;
+        if (!p.vx) p.a += (Math.round(p.a / 6.2832) * 6.2832 - p.a) * Math.min(1, dt * 5); // settle the right way up
+      } else {
+        p.vy += g * dt;
+        p.vx *= Math.pow(.92, dt);
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.y >= fy - p.r) {
+          p.y = fy - p.r;
+          p.noSnap = Math.min(p.noSnap, 0);
+          p.aim = null;
+          if (p.vy > 160) { tap(Math.min(1, p.vy / 1600)); p.vy = -p.vy * .42; p.vx *= .8; p.va = p.vx / p.r; }
+          else { p.vy = 0; p.state = 'rest'; }
+        }
+        if (p.y < ceil + p.r) { p.y = ceil + p.r; p.vy = Math.abs(p.vy) * .4; }
+        const spot = round.phase === 'play' && t > p.noSnap && caught(p);
+        if (spot) { stick(p, spot); continue; }
+      }
+      if (p.x < p.r) { p.x = p.r; p.vx = Math.abs(p.vx) * .5; p.va = -p.va; }
+      if (p.x > W - p.r) { p.x = W - p.r; p.vx = -Math.abs(p.vx) * .5; p.va = -p.va; }
+      p.a += p.va * dt;
+    }
+    // They bump into each other instead of overlapping
+    for (let i = 0; i < free.length; i++) for (let j = i + 1; j < free.length; j++) {
+      const a = free[i], b = free[j];
+      if (a.state === 'stuck' || b.state === 'stuck') continue;
+      const dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy) || .01, min = a.r + b.r;
+      if (dist >= min) continue;
+      const nx = dx / dist, ny = dy / dist, push = (min - dist) / 2;
+      a.x -= nx * push; b.x += nx * push;
+      if (a.state === 'air') a.y -= ny * push;
+      if (b.state === 'air') b.y += ny * push;
+      a.y = Math.min(a.y, fy - a.r); b.y = Math.min(b.y, fy - b.r);
+      const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+      if (rel < 0) {
+        const imp = -rel * .75;
+        a.vx -= imp * nx; a.vy -= imp * ny; b.vx += imp * nx; b.vy += imp * ny;
+        if (ny < -.3 && a.state === 'rest') a.state = 'air';
+        if (ny > .3 && b.state === 'rest') b.state = 'air';
+        if (Math.abs(rel) > 300) tap(.4);
+      }
+    }
+    for (const p of pieces) {
+      if (p.state === 'air' || p.state === 'rest' || p.state === 'drag')
+        p.el.style.transform = `translate(${p.x - p.r}px, ${p.y - p.r}px) rotate(${p.a}rad)`;
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // Do something once the voice has finished its line: not before min, never later than max milliseconds
+  function whenQuiet(fn, min, max = min + 9000) {
+    const t0 = performance.now(), mine = round;
+    const look = () => {
+      if (round !== mine) return;
+      if (performance.now() - t0 > max || (!talking && !line.length)) fn();
+      else later(look, 120);
+    };
+    later(look, min);
+  }
+
+  // ---------- A tool reaches the pet ----------
+  function stick(p) {
+    if (round.phase !== 'play') return;
+    round.phase = 'busy';
+    p.state = 'stuck';
+    clearTimeout(idleT);
+    for (const o of pieces) o.el.classList.remove('hint');
+    const right = p.kind === round.k, m = spotAt(p.kind);
+    if (right) p.el.classList.add('in');
+    else p.el.style.transition = 'transform .24s ease-out';
+    p.el.style.transform = `translate(${m.x - p.r}px, ${m.y - p.r}px) scale(${right ? .6 : 1})`;
+    pop();
+    later(() => right ? works(p) : notYet(p), 250);
+  }
+
+  function works(p) {
+    const k = p.kind, t = TOOLS[k];
+    hush();
+    p.state = 'gone';
+    p.el.remove();
+    pieces = pieces.filter(o => o !== p);
+    mark(null);
+    setFace(t.face);
+    const show = SHOW[k](F);
+    for (const id in show) part(id).innerHTML = show[id];
+    if (k === 'bandage') part('paw').innerHTML = dress;
+    WORK[k]();
+    say(t.use);
+    whenQuiet(() => {
+      for (const id in show) if (id !== 'paw') part(id).innerHTML = '';
+      step++;
+      showFound();
+      setFace('happy');
+      petEl.classList.add('glad');
+      tone(784, 0, .2, .1); tone(1046.5, .12, .35, .1);
+      word.textContent = '✓';
+      say(t.done(F.name));
+      if (step < plan.length) spawn(k, plan.indexOf(k), plan.length); // back on the floor, so there is always something to choose
+      whenQuiet(() => { petEl.classList.remove('glad'); nextStep(); }, 1500, 5000);
+    }, t.ms, 8000);
+  }
+
+  // Not that one yet: it says what it is for, then hops back
+  function notYet(p) {
+    round.wrong++;
+    hush();
+    setFace('ok');
+    say(TOOLS[p.kind].what);
+    whenQuiet(() => {
+      p.el.style.transition = '';
+      const m = spotAt(p.kind);
+      p.x = m.x; p.y = m.y; p.a = 0;
+      p.vx = land ? rnd(.45, .7) * W : (m.x < W / 2 ? 1 : -1) * rnd(.2, .5) * W;
+      p.vy = -rnd(400, 700);
+      p.va = p.vx / p.r;
+      p.state = 'air';
+      p.noSnap = Infinity;
+      tone(300, 0, .16, .08); tone(360, .14, .2, .08);
+      round.phase = 'play';
+      if (round.wrong >= 2) showHint();
+      if (round.k === 'bandage') setFace('shy');
+      request();
+      idle();
+    }, 1500, 5000);
+  }
+
+  // ---------- Cuddles, a sticker, and the next pet ----------
+  function cuddle() {
+    round = { phase: 'pat' };
+    pats = 0;
+    for (const p of pieces) bye(p);
+    pieces = [];
+    setFace('ok');
+    mark('pat');
+    showAsk('pat', `<g class="beat">${heart(1.1)}</g>`, 'Cuddle');
+    hintText.textContent = `Pat ${F.name}`;
+    request(true);
+    idle();
+  }
+  function love(x, y) {
+    const el = document.createElement('i');
+    el.className = 'love';
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+    el.style.setProperty('--x', rnd(-26, 26) + 'px');
+    el.innerHTML = picSvg(heart(1.2, pick(['#ff5a7a', '#ff8fab', '#ffa94d', '#a07cf0'])));
+    field.appendChild(el);
+    setTimeout(() => el.remove(), 1300);
+  }
+  function pat(x, y) {
+    pats++;
+    setFace('happy');
+    restart(petEl, 'boop');
+    love(x, y); love(x + 20, y + 14);
+    purr(); giggle();
+    idle();
+    if (pats === 1) { hush(); say('Aww! Cuddles!'); }
+    if (pats >= 4) sticker();
+  }
+  let rub = null;
+  function stroke(e) { // stroking works too, not only tapping
+    if (!rub || round.phase !== 'pat' || e.pointerId !== rub.id) return;
+    rub.d += Math.hypot(e.clientX - rub.x, e.clientY - rub.y);
+    rub.x = e.clientX; rub.y = e.clientY;
+    if (rub.d > 110) { rub.d = 0; const fr = field.getBoundingClientRect(); pat(e.clientX - fr.left, e.clientY - fr.top); }
+  }
+  addEventListener('pointerup', () => { rub = null; });
+  addEventListener('pointercancel', () => { rub = null; });
+
+  function sticker() {
+    round = { phase: 'done' };
+    clearTimeout(idleT);
+    step++;
+    showFound();
+    mark(null);
+    part('chest').innerHTML = badge;
+    petEl.classList.add('glad');
+    ask.style.visibility = 'hidden';
+    hintText.textContent = 'All done!';
+    fanfare();
+    confetti();
+    say(`All done! A star sticker for ${F.name}!`, true);
+    say(`${F.name} feels great. Thank you, doctor!`);
+    whenQuiet(() => { petEl.classList.remove('glad'); newVisit(false); }, 4200, 9000);
+  }
+
+  // Tap the pet: cuddles at the end, before that a giggle and a little help
+  function poke(e) {
+    e.preventDefault();
+    wake();
+    const first = !heard;
+    heard = true;
+    if (round.phase === 'pat') {
+      const fr = field.getBoundingClientRect();
+      rub = { id: e.pointerId, x: e.clientX, y: e.clientY, d: 0 };
+      if (first) hush();
+      pat(e.clientX - fr.left, e.clientY - fr.top);
+      return;
+    }
+    restart(petEl, 'boop');
+    const el = petEl;
+    setTimeout(() => el.classList.remove('boop'), 500);
+    giggle();
+    if (round.phase === 'play') { hush(); showHint(); request(true); idle(); }
+  }
+
+  ask.addEventListener('click', () => { wake(); heard = true; if (round.phase === 'play' || round.phase === 'pat') { hush(); request(true); } });
+
+  // ---------- Keyboard: any key helps, the right tool goes once it has wiggled ----------
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('button, a')) return;
+    if (e.key === 'Tab' || e.key === 'Escape' || /^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    wake();
+    heard = true;
+    if (round.phase === 'pat') { pat(box.x + box.w / 2 + rnd(-40, 40), box.y + box.h * .6); return; }
+    if (round.phase !== 'play') return;
+    const free = pieces.filter(p => p.state === 'rest' || p.state === 'air');
+    const n = parseInt(e.key, 10);
+    if (n >= 1 && n <= free.length) { tapped(free.slice().sort((a, b) => a.x - b.x)[n - 1]); return; }
+    const right = free.find(p => p.kind === round.k);
+    if (right && right.el.classList.contains('hint')) tapped(right);
+    else { showHint(); hush(); request(true); }
+  });
+
+  // ---------- Fit the room to the screen ----------
+  let rt = 0;
+  addEventListener('resize', () => {
+    cancelAnimationFrame(rt);
+    rt = requestAnimationFrame(() => {
+      measure();
+      for (const p of pieces) {
+        p.el.style.setProperty('--d', D + 'px');
+        p.r = D / 2;
+        p.x = clamp(p.x, p.r, W - p.r);
+        if (p.y > floorY() - p.r) p.y = floorY() - p.r;
+        if (p.state === 'rest') p.state = 'air';
+      }
+    });
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); });
+
+  // ---------- Confetti ----------
+  const cv = document.getElementById('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 120; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+
+  measure();
+  newVisit(true);
+  requestAnimationFrame(frame);
+  window.__vet = { round: () => round, pieces: () => pieces, pets: PETS, box: () => box, spot: spotAt };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
