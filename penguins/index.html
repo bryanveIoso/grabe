@@ -380,11 +380,11 @@ MAP.forEach((row, j) => [...row].forEach((t, i) => {
   if (t === 'p') {
     ground.box(3.96, .5, 3.96, '#c3cfe2', x, -.52, z, { r: .08 });
     for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) // stepping stones swept clear of snow
-      ground.box(rnd(1, 1.16), .06, rnd(1, 1.16), pick(['#d9b99a', '#cfae90', '#e2c6a8']), x - 1.27 + a * 1.27, -.045, z - 1.27 + b * 1.27, { r: .03, ry: rnd(-.06, .06) });
+      ground.add(new BoxGeometry(rnd(1, 1.16), .06, rnd(1, 1.16)), pick(['#d9b99a', '#cfae90', '#e2c6a8']), x - 1.27 + a * 1.27, -.015, z - 1.27 + b * 1.27, { ry: rnd(-.06, .06) });
   } else if (t === 'i') {
     ice.box(4.2, .5, 4.2, '#9fd6f2', x, -.52, z, { r: .04 });
     for (let k = 0; k < 2; k++) ice.cyl(1, 1, .01, k ? '#aedff6' : '#94cdec', x + rnd(-1, 1), -.024 + k * .002, z + rnd(-1, 1), { n: 20, sx: rnd(.6, 1.3), sz: rnd(.3, .7), ry: -.6 }); // cloudy patches
-    for (let k = 0; k < 4; k++) ice.box(rnd(.5, 1.7), .012, .05, pick(['#e8f7ff', '#c9ecfb']), x + rnd(-1.1, 1.1), -.015, z + rnd(-1.6, 1.6), { ry: rnd(-.9, -.4), r: .004 }); // skate marks
+    for (let k = 0; k < 4; k++) ice.add(new BoxGeometry(rnd(.5, 1.7), .012, .05), pick(['#e8f7ff', '#c9ecfb']), x + rnd(-1.1, 1.1), -.009, z + rnd(-1.6, 1.6), { ry: rnd(-.9, -.4) }); // skate marks
   } else {
     ground.box(3.98, .5, 3.98, SNOW, x, -.5, z, { r: .14 });
     for (let k = 0; k < 2; k++) ground.ball(rnd(.8, 1.4), DRIFT, x + rnd(-.7, .7), -.02, z + rnd(-.7, .7), { n: 18, sy: .07, sx: 1.25 }); // soft drifts
