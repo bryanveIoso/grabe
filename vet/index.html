@@ -226,7 +226,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
   <svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice">
     <g stroke="#2d2440" stroke-width="4" stroke-linejoin="round">
       <rect x="90" y="70" width="190" height="160" rx="16" fill="#9fdcff"/>
-      <g class="cloud"><path d="M130 150c-14 0-15-20-1-22 2-14 22-17 28-6 7-13 29-10 31 5 14 0 16 21 2 23z" fill="#fff" stroke-width="3"/></g>
+      <clipPath id="pane"><rect x="90" y="70" width="190" height="160" rx="16"/></clipPath>
+      <g clip-path="url(#pane)"><g class="cloud"><path d="M130 150c-14 0-15-20-1-22 2-14 22-17 28-6 7-13 29-10 31 5 14 0 16 21 2 23z" fill="#fff" stroke-width="3"/></g></g>
       <path d="M185 70v160M90 150h190" fill="none" stroke-width="7" stroke="#fff"/>
       <rect x="90" y="70" width="190" height="160" rx="16" fill="none" stroke-width="6"/>
       <path d="M72 70q46 50 30 160h-30z" fill="#ffc94d"/>
@@ -848,7 +849,9 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
     for (let i = 0; i < free.length; i++) for (let j = i + 1; j < free.length; j++) {
       const a = free[i], b = free[j];
       if (a.state === 'stuck' || b.state === 'stuck') continue;
-      const dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy) || .01, min = a.r + b.r;
+      let dx = b.x - a.x, dy = b.y - a.y;
+      if (Math.abs(dx) + Math.abs(dy) < 1) dx = 1; // right on top of each other: slide apart
+      const dist = Math.hypot(dx, dy), min = a.r + b.r;
       if (dist >= min) continue;
       const nx = dx / dist, ny = dy / dist, push = (min - dist) / 2;
       a.x -= nx * push; b.x += nx * push;
@@ -1052,11 +1055,12 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
   addEventListener('resize', () => {
     cancelAnimationFrame(rt);
     rt = requestAnimationFrame(() => {
+      const w0 = W;
       measure();
       for (const p of pieces) {
         p.el.style.setProperty('--d', D + 'px');
         p.r = D / 2;
-        p.x = clamp(p.x, p.r, W - p.r);
+        p.x = clamp(p.x * W / w0, p.r, W - p.r);
         if (p.y > floorY() - p.r) p.y = floorY() - p.r;
         if (p.state === 'rest') p.state = 'air';
       }
