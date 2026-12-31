@@ -622,8 +622,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
     if (!k) { part('ring').innerHTML = ''; return; }
     const [x, y] = at[k](F);
     part('ring').innerHTML = k === 'pat'
-      ? `<g><circle cx="${x}" cy="${y}" r="40" fill="#fff" fill-opacity=".75" stroke="${INK}" stroke-width="5" stroke-dasharray="9 9"/></g><g class="patpat" transform="translate(${x} ${y})"><g transform="scale(.8)">${heart(1)}</g></g>`
-      : `<g><circle cx="${x}" cy="${y}" r="33" fill="#fff" fill-opacity="${k === 'bandage' ? .1 : .55}" stroke="${INK}" stroke-width="5" stroke-dasharray="9 8"/></g>`;
+      ? `<g><circle cx="${x}" cy="${y}" r="40" fill="#fff" fill-opacity=".75" stroke="${INK}" stroke-width="5" stroke-dasharray="9 9"/></g><g transform="translate(${x} ${y + 4})"><g class="patpat">${heart(.8)}</g></g>`
+      : `<g><circle cx="${x}" cy="${y}" r="${k === 'bandage' ? 43 : 33}" fill="#fff" fill-opacity="${k === 'bandage' ? .1 : .55}" stroke="${INK}" stroke-width="5" stroke-dasharray="9 8"/></g>`;
   }
 
   function newVisit(first) {
