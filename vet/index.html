@@ -711,13 +711,15 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
     if (p && p.state !== 'drag') p.el.classList.add('hint');
   }
 
+  // The part of the floor where the tools land: beside the pet on wide screens, else all of it
+  const span = n => { const r = D / 2; return [land ? Math.min(box.x + box.w + r * 1.2, W - r * 2 * n) : r * 1.1, W - r * 1.1]; };
   function spawn(kind, i, n) {
     const el = document.createElement('div');
     el.className = 'piece';
     el.innerHTML = toolSvg(kind);
     el.setAttribute('role', 'button');
     el.setAttribute('aria-label', TOOLS[kind].word);
-    const r = D / 2, a = land ? Math.min(box.x + box.w + r * 1.2, W - r * 2 * n) : r * 1.1, b = W - r * 1.1;
+    const [a, b] = span(n);
     let x = n === 1 ? (a + b) / 2 : a + (b - a) * i / (n - 1);
     if (pieces.length === n - 1) { // coming back: land in the emptiest place
       let best = -1;
@@ -1063,15 +1065,18 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
   addEventListener('resize', () => {
     cancelAnimationFrame(rt);
     rt = requestAnimationFrame(() => {
-      const w0 = W;
       measure();
-      for (const p of pieces) {
+      const [a, b] = span(pieces.length);
+      pieces.filter(p => p.state !== 'stuck').sort((p, q) => p.x - q.x).forEach((p, i, all) => {
         p.el.style.setProperty('--d', D + 'px');
         p.r = D / 2;
-        p.x = clamp(p.x * W / w0, p.r, W - p.r);
-        if (p.y > floorY() - p.r) p.y = floorY() - p.r;
-        if (p.state === 'rest') p.state = 'air';
-      }
+        if (p.state === 'drag') return;
+        p.x = all.length < 2 ? (a + b) / 2 : a + (b - a) * i / (all.length - 1);
+        p.y = Math.min(p.y, floorY() - p.r);
+        p.vx = 0;
+        p.state = 'air';
+        p.noSnap = Infinity;
+      });
     });
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); });
