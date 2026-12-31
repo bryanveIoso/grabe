@@ -641,14 +641,14 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
     cancelAnimationFrame(raf);
     const t0 = performance.now();
     const tick = t => {
-      cx.clearRect(0, 0, innerWidth, innerHeight);
+      cx.clearRect(0, 0, cv.width, cv.height);
       for (const b of bits) {
         b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
         cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
       }
       bits = bits.filter(b => b.y < innerHeight + 40);
       if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
-      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+      else { bits = []; cx.clearRect(0, 0, cv.width, cv.height); }
     };
     raf = requestAnimationFrame(tick);
   }
