@@ -603,6 +603,17 @@ function aim(o){
   for (var i = 0; i < 3; i++){ var d = Math.abs(x - binX(i)); if (d < bd){ bd = d; best = i; } }
   if (T > 0.08 && bd < L.binW * 0.95) o.vx += (binX(best) + clamp(x - binX(best), -L.binW * 0.3, L.binW * 0.3) - x) / T;
 }
+// tapping a bin sends the waiting thing there
+function tapBin(b){
+  bins[b].hop = 1;
+  if (phase === 'sort' && item && item.mode === 'wait') hopInto(b);
+  else { SFX.bonk(); chat('This bin is for ' + BINS[b].say + '!', 'bin' + b, 4); }
+}
+document.addEventListener('keydown', function(e){
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  var b = ['1', '2', '3'].indexOf(e.key);
+  if (b >= 0){ initAudio(); wake(); idleT = 0; started = true; tapBin(b); }
+});
 cv.addEventListener('pointerdown', function(e){
   if (e.cancelable) e.preventDefault();
   initAudio(); wake();
@@ -620,13 +631,7 @@ cv.addEventListener('pointerdown', function(e){
   }
   if (truck.on && Math.abs(x - truck.x) < L.tu * 3.2 && y > L.truckY - L.tu * 3.2){ truck.hop = 1; SFX.honk(); chat('Beep beep!', 'truck', 3); return; }
   var b = y > L.rim - R * 0.5 && y < L.groundY + 12 ? overBin(x, y) : -1;
-  if (b >= 0){
-    bins[b].hop = 1;
-    // tapping a bin sends the waiting thing there
-    if (phase === 'sort' && o && o.mode === 'wait') hopInto(b);
-    else { SFX.bonk(); chat('This bin is for ' + BINS[b].say + '!', 'bin' + b, 4); }
-    return;
-  }
+  if (b >= 0){ tapBin(b); return; }
   sparks(x, y, 6, ['#fff7b0', '#ffd6f2', '#fff'], R * 3); tone(pentaFreq(Math.floor(rnd(0, 8))), 0.5, {vol:0.08});
 }, {passive:false});
 cv.addEventListener('pointermove', function(e){
