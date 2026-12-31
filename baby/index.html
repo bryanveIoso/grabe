@@ -58,7 +58,7 @@ html, body {
 body { position: fixed; inset: 0; color: var(--ink); font-family: var(--font-ui); }
 
 /* The world: a painted background, then everybody standing in it */
-#world { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
+#world { position: absolute; inset: 0; z-index: 0; isolation: isolate; overflow: hidden; touch-action: none; }
 #back, #back svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #back .cloud { animation: drift 70s linear infinite; }
 @keyframes drift { from { transform: translateX(-35%); } to { transform: translateX(115%); } }
@@ -536,7 +536,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
     paint() {
       const wob = this.sh > 0 ? Math.sin(this.sh * 30) * 7 * this.sh : 0;
       this.el.style.transform = `translate(${this.x.toFixed(1)}px,${this.y.toFixed(1)}px)`;
-      this.el.style.zIndex = this.mode === 'drag' || this.mode === 'fly' ? 5000 : Math.round(this.y) + this.layer;
+      this.el.style.zIndex = this.mode === 'drag' || this.mode === 'fly' ? 5000 : this.zi ?? Math.round(this.y) + this.layer;
       this.el.classList.toggle('up', this.mode === 'drag' || this.mode === 'fly' || !!this.inside);
       // thrown and dragged things turn around their middle, standing ones around their feet
       const h = this.box[1] * this.s * this.k * .48, mid = this.mode === 'fly' || this.mode === 'dizzy';
