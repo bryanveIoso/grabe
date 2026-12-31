@@ -1,0 +1,38 @@
+{
+  "name": "Stop and Go",
+  "short_name": "Stop and Go",
+  "description": "Press red and the cars stop. Press green and they go. Help animal friends cross the street.",
+  "id": "/stopgo/",
+  "start_url": "/stopgo/",
+  "scope": "/stopgo/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#bfe8fb",
+  "theme_color": "#bfe8fb",
+  "icons": [
+    {
+      "src": "/stopgo/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/stopgo/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/stopgo/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/stopgo/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
