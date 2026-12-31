@@ -718,7 +718,15 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
     el.setAttribute('role', 'button');
     el.setAttribute('aria-label', TOOLS[kind].word);
     const r = D / 2, a = land ? Math.min(box.x + box.w + r * 1.2, W - r * 2 * n) : r * 1.1, b = W - r * 1.1;
-    dropIn({ el, kind }, n === 1 ? (a + b) / 2 : a + (b - a) * i / (n - 1));
+    let x = n === 1 ? (a + b) / 2 : a + (b - a) * i / (n - 1);
+    if (pieces.length === n - 1) { // coming back: land in the emptiest place
+      let best = -1;
+      for (let c = 0; c <= 12; c++) {
+        const cx = a + (b - a) * c / 12, gap = Math.min(...pieces.map(p => Math.abs(p.x - cx)));
+        if (gap > best) { best = gap; x = cx; }
+      }
+    }
+    dropIn({ el, kind }, x);
   }
   const tapped = p => {
     if (round.phase === 'play') toss(p, spotAt(round.k), 'pet');
