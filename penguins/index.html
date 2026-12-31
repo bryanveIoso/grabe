@@ -1,0 +1,1484 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- no-zoom: stops pinch, double-tap and ctrl/wheel zoom, iOS Safari included. Keep this block in every game page. -->
+<style>html{touch-action:pan-x pan-y}</style>
+<script>
+(function(){
+  function stop(e){ if (e.cancelable) e.preventDefault(); }
+  ['gesturestart','gesturechange','gestureend','dblclick'].forEach(function(t){ document.addEventListener(t, stop, {passive:false}); });
+  document.addEventListener('touchmove', function(e){ if (e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) stop(e); }, {passive:false});
+  document.addEventListener('wheel', function(e){ if (e.ctrlKey) stop(e); }, {passive:false});
+  document.addEventListener('keydown', function(e){ if ((e.ctrlKey || e.metaKey) && /^[=+\-_0]$/.test(e.key)) stop(e); });
+})();
+</script>
+<title>Find the Baby Penguins · A 3D snowy island</title>
+<meta name="description" content="Walk Mochi the cat around a 3D snowy island, find the hiding baby penguins and take them home to Mama Penguin.">
+<meta name="theme-color" content="#c9e6fb">
+<link rel="icon" href="/penguins/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/penguins/apple-touch-icon.png">
+<link rel="manifest" href="/penguins/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Find the Baby Penguins">
+<meta name="application-name" content="Find the Baby Penguins">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/penguins/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/penguins/">
+<meta property="og:title" content="Find the Baby Penguins · A 3D snowy island">
+<meta property="og:description" content="The baby penguins are hiding all over the snow. Can you find them?">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&display=swap">
+<style>
+/* A 3D snowy island. Tap the ground and Mochi the cat walks there; drag to turn the view, pinch to zoom. Baby penguins hide around the
+   snow; walk up to one and it joins the parade. When all are found, take them home to Mama Penguin. */
+:root {
+  --ink: #3b2418;
+  --face: #fff6e6;
+  --rim: #2f86e0;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+html { box-sizing: border-box; height: 100%; background: #c9e6fb; }
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  height: 100%; margin: 0; overflow: hidden; color: var(--ink); font-family: var(--font-ui);
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+/* Blurred top and bottom edges make the island look like a tiny model */
+.soft { position: fixed; inset: 0 0 auto; height: 24%; pointer-events: none; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); -webkit-mask: linear-gradient(#000 20%, transparent); mask: linear-gradient(#000 20%, transparent); }
+.low-soft { inset: auto 0 0; height: 18%; -webkit-mask: linear-gradient(transparent, #000 85%); mask: linear-gradient(transparent, #000 85%); }
+.plain .soft { display: none; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; }
+.stage {
+  position: fixed; inset: 0; pointer-events: none;
+  display: flex; flex-direction: column; justify-content: space-between;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
+}
+.stage button, .stage a { pointer-events: auto; }
+
+/* Top bar (same as the other games), with one little penguin for each baby penguin to find */
+.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.count {
+  display: flex; flex-wrap: wrap; gap: 2px 4px; margin: 0; padding: 6px 12px; min-height: 44px; align-items: center;
+  border: 4px solid var(--ink); border-radius: 26px; background: var(--face); box-shadow: 0 5px 0 rgba(59, 36, 24, .3); list-style: none;
+}
+.count svg { display: block; width: clamp(24px, 4.6vmin, 37px); height: auto; color: #b9b5c6; }
+.count .got svg { color: #454f78; --b: #fffaf0; --o: #ff9a2e; animation: got .6s cubic-bezier(.3, 1.8, .5, 1); }
+.count .eye { display: none; }
+.count .got .eye { display: inline; }
+@keyframes got { from { transform: scale(2.4) rotate(-20deg); } }
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 4px solid var(--ink); border-radius: 999px; background: var(--face); box-shadow: 0 4px 0 rgba(59, 36, 24, .3);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap; text-decoration: none;
+}
+.ctrl:hover { background: #fff; }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+[hidden] { display: none !important; }
+@media (max-width: 860px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 8px; }
+}
+
+/* What to do now, and the "where are they?" button */
+.low { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; }
+.tell {
+  display: flex; align-items: center; gap: 14px; margin: 0; padding: 10px 22px 10px 12px; border: 5px solid var(--ink); border-radius: 26px; background: #ffd23d; box-shadow: 0 6px 0 rgba(59, 36, 24, .3);
+  font: 600 clamp(20px, 3.6vmin, 32px)/1.2 var(--font-display); text-wrap: balance; transition: opacity .3s;
+}
+.tell.off { opacity: 0; }
+.tell svg { flex: none; width: 1.9em; height: 1.9em; }
+.where {
+  flex: none; display: grid; place-items: center; width: clamp(76px, 14vmin, 112px); aspect-ratio: 1; margin-left: auto;
+  border: 5px solid var(--ink); border-radius: 50%; background: var(--rim); box-shadow: 0 6px 0 rgba(59, 36, 24, .35); color: #fff; cursor: pointer;
+}
+.where:active { transform: translateY(5px); box-shadow: 0 1px 0 rgba(59, 36, 24, .35); }
+.where svg { width: 66%; height: auto; }
+
+/* Start and finish cards */
+.card { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: clamp(12px, 3vmin, 26px); padding: 70px 18px 18px; text-align: center; pointer-events: none; }
+.card h1, .card h2 {
+  margin: 0; font: 700 clamp(44px, 11vmin, 112px)/1 var(--font-display); color: #fff; text-wrap: balance;
+  -webkit-text-stroke: clamp(8px, 1.8vmin, 16px) var(--ink); paint-order: stroke fill;
+}
+.go {
+  display: grid; place-items: center; width: clamp(120px, 26vmin, 210px); aspect-ratio: 1; border: 7px solid var(--ink); border-radius: 50%;
+  background: #ffc21f; box-shadow: 0 9px 0 rgba(59, 36, 24, .35); color: #fff; cursor: pointer; animation: beat 1.5s ease-in-out infinite;
+}
+/* Leave the middle free: the baby penguins are swimming there */
+#done { align-content: space-between; padding-bottom: 26px; }
+@media (max-aspect-ratio: 1) { #done { padding-bottom: 150px; } }
+#done .go { width: clamp(100px, 19vmin, 150px); }
+#done h2 { font-size: clamp(40px, 9vmin, 88px); }
+.go svg { width: 56%; }
+.how { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; margin: 6px 0 0; padding: 8px 20px; border: 4px solid var(--ink); border-radius: 26px; background: var(--face); font: 800 clamp(14px, 2.2vmin, 18px)/1.3 var(--font-ui); }
+@keyframes beat { 50% { transform: scale(1.07); } }
+.oops { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 20px; text-align: center; font: 600 22px/1.3 var(--font-display); }
+@media (prefers-reduced-motion: reduce) { .go, .count .got svg { animation: none; } }
+</style>
+</head>
+<body>
+<canvas id="view" role="img" aria-label="A 3D snowy island. Tap the ground to walk Mochi the cat."></canvas>
+<div class="soft" aria-hidden="true"></div><div class="soft low-soft" aria-hidden="true"></div>
+<div class="stage">
+  <header class="top">
+    <ul class="count" id="count" aria-label="Baby penguins found" hidden></ul>
+    <span></span>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+  <div class="card" id="title">
+    <h1>Find the Baby Penguins</h1>
+    <button class="go" id="goBtn" type="button" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12.500-7.500z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg></button>
+    <p class="how"><span>Tap to walk</span><span>Drag to look around</span><span>Pinch to zoom</span></p>
+  </div>
+  <div class="card" id="done" hidden>
+    <h2>You did it!</h2>
+    <button class="go" id="againBtn" type="button" aria-label="Play again"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-3-6.200"/><path d="M20 2.500v5.500h-5.500"/></svg></button>
+  </div>
+  <div class="low">
+    <p class="tell off" id="tell"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="10" fill="#fff6e6" stroke="#3b2418" stroke-width="3"/><path d="M9 9l7 5h8l7-5v14c0 6-5 9-11 9S9 29 9 23z" fill="#ff9f45"/><circle cx="15.500" cy="20" r="1.900" fill="#3b2418"/><circle cx="24.500" cy="20" r="1.900" fill="#3b2418"/><path d="M18.500 23.500h3l-1.500 1.800z" fill="#e2506c"/></svg><span aria-live="polite"></span></p>
+    <button class="where" id="whereBtn" type="button" aria-label="Where are the baby penguins?" hidden>
+      <svg viewBox="0 0 64 64" aria-hidden="true"><g transform="translate(-1 1)"><path d="M13 33c-6 5-8 11-7 17 4 0 7-3 9-6zM43 33c6 5 8 11 7 17-4 0-7-3-9-6z" fill="#33406e"/><path d="M28 4c10 0 15 7 15 16 0 5 3 10 3 19 0 11-7 17-18 17s-18-6-18-17c0-9 3-14 3-19 0-9 5-16 15-16z" fill="#33406e"/><path d="M28 17c3-4 11-3 11 4 0 5-1 6 0 10 3 13-2 21-11 21s-14-8-11-21c1-4 0-5 0-10 0-7 8-8 11-4z" fill="#fff"/><path d="M17 60c-3 0-5-1-4-3 2-3 6-4 11-3v6zM39 60c3 0 5-1 4-3-2-3-6-4-11-3v6zM23 26h10l-5 6z" fill="#ffb62e"/><circle cx="22" cy="22" r="2.500" fill="#3b2418"/><circle cx="34" cy="22" r="2.500" fill="#3b2418"/></g><path d="M52 14l5-8M57 22l4-1" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</div>
+<script type="module">
+import {
+  WebGLRenderer, Scene, PerspectiveCamera, Color, Fog, HemisphereLight, DirectionalLight, Mesh, Group, InstancedMesh,
+  Sprite, SpriteMaterial, CanvasTexture, SRGBColorSpace, PCFShadowMap, MeshStandardMaterial, MeshBasicMaterial,
+  SphereGeometry, CylinderGeometry, ConeGeometry, TorusGeometry, CircleGeometry, RingGeometry, BoxGeometry,
+  BufferAttribute, Vector2, Vector3, Matrix4, Quaternion, Euler, Box3, Raycaster, Plane, RepeatWrapping, DynamicDrawUsage, mergeGeometries, RoundedBoxGeometry,
+} from '/ducks/three.min.js';
+
+const $ = id => document.getElementById(id);
+const view = $('view'), soundBtn = $('soundBtn'), fsBtn = $('fsBtn'), tell = $('tell');
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.random() * a.length | 0];
+const ease = (rate, dt) => 1 - Math.exp(-rate * dt); // the same smoothing at any frame rate
+const turnTo = (from, to, k) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+// ---------- Sound ----------
+let soundOn = true;
+try { soundOn = localStorage.getItem('penguins-sound') !== 'off'; } catch {}
+let actx = null;
+function wake() {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+  } catch {}
+}
+function tone(freq, at = 0, dur = .3, vol = .16, type = 'sine', slide = 0) {
+  if (!soundOn || !actx) return;
+  try {
+    const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + .015);
+    g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+    o.connect(g).connect(actx.destination);
+    o.start(t); o.stop(t + dur + .05);
+  } catch {}
+}
+const sounds = {
+  peep: (vol = .07, up = 1) => [0, .15].forEach(a => tone(980 * up, a, .13, vol * 1.6, 'sine', 1500 * up)),
+  meow: () => { tone(520, 0, .2, .1, 'triangle', 880); tone(880, .18, .34, .1, 'triangle', 470); },
+  bell: () => { tone(2100, 0, .25, .035); tone(3150, 0, .18, .02); },
+  found: () => [523.25, 659.25, 783.99, 1046.5].forEach((f, k) => tone(f, k * .08, .35, .12)),
+  boing: () => tone(170, 0, .4, .14, 'triangle', 560),
+  chirp: () => [0, .11, .22].forEach((a, k) => tone(760 + k * 90, a, .1, .07, 'triangle', 1150 + k * 120)),
+  slide: () => tone(1500, 0, .32, .018, 'sine', 700),
+  snow: () => [420, 330].forEach((f, k) => tone(f, k * .06, .12, .06, 'triangle', f * .6)),
+  chime: () => [1318, 1568, 2093, 2637].forEach((f, k) => tone(f, k * .09, .6, .045)),
+  bark: () => [0, .24].forEach(a => tone(330, a, .16, .09, 'sawtooth', 240)),
+  snore: () => { tone(95, 0, .7, .13, 'triangle', 130); tone(420, .85, .6, .05, 'sine', 230); },
+  splash: () => { tone(900, 0, .16, .07, 'sine', 240); tone(1300, .05, .2, .05, 'sine', 320); },
+  whale: () => { tone(180, 0, .9, .13, 'sine', 420); tone(420, .8, 1, .1, 'sine', 210); },
+  win: () => [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, k) => tone(f, k * .13, .45, .13, 'triangle')),
+};
+const canSpeak = 'speechSynthesis' in window;
+let voice = null;
+function pickVoice() {
+  try {
+    const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+    voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name)) || en.find(v => v.default) || en[0] || null;
+  } catch {}
+}
+if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+const hush = () => { if (canSpeak) { try { speechSynthesis.cancel(); } catch {} } };
+function speak(text) {
+  if (!soundOn || !canSpeak) return;
+  hush();
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+    u.rate = .88; u.pitch = 1.25;
+    speechSynthesis.speak(u);
+  } catch {}
+}
+let tellTimer;
+// Show a line at the bottom and say it out loud.
+function say(text, stay = 5) {
+  tell.lastElementChild.textContent = text;
+  tell.classList.remove('off');
+  clearTimeout(tellTimer);
+  tellTimer = setTimeout(() => tell.classList.add('off'), stay * 1000);
+  speak(text);
+}
+function setSound(on) {
+  soundOn = on;
+  soundBtn.setAttribute('aria-pressed', String(on));
+  soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+  if (!on) hush();
+  try { localStorage.setItem('penguins-sound', on ? 'on' : 'off'); } catch {}
+}
+setSound(soundOn);
+soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); if (soundOn) sounds.found(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); });
+
+// ---------- Full screen ----------
+if (!document.fullscreenEnabled) fsBtn.hidden = true;
+fsBtn.addEventListener('click', async () => {
+  wake();
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+  } catch {}
+});
+document.addEventListener('fullscreenchange', () => {
+  const on = !!document.fullscreenElement;
+  fsBtn.setAttribute('aria-pressed', String(on));
+  fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+});
+
+// ---------- Drawing ----------
+let renderer;
+try { renderer = new WebGLRenderer({ canvas: view, antialias: true }); } catch {
+  document.querySelector('.stage').insertAdjacentHTML('beforeend', '<p class="oops">This browser can\'t show the 3D island. Try updating it, or open the game on another device.</p>');
+  $('title').hidden = true;
+  throw new Error('No WebGL');
+}
+const SKY = '#cfe8fb';
+let sharp = Math.min(devicePixelRatio || 1, 2);
+renderer.setPixelRatio(sharp);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = PCFShadowMap;
+const scene = new Scene();
+scene.background = new Color(SKY);
+scene.fog = new Fog(SKY, 60, 150);
+const camera = new PerspectiveCamera(38, 1, .5, 240);
+scene.add(new HemisphereLight('#eef4ff', '#8f9ff0', 1.65));
+const sun = new DirectionalLight('#fff1d8', 2.5);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 90 });
+sun.shadow.normalBias = .04;
+scene.add(sun, sun.target);
+
+// A Kit collects simple toy shapes in different colours and turns them into one mesh.
+// Boxes, cylinders and cones stand on y; balls and rings are centred on it.
+class Kit {
+  parts = [];
+  add(geo, color, x, y, z, o = {}) {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    g.deleteAttribute('uv');
+    g.applyMatrix4(new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(o.rx || 0, o.ry || 0, o.rz || 0)), new Vector3(o.sx || 1, o.sy || 1, o.sz || 1)));
+    if (o.flat) { g.deleteAttribute('normal'); g.computeVertexNormals(); }
+    const c = new Color(color), a = new Float32Array(g.attributes.position.count * 3);
+    for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; }
+    g.setAttribute('color', new BufferAttribute(a, 3));
+    this.parts.push(g);
+    return this;
+  }
+  box(w, h, d, c, x, y, z, o = {}) { return this.add(new RoundedBoxGeometry(w, h, d, 2, Math.min(o.r ?? .12, w / 2.05, h / 2.05, d / 2.05)).translate(0, h / 2, 0), c, x, y, z, o); }
+  cyl(top, bottom, h, c, x, y, z, o = {}) { return this.add(new CylinderGeometry(top, bottom, h, o.n || 18).translate(0, h / 2, 0), c, x, y, z, o); }
+  cone(r, h, c, x, y, z, o = {}) { return this.add(new ConeGeometry(r, h, o.n || 18).translate(0, h / 2, 0), c, x, y, z, o); }
+  ball(r, c, x, y, z, o = {}) { return this.add(new SphereGeometry(r, o.n || 16, 12), c, x, y, z, o); }
+  ring(r, thick, c, x, y, z, o = {}) { return this.add(new TorusGeometry(r, thick, 10, 24, o.arc || TAU), c, x, y, z, o); }
+  mesh(o = {}) {
+    const m = new Mesh(mergeGeometries(this.parts), new MeshStandardMaterial({ vertexColors: true, roughness: .62, ...o }));
+    m.castShadow = m.receiveShadow = true;
+    return m;
+  }
+}
+
+// ---------- The snowy island ----------
+// x goes right, z comes towards you. Mochi can walk anywhere in EDGE that isn't blocked.
+const EDGE = { x: 25.5, z: 19.5 };
+const HOME = { x: -16.6, z: 12.6, rx: 5.2, rz: 4 }; // the bay
+const props = [];    // things standing on the island: { mesh, x, z, w, d, name, act, wob }
+const POP = 6;       // how strongly a tapped thing wobbles
+function place(mesh, x, z, o = {}) {
+  mesh.position.set(x, 0, z);
+  mesh.rotation.y = o.ry || 0;
+  scene.add(mesh);
+  mesh.updateMatrixWorld(true);
+  const p = { mesh, x, z, w: 0, d: 0, round: false, solid: true, wob: 0, spin: 0, fade: 1, box: new Box3().setFromObject(mesh), ...o };
+  props.push(p);
+  return p;
+}
+
+// The island is made of 4 metre toy tiles, seen here from above (north is up):
+// s snow, p stone path, i ice. A frozen river runs from the mountain to the skating pond and on to the bay.
+const MAP = [
+  'sssssssssssss',
+  'ssssissssssss',
+  'ssssisppppppp',
+  'ssssiispsssps',
+  'sssssisppppps',
+  'ssssiiispssss',
+  'sssiiiispssss',
+  'ssssiiispppss',
+  'ssssiiissspss',
+  'sssssssssspss',
+];
+const TILE = 4;
+const tileAt = (x, z) => MAP[Math.floor(z / TILE + 5)]?.[Math.floor(x / TILE + 6.5)];
+const inBay = (x, z, extra = 0) => Math.hypot((x - HOME.x) / (HOME.rx + extra), (z - HOME.z) / (HOME.rz + extra)) < 1;
+const onIce = (x, z) => tileAt(x, z) === 'i' && !inBay(x, z, .7);
+const SNOW = '#e3ebf7', DRIFT = '#edf3fb', FROST = '#cfe0f4', PALE = '#f3f7fd';
+const ground = new Kit(), ice = new Kit();
+ground.box(53.4, 1.3, 41.4, '#a9cbe8', 0, -1.55, 0, { r: .3 });
+MAP.forEach((row, j) => [...row].forEach((t, i) => {
+  const x = (i - 6) * TILE, z = (j - 4.5) * TILE;
+  if (t === 'p') {
+    ground.box(3.96, .5, 3.96, '#c3cfe2', x, -.52, z, { r: .08 });
+    for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) // stepping stones swept clear of snow
+      ground.add(new BoxGeometry(rnd(1, 1.16), .06, rnd(1, 1.16)), pick(['#d9b99a', '#cfae90', '#e2c6a8']), x - 1.27 + a * 1.27, -.015, z - 1.27 + b * 1.27, { ry: rnd(-.06, .06) });
+  } else if (t === 'i') {
+    ice.box(4.2, .5, 4.2, '#9fd6f2', x, -.52, z, { r: .04 });
+    for (let k = 0; k < 2; k++) ice.cyl(1, 1, .01, k ? '#aedff6' : '#94cdec', x + rnd(-1, 1), -.024 + k * .002, z + rnd(-1, 1), { n: 20, sx: rnd(.6, 1.3), sz: rnd(.3, .7), ry: -.6 }); // cloudy patches
+    for (let k = 0; k < 4; k++) ice.add(new BoxGeometry(rnd(.5, 1.7), .012, .05), pick(['#e8f7ff', '#c9ecfb']), x + rnd(-1.1, 1.1), -.009, z + rnd(-1.6, 1.6), { ry: rnd(-.9, -.4) }); // skate marks
+  } else {
+    ground.box(3.98, .5, 3.98, SNOW, x, -.5, z, { r: .14 });
+    for (let k = 0; k < 2; k++) ground.ball(rnd(.8, 1.4), DRIFT, x + rnd(-.7, .7), -.02, z + rnd(-.7, .7), { n: 18, sy: .07, sx: 1.25 }); // soft drifts
+  }
+}));
+// Snow banks along both sides of the ice
+MAP.forEach((row, j) => [...row].forEach((t, i) => {
+  if (t !== 'i') return;
+  const x = (i - 6) * TILE, z = (j - 4.5) * TILE;
+  for (const s of [-1, 1]) {
+    if (row[i + s] === 's') for (let k = 0; k < 4; k++) ground.ball(rnd(.3, .46), PALE, x + s * 2.02, 0, z - 1.5 + k + rnd(-.15, .15), { n: 12, sy: .42, sz: 1.5 });
+    if (MAP[j + s]?.[i] === 's') for (let k = 0; k < 4; k++) ground.ball(rnd(.3, .46), PALE, x - 1.5 + k + rnd(-.15, .15), 0, z + s * 2.02, { n: 12, sy: .42, sx: 1.5 });
+  }
+}));
+ground.cyl(1, 1, .1, '#ffffff', HOME.x, -.04, HOME.z, { n: 44, sx: HOME.rx + .7, sz: HOME.rz + .7 });
+for (let i = 0; i < 70; i++) { // sparkles and tiny tufts poking out of the snow
+  const x = rnd(-25, 25), z = rnd(-19, 19);
+  if (tileAt(x, z) !== 's' || inBay(x, z, 1)) continue;
+  if (i % 3) ground.ball(.09, pick(['#ffffff', '#bfe0fb', '#d8d0fb']), x, .05, z, { n: 6 });
+  else for (let k = -1; k < 2; k++) ground.cone(.05, .36, '#7fb894', x + k * .09, 0, z, { n: 5, rz: -k * .35 });
+}
+const groundMesh = ground.mesh({ roughness: .9 });
+scene.add(groundMesh, ice.mesh({ roughness: .18 }));
+
+// Cold blue sea with sparkles that drift along
+const seaMap = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#6db9e8'; g.fillRect(0, 0, 512, 512);
+  const blob = (x, y, rx, ry, color, a) => { for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) { g.globalAlpha = a; g.fillStyle = color; g.beginPath(); g.ellipse(x + ox, y + oy, rx, ry, 0, 0, TAU); g.fill(); } };
+  for (let i = 0; i < 70; i++) blob(rnd(0, 512), rnd(0, 512), rnd(20, 70), rnd(5, 14), i % 2 ? '#83c9f1' : '#5cabe0', .35);
+  for (let i = 0; i < 26; i++) blob(rnd(0, 512), rnd(0, 512), rnd(4, 9), rnd(1.5, 3), '#f4fbff', .85);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.repeat.set(11, 11); t.anisotropy = 4;
+  return t;
+})();
+const sea = new Mesh(new CircleGeometry(170, 40), new MeshBasicMaterial({ map: seaMap }));
+sea.rotation.x = -Math.PI / 2; sea.position.y = -1.2;
+scene.add(sea);
+{ // icebergs and flat floes far out, past the whale
+  const k = new Kit();
+  for (let i = 0; i < 22; i++) {
+    const a = i / 22 * TAU + rnd(-.08, .08), x = Math.cos(a) * rnd(45, 62), z = Math.sin(a) * rnd(37, 52), r = rnd(1.6, 3.6);
+    k.cyl(r, r * 1.08, .5, '#ffffff', x, -1.35, z, { n: 7, sx: 1.4, flat: true });
+    if (i % 2) k.cone(r * .9, r * rnd(1, 1.7), '#d5eafa', x, -1.1, z, { n: 5, ry: i, flat: true }).cone(r * .55, r * .9, '#f6fbff', x + r * .7, -1, z + .4, { n: 5, ry: i * 2, flat: true });
+  }
+  scene.add(k.mesh({ roughness: .5 }));
+}
+
+const DARK = '#3a2a2e', WOOD = '#d98b4a', GLASS = '#3f86c4', ORANGE = '#ff9a2e';
+// The mountain in the corner, with a cave to peek into
+const MOUNTAIN = (() => {
+  const k = new Kit(), peak = (r, h, x, z, n) => k.cone(r, h, '#8ea6cf', x, 0, z, { n, flat: true, ry: x }).cone(r * .62, h * .62, '#f6faff', x, h * .4, z, { n, flat: true, ry: x });
+  peak(3.4, 5.4, -3, -.4, 7); peak(3.9, 7.6, .4, -.8, 8); peak(3, 4.8, 3.5, -.2, 7);
+  k.ball(1.3, '#2f4478', .2, .55, 2.05, { sz: .75, sy: 1.05 });
+  for (let i = 0; i < 7; i++) { const a = i / 6 * Math.PI; k.ball(.42, i % 2 ? '#d7ebfb' : '#b7dbf4', .2 + Math.cos(a) * 1.32, .25 + Math.sin(a) * 1.5, 2.65, { n: 8, flat: true }); }
+  return place(k.mesh(), -15, -16.4, { w: 5, d: 2.7, act: 'echo' });
+})();
+// A frozen waterfall where the ice river starts
+const FALLS = place((() => {
+  const k = new Kit();
+  for (let i = 0; i < 9; i++) k.cyl(.2, .34, 2.1 + Math.sin(i * 1.9) * .55, i % 2 ? '#bfe8fb' : '#8fd0f2', -1.4 + i * .35, 0, Math.sin(i * 2.3) * .18, { n: 9 });
+  k.ball(.8, PALE, -1, 2.35, -.15, { sy: .55, sx: 1.2 }).ball(.95, PALE, .3, 2.6, -.2, { sy: .5, sx: 1.2 }).ball(.7, PALE, 1.25, 2.25, -.1, { sy: .55 });
+  for (const x of [-1.75, 1.75]) k.ball(.7, '#8ea6cf', x, .4, 0, { n: 8, flat: true }).ball(.5, '#f6faff', x, .95, 0, { n: 10, sy: .5 });
+  return k.mesh({ roughness: .3 });
+})(), -7.6, -17.8, { w: 2.1, d: .6, act: 'chime' });
+
+// A log cabin with a thick snowy roof and a smoking chimney
+const chimneys = [];
+function cabin(x, z, wall, trim) {
+  const k = new Kit(), w = 3.1, d = 2.6, f = d / 2;
+  for (let i = 0; i < 5; i++) k.cyl(.24, .24, w + .3, i % 2 ? wall : trim, w / 2 + .15, .24 + i * .42, f - .1, { rz: Math.PI / 2, n: 10 }).cyl(.24, .24, w + .3, i % 2 ? wall : trim, w / 2 + .15, .24 + i * .42, -f + .1, { rz: Math.PI / 2, n: 10 });
+  k.box(w - .1, 2.2, d - .2, wall, 0, 0, 0, { r: .05 });
+  for (const s of [-1, 1]) k.box(2.35, .3, d + .7, '#a9673c', s * .88, 2.42, 0, { rz: -s * .7, r: .06 }).box(2.35, .34, d + .8, PALE, s * .92, 2.62, 0, { rz: -s * .7, r: .16 });
+  k.add(new CylinderGeometry(1.35, 1.35, d - .1, 3, 1).rotateX(Math.PI / 2).rotateZ(Math.PI), wall, 0, 2.3, 0, { sy: .62, flat: true });
+  k.box(.5, 1.1, .5, '#b86a5a', .85, 2.7, -.5, { r: .05 }).ball(.36, '#ffffff', .85, 3.85, -.5, { sy: .5 });
+  k.box(.95, 1.55, .16, '#fff6e6', -.55, 0, f + .1, { r: .05 }).box(.75, 1.4, .18, trim, -.55, 0, f + .13, { r: .05 }).ball(.06, '#ffd84d', -.32, .72, f + .25, { n: 8 });
+  k.box(.95, .85, .16, '#fff6e6', .75, .8, f + .1, { r: .05 }).box(.75, .65, .18, '#ffe08a', .75, .9, f + .12, { r: .04 }).box(.07, .65, .2, '#fff6e6', .75, .9, f + .12, { r: .02 }).box(.95, .14, .3, '#ffffff', .75, .72, f + .2, { r: .06 });
+  chimneys.push({ x: x + .85, y: 4, z: z - .5 });
+  return place(k.mesh(), x, z, { w: w / 2 + .15, d: d / 2 + .1, act: 'door' });
+}
+const C1 = cabin(1.2, -14.8, '#e8705f', '#b8443a'), C2 = cabin(6.2, -14.8, '#f2b84b', '#c98420'), C3 = cabin(11.2, -14.8, '#5fa8e0', '#2f6fb0'), C4 = cabin(16.2, -14.8, '#6cc48a', '#37905a'); cabin(21.2, -14.8, '#a98be6', '#6f52b8');
+
+// Snowy pine trees
+function pine(x, z, s = 1) {
+  const k = new Kit();
+  k.cyl(.2 * s, .26 * s, .8 * s, '#94613c', 0, 0, 0, { n: 10 });
+  for (let i = 0; i < 3; i++) {
+    const r = (1.25 - i * .3) * s, y = (.6 + i * .82) * s, h = (1.35 - i * .12) * s;
+    k.cone(r, h, i % 2 ? '#3f9d7c' : '#358a6e', 0, y, 0, { n: 12 }).cone(r * .74, h * .78, PALE, 0, y + h * .27, 0, { n: 12 });
+    for (let a = 0; a < 6; a++) k.ball(.17 * s, PALE, Math.cos(a * TAU / 6 + i) * r * .86, y + .1 * s, Math.sin(a * TAU / 6 + i) * r * .86, { n: 8, sy: .6 });
+  }
+  return place(k.mesh(), x, z, { round: true, w: .55 * s, act: 'snow' });
+}
+function bush(x, z) {
+  const k = new Kit();
+  k.ball(.72, '#4aa585', 0, .5, 0).ball(.56, '#58b592', .72, .4, .08).ball(.56, '#58b592', -.72, .4, .05);
+  k.ball(.64, PALE, 0, .74, -.03, { sy: .75 }).ball(.48, PALE, .72, .62, .03, { sy: .7 }).ball(.48, PALE, -.72, .62, 0, { sy: .7 });
+  for (let i = 0; i < 5; i++) k.ball(.1, '#7f6fe0', -.9 + i * .45, .42 + (i % 2) * .14, .6 - Math.abs(i - 2) * .05, { n: 8 });
+  return place(k.mesh(), x, z, { w: 1.15, d: .55, act: 'snow' });
+}
+function stall(x, z, stripe, goods) {
+  const k = new Kit();
+  k.box(3, .95, 1.4, WOOD, 0, 0, 0, { r: .08 }).box(3.04, .16, 1.44, '#b06a30', 0, .3, 0, { r: .04 });
+  for (const s of [-1, 1]) for (const t of [-.6, .6]) k.cyl(.06, .06, t < 0 ? 2.38 : 2.1, DARK, s * 1.4, 0, t, { n: 8 });
+  for (let i = 0; i < 5; i++) k.box(.68, .1, 2.2, i % 2 ? '#fff' : stripe, -1.36 + i * .68, 2.25, .1, { rx: .24, r: .04 });
+  for (let i = 0; i < 4; i++) k.ball(.5, PALE, -1.05 + i * .7, 2.48, -.45, { sy: .32, sx: 1.1 });
+  for (let b = 0; b < 4; b++) {
+    const gx = -1.1 + b * .73;
+    if (goods === 'cocoa') k.cyl(.17, .14, .34, ['#ff6b5e', '#4bb8f0', '#ffd32e', '#a873e8'][b], gx, .95, .3, { n: 14 }).cyl(.14, .14, .03, '#8a5a3c', gx, 1.27, .3, { n: 14 }).ball(.08, '#ffffff', gx - .04, 1.32, .3, { n: 8 }).ball(.07, '#ffffff', gx + .07, 1.32, .33, { n: 8 }).ring(.09, .03, ['#ff6b5e', '#4bb8f0', '#ffd32e', '#a873e8'][b], gx + .2, 1.12, .3);
+    else k.ball(.2, ['#6fb7ea', '#ff9a7a', '#8fd6b8', '#ffd05e'][b], gx, 1.08, .3, { sx: 1.45, sy: .8, sz: .6 }).cone(.15, .22, ['#6fb7ea', '#ff9a7a', '#8fd6b8', '#ffd05e'][b], gx - .42, 1.08, .3, { rz: -Math.PI / 2, n: 8, sz: .5 }).ball(.035, DARK, gx + .16, 1.12, .41, { n: 6 });
+  }
+  return place(k.mesh(), x, z, { w: 1.55, d: .75, act: 'snow' });
+}
+const COCOA = stall(9, -5.7, '#ff8fa8', 'cocoa'), FISH = stall(15.4, -5.4, '#5fb8f0', 'fish');
+
+// Igloos made of ice bricks, with a little tunnel to the door
+function igloo(x, z, s) {
+  const k = new Kit(), R = 2 * s;
+  for (let j = 0; j < 5; j++) {
+    const a = j / 5 * Math.PI / 2, r = Math.cos(a) * R, y = Math.sin(a) * R, n = Math.max(5, Math.round(13 * Math.cos(a)));
+    for (let i = 0; i < n; i++) { const t = (i + (j % 2) * .5) / n * TAU; k.box(TAU * r / n * .97, R * .34, R * .26, (i + j) % 3 ? '#e6f3fd' : '#cde6f8', Math.sin(t) * r * .93, y, Math.cos(t) * r * .93, { ry: t, rx: 0, r: .09 * s }); }
+  }
+  k.ball(R * .93, '#d9edfb', 0, .02, 0, { n: 26 }).ball(R * .3, '#f3faff', 0, R * .98, 0, { sy: .4 });
+  k.cyl(.92 * s, .92 * s, 1.1 * s, '#e6f3fd', 0, 0, R * .75, { rx: Math.PI / 2, n: 20 }).cyl(.68 * s, .68 * s, 1.12 * s, '#3b5a94', 0, 0, R * .76, { rx: Math.PI / 2, n: 20 }).ring(.8 * s, .15 * s, '#cde6f8', 0, 0, R * .75 + 1.1 * s, { arc: Math.PI });
+  return place(k.mesh(), x, z, { w: R * .92, d: R + .55 * s, act: 'echo' });
+}
+const IGLOO = igloo(-19.4, -7, 1), IGLOO2 = igloo(-23, .6, .8);
+
+function snowman(x, z, scarf, hat) {
+  const k = new Kit();
+  k.ball(.8, PALE, 0, .62, 0, { n: 20 }).ball(.58, PALE, 0, 1.55, 0, { n: 20 }).ball(.44, PALE, 0, 2.28, 0, { n: 20 });
+  k.ring(.42, .11, scarf, 0, 1.96, 0, { rx: Math.PI / 2 }).box(.2, .6, .1, scarf, .24, 1.35, .5, { rx: -.12, rz: -.12, r: .04 });
+  k.cone(.08, .5, '#ff8a2e', 0, 2.26, .4, { rx: Math.PI / 2, n: 8 });
+  for (const s of [-1, 1]) k.ball(.06, DARK, s * .16, 2.4, .39, { n: 8 }).ball(.07, '#ffb0b8', s * .27, 2.2, .33, { n: 8, sz: .5 }).cyl(.035, .05, .9, '#8a5a3c', s * .5, 1.6, 0, { rz: -s * 1.05, n: 6 });
+  for (let i = 0; i < 3; i++) k.ball(.06, DARK, 0, 1.75 - i * .24, .55 + (i === 1 ? .03 : 0), { n: 8 });
+  k.ball(.4, hat, 0, 2.5, -.02, { sy: .85 }).ring(.38, .085, '#ffffff', 0, 2.5, -.02, { rx: Math.PI / 2 }).ball(.13, '#ffffff', 0, 2.88, -.02, { n: 10 });
+  return place(k.mesh(), x, z, { round: true, w: .8, act: 'snow' });
+}
+const MAN = snowman(4.6, 8.6, '#ff6b8f', '#4b9bd8'), MAN2 = snowman(-3, -12.8, '#ffc23d', '#8f74e0');
+
+// A big polar bear having a nap
+const BEAR = place((() => {
+  const k = new Kit(), W = '#fbf6ea', S = '#ece3d0';
+  k.ball(1, W, -.35, .72, 0, { sx: 1.35, sy: .82, n: 22 }).ball(.62, W, 1.05, .52, .3, { n: 20, sx: 1.08, sy: .92 }).ball(.3, S, 1.42, .36, .66, { sy: .75, sx: 1.05 }).ball(.1, DARK, 1.5, .47, .92, { n: 10, sx: 1.4, sy: .8 });
+  for (const s of [-1, 1]) k.ball(.19, W, 1.02 + s * .4, 1.04, .12 - s * .06, { n: 12 }).ball(.1, '#f5b8b8', 1.03 + s * .4, 1.05, .25 - s * .06, { n: 8 }).ring(.1, .026, DARK, 1.18 + s * .27, .62, .82 - s * .1, { arc: Math.PI, rz: Math.PI, ry: .3 });
+  k.ball(.3, W, .65, .2, .95, { sx: 1.5, sy: .7 }).ball(.3, W, -1.2, .2, .75, { sx: 1.4, sy: .7 }).ball(.18, W, -1.72, .75, -.2, { n: 10 });
+  return k.mesh();
+})(), -14.2, -2.4, { w: 1.7, d: .95, act: 'snore' });
+
+// A hot spring: warm water, round stones and steam
+const FX = 4.8, FZ = 2;
+place((() => {
+  const k = new Kit().cyl(2, 2.1, .42, '#8f9dbd', 0, 0, 0, { n: 30 }).cyl(1.75, 1.75, .06, '#63d3cf', 0, .4, 0, { n: 30 });
+  for (let i = 0; i < 13; i++) { const a = i / 13 * TAU; k.ball(.4 + (i % 3) * .05, i % 2 ? '#a9b4cf' : '#95a3c4', Math.cos(a) * 1.92, .38, Math.sin(a) * 1.92, { n: 10, sy: .75 }); if (i % 2) k.ball(.33, PALE, Math.cos(a) * 1.96, .63, Math.sin(a) * 1.96, { n: 10, sy: .42 }); }
+  // a capybara soaking with a little towel on its head
+  k.ball(.62, '#b98552', -.35, .5, -.45, { sx: 1.2, sy: .75 }).ball(.42, '#c4915d', .3, .95, -.12, { sx: 1.1, sy: .92, sz: 1.15 }).ball(.24, '#a87445', .5, .84, .22, { sx: 1.05, sy: .85 }).ball(.05, DARK, .44, .92, .45, { n: 8 }).ball(.05, DARK, .62, .9, .42, { n: 8 });
+  for (const s of [-1, 1]) k.ball(.1, '#a87445', .24 + s * .3, 1.28, -.3 - s * .08, { n: 8 }).box(.16, .04, .05, DARK, .42 + s * .25, 1.04, .27 - s * .1, { r: .015, ry: .3 });
+  return k.box(.5, .12, .4, '#ffffff', .25, 1.32, -.12, { r: .05, ry: .3 }).box(.52, .05, .1, '#ff8fa8', .25, 1.36, -.12, { r: .02, ry: .3 }).mesh();
+})(), FX, FZ, { round: true, w: 2.15, act: 'splash' });
+
+const PLOW = (() => { // the snow plow
+  const k = new Kit();
+  k.box(3.1, 1, 1.9, '#ffb52e', -.2, .5, 0, { r: .2 }).box(1.35, 1.35, 1.75, '#ffcf52', .55, 1.4, 0, { r: .18 }).box(1.4, .65, 1.5, GLASS, .56, 1.8, 0, { r: .08 }).box(1.05, .65, 1.8, GLASS, .55, 1.8, 0, { r: .08 });
+  k.box(1.5, .1, 1.7, '#c98420', -1, 1.5, 0, { r: .04 }).ball(.62, PALE, -1.2, 1.6, 0, { sy: .55, sx: 1.05 }).cyl(.14, .16, .22, '#ff5b5b', .55, 2.75, 0, { n: 12 }).ball(.6, PALE, .55, 2.72, 0, { sy: .2, sz: 1.2 });
+  k.box(.3, 1.15, 2.7, '#ff6b5e', 1.95, .1, 0, { rz: .22, r: .08 }).box(.32, .16, 2.74, '#ffffff', 2.02, .14, 0, { rz: .22, r: .04 }).box(.6, .2, .3, DARK, 1.55, .6, 0);
+  for (const s of [-1, 1]) { k.box(2.7, .6, .42, DARK, -.25, .02, s * .85, { r: .28 }); for (let i = 0; i < 3; i++) k.cyl(.2, .2, .44, '#e6e9f2', -1.05 + i * .8, .32, s * .85 - .22, { rx: Math.PI / 2, n: 12 }); k.ball(.13, '#fff3b0', 1.35, 1.15, s * .6, { n: 10 }); }
+  return place(k.mesh(), 17.6, -9.9, { w: 2.2, d: 1.3, act: 'beep' });
+})();
+
+const SLIDE = place((() => { // a slide cut from blocks of ice
+  const k = new Kit();
+  for (let i = 0; i < 4; i++) k.box(.5, .45 * (i + 1), 1.3, i % 2 ? '#d5edfb' : '#bfe2f7', -2.15 + i * .42, 0, 0, { r: .07 });
+  k.box(1.2, 1.75, 1.4, '#cbe7f9', -.55, 0, 0, { r: .1 });
+  for (const s of [-1, 1]) k.box(1.2, .5, .18, '#f3faff', -.55, 1.7, s * .62, { r: .07 }).box(2.9, .3, .16, '#f3faff', 1.15, .92, s * .56, { rz: -.6, r: .06 });
+  return k.box(2.9, .16, 1.05, '#7fcaf0', 1.15, .82, 0, { rz: -.6, r: .05 }).box(1.7, .7, .9, '#cbe7f9', .5, 0, 0, { r: .1 }).ball(.5, PALE, 2.35, .05, 0, { sy: .4, sz: 1.4 }).mesh({ roughness: .3 });
+})(), 21, 6, { w: 2.35, d: .8, act: 'boing' });
+// A blow-up snow tube to bounce on
+const TRAMP = { x: 11.4, z: 14.8, r: 1.6 };
+const trampoline = place((() => {
+  const k = new Kit().cyl(1.4, 1.4, .1, '#ffe27a', 0, .3, 0, { n: 30 });
+  for (let i = 0; i < 8; i++) k.add(new TorusGeometry(1.45, .32, 10, 6, TAU / 8), i % 2 ? '#8f74e0' : '#ff9a2e', 0, .32, 0, { rx: Math.PI / 2, rz: i * TAU / 8 });
+  return k.mesh();
+})(), TRAMP.x, TRAMP.z, { solid: false, w: 1.6, d: 1.6, act: 'walk' });
+const SLED = place((() => {
+  const k = new Kit();
+  for (const s of [-1, 1]) k.box(2.4, .1, .12, '#8a5a3c', 0, .03, s * .45, { r: .04 }).ring(.3, .055, '#8a5a3c', 1.2, .36, s * .45, { arc: Math.PI, rz: -Math.PI / 2 }).cyl(.05, .05, .34, '#8a5a3c', -.7, .08, s * .45, { n: 8 }).cyl(.05, .05, .34, '#8a5a3c', .5, .08, s * .45, { n: 8 });
+  for (let i = 0; i < 3; i++) k.box(2.3, .1, .32, '#ff5b5b', 0, .4, -.36 + i * .36, { r: .04 });
+  return k.box(.9, .1, 1.1, '#ffe27a', -.55, .48, 0, { r: .04 }).ring(.5, .03, '#fff6e6', 1.5, .3, 0, { rx: Math.PI / 2 }).mesh();
+})(), 21.4, 12.4, { w: 1.4, d: .65, act: 'boing', ry: 0 });
+const FORT = place((() => { // a snow fort with snowballs ready
+  const k = new Kit();
+  for (let i = 0; i < 5; i++) { const a = (i - 2) * .32; k.box(.86, .95, .6, i % 2 ? '#e6f0fb' : PALE, Math.sin(a) * 2.6, 0, 2.2 - Math.cos(a) * 2.2, { ry: -a, r: .12 }); if (i % 2 === 0) k.box(.62, .4, .55, PALE, Math.sin(a) * 2.6, .9, 2.2 - Math.cos(a) * 2.2, { ry: -a, r: .1 }); }
+  k.cyl(.04, .04, 1.5, WOOD, 0, 1.1, 0, { n: 6 }).box(.62, .4, .04, '#4b9bd8', .33, 2.1, 0, { r: .015 });
+  for (const [x, y, z] of [[-.3, .2, .75], [.1, .2, .8], [.5, .2, .75], [-.1, .52, .77], [.3, .52, .77]]) k.ball(.21, '#ffffff', x, y, z, { n: 12 });
+  return k.mesh();
+})(), 13.6, 4.6, { w: 2, d: .8, act: 'snow' });
+const SKIS = place((() => { // skis and snowboards standing in the snow
+  const k = new Kit();
+  ['#ff6b5e', '#ffd32e', '#4bb8f0', '#a873e8'].forEach((c, i) => { const x = -1.35 + i * .9; if (i % 2) k.ball(.42, c, x, 1.2, 0, { sy: 2.8, sz: .14 }).ball(.424, '#fff', x, 1.2, 0, { sx: .5, sy: 1.2, sz: .16 }); else for (const s of [-1, 1]) k.box(.2, 2.4, .08, c, x + s * .16, 0, 0, { r: .04, rz: s * .05 }).ball(.1, '#fff', x + s * .22, 2.36, .02, { n: 8, sz: .6 }); });
+  k.box(3.9, .14, .3, WOOD, 0, .85, .02, { r: .04 }).cyl(.08, .08, 1, WOOD, -1.9, 0, 0, { n: 8 }).cyl(.08, .08, 1, WOOD, 1.9, 0, 0, { n: 8 });
+  return k.mesh();
+})(), 21.6, 1.6, { w: 2, d: .25, act: 'chime' });
+const BENCH = place((() => {
+  const k = new Kit();
+  for (let i = 0; i < 3; i++) k.box(2.2, .1, .22, WOOD, 0, .52, -.22 + i * .26, { r: .03 }).box(2.2, .2, .1, WOOD, 0, .72 + i * .26, -.42, { r: .03 });
+  for (const s of [-1, 1]) k.box(.14, .55, .7, DARK, s * .85, 0, 0, { r: .04 });
+  return k.box(1, .1, .85, '#ff8fa8', -.45, .6, .02, { r: .04 }).box(1, .5, .08, '#ff8fa8', -.45, .22, .44, { r: .03 }).box(1.02, .08, .1, '#fff', -.45, .4, .44, { r: .02 }).ball(.4, PALE, .6, 1.42, -.42, { sx: 1.2, sy: .3, sz: .4 }).mesh();
+})(), 12.8, .9, { w: 1.15, d: .5, act: 'snow' });
+function crystals(x, z) {
+  const k = new Kit();
+  for (const [a, h, r, px, pz, t] of [['#8fdcf7', 2.5, .42, 0, 0, .06], ['#b9b2f7', 1.8, .34, .65, .1, -.28], ['#7fc4f5', 1.6, .32, -.62, .12, .32], ['#c9f0ff', 1.1, .26, .3, .5, -.12], ['#a9e6f8', 1, .24, -.3, .5, .2]])
+    k.cyl(r, r * .8, h * .75, a, px, 0, pz, { n: 6, rz: t, flat: true }).cone(r, h * .3, a, px - Math.sin(t) * h * .75, Math.cos(t) * h * .75, pz, { n: 6, rz: t, flat: true });
+  return place(k.ball(.9, PALE, 0, 0, .1, { sy: .25, sx: 1.4 }).mesh({ roughness: .2 }), x, z, { w: 1, d: .6, act: 'chime' });
+}
+const GEMS = crystals(23.2, 16.6); crystals(-12.6, -11.6);
+const ROCK = place(new Kit().ball(1, '#97a5c6', 0, .45, 0, { sy: .85 }).ball(.6, '#a9b5d2', .85, .3, .2).ball(.4, '#b7c2da', -.85, .2, .3).ball(.8, PALE, 0, .85, -.05, { sy: .6 }).ball(.45, PALE, .85, .58, .15, { sy: .5 }).mesh(), 24, -5.4, { w: 1.3, d: .8, act: 'snow' });
+
+// The fishing hole in the ice. A seal pops up in it.
+const HOLE = { x: -4.4, z: 9.4 };
+place(new Kit().cyl(1.05, 1.1, .1, '#e8f7ff', 0, 0, 0, { n: 26 }).cyl(.85, .85, .12, '#2f7fbe', 0, 0, 0, { n: 26 }).mesh(), HOLE.x, HOLE.z, { round: true, w: .95, act: 'seal' });
+const seal = (() => {
+  const k = new Kit(), S = '#8b98b8', L = '#dfe5f2';
+  k.ball(.5, S, 0, .25, 0, { sy: 1.25 }).ball(.42, S, 0, .92, .05).ball(.16, L, -.11, .8, .4, { n: 12 }).ball(.16, L, .11, .8, .4, { n: 12 }).ball(.07, DARK, 0, .92, .5, { n: 8, sx: 1.3 });
+  for (const s of [-1, 1]) { k.ball(.075, DARK, s * .19, 1.03, .39, { n: 10 }).ball(.025, '#fff', s * .19 + .03, 1.07, .455, { n: 6 }).ball(.07, '#ffb0b8', s * .3, .88, .32, { n: 8, sz: .5 }); for (let i = 0; i < 2; i++) k.box(.24, .02, .02, '#fff', s * .32, .8 - i * .07, .42, { ry: s * .5, rz: s * (.1 - i * .2), r: .008 }); }
+  const m = k.mesh();
+  m.position.set(HOLE.x, 0, HOLE.z); m.up = 0; m.rotation.y = -.3;
+  scene.add(m);
+  return m;
+})();
+function bucket(x, z, c) {
+  return place(new Kit().cyl(.62, .46, .85, c, 0, 0, 0).ring(.62, .07, '#fff', 0, .85, 0, { rx: Math.PI / 2 }).cyl(.55, .55, .06, '#8fd0f2', 0, .78, 0).ring(.55, .04, '#fff', 0, .85, 0, { arc: Math.PI, ry: .4 }).mesh(), x, z, { round: true, w: .6, act: 'splash' });
+}
+const BUCKET = bucket(-1.6, 11.4, '#ff6b5e');
+
+// A campfire with logs to sit on
+const FIRE = { x: -18.2, z: 3.8 };
+place((() => {
+  const k = new Kit();
+  for (let i = 0; i < 9; i++) k.ball(.2, i % 2 ? '#a9b4cf' : '#8f9dbd', Math.cos(i * TAU / 9) * .78, .1, Math.sin(i * TAU / 9) * .78, { n: 8 });
+  for (let i = 0; i < 4; i++) k.cyl(.11, .11, 1, '#94613c', Math.cos(i * TAU / 4) * .42, .05, Math.sin(i * TAU / 4) * .42, { n: 8, rz: Math.cos(i * TAU / 4) * .85, rx: -Math.sin(i * TAU / 4) * .85 });
+  return k.mesh();
+})(), FIRE.x, FIRE.z, { round: true, w: .95, act: 'fire' });
+const flames = new Mesh(mergeGeometries(new Kit().cone(.42, 1.1, '#ff7a2e', 0, .15, 0, { n: 9 }).cone(.28, .8, '#ffb62e', .08, .18, .14, { n: 9 }).cone(.16, .5, '#fff0a0', .02, .2, .26, { n: 8 }).parts), new MeshBasicMaterial({ vertexColors: true }));
+flames.position.set(FIRE.x, 0, FIRE.z);
+scene.add(flames);
+for (const [x, z, ry] of [[-2, .2, 1.45], [.1, -1.9, 0]]) place(new Kit().cyl(.34, .34, 1.7, '#a9673c', .85, .3, 0, { rz: Math.PI / 2, n: 12 }).cyl(.28, .28, 1.74, '#e3b98a', .87, .3, 0, { rz: Math.PI / 2, n: 12 }).ball(.32, PALE, 0, .56, 0, { sx: 2.3, sy: .35 }).mesh(), FIRE.x + x, FIRE.z + z, { round: true, w: .75, act: 'snow', ry });
+
+const PINE = pine(-3.6, -17.4, 1.1), PINE2 = pine(24, -17.4, 1.1);
+pine(-23.4, -17.2, 1.2); pine(-24.2, -12.2); pine(-24.6, -4); pine(-24.2, 6.4, 1.1); pine(-24, 17.8, 1.2); pine(-9.4, 18.2); pine(2.6, 18, 1.2); pine(7.4, 12.6, .9); pine(19.4, 17.8, 1.1); pine(24.4, 8.8); pine(11.6, 8.2, .8); pine(13.8, -18.4, .9); pine(24.6, -1.8, .9); pine(-11.4, 4.2, .9);
+const B = [bush(-11.6, -7), bush(6.4, 17), bush(2.2, -6.2)];
+
+// Lamps that light the stone path
+for (const [x, z] of [[5.6, -7.6], [22.4, -7.4], [2.2, -.8], [17.8, .6], [10.6, 11.8], [18.6, 9]]) place(new Kit().cyl(.09, .13, 2.5, '#4a5a86', 0, 0, 0, { n: 10 }).box(.5, .62, .5, '#ffe28a', 0, 2.5, 0, { r: .1 }).cone(.46, .34, '#4a5a86', 0, 3.1, 0, { n: 4, ry: Math.PI / 4, flat: true }).ball(.34, PALE, 0, 3.32, 0, { sy: .45 }).mesh(), x, z, { round: true, w: .15, act: 'chime' });
+
+// People out in the snow, all wrapped up. Tap one and they wave.
+function person(x, z, coat, hat, skin, ry) {
+  const k = new Kit();
+  for (const s of [-1, 1]) k.box(.26, .5, .3, '#4a4460', s * .16, 0, 0, { r: .08 }).ball(.065, DARK, s * .17, 1.36, .43, { n: 10 }).ball(.07, '#ff9f9f', s * .3, 1.24, .36, { n: 8, sz: .5 });
+  k.box(.74, .72, .54, coat, 0, .4, 0, { r: .22 }).box(.76, .1, .56, '#ffffff', 0, .42, 0, { r: .05 }).ball(.47, skin, 0, 1.36, 0).ball(.5, hat, 0, 1.52, -.07, { sy: .86 }).ring(.45, .085, '#ffffff', 0, 1.6, -.02, { rx: Math.PI / 2 - .2 }).ball(.15, '#ffffff', 0, 2.02, -.1, { n: 10 }).ring(.33, .1, hat, 0, 1.04, 0, { rx: Math.PI / 2 }).ball(.14, hat, -.45, .6, .08);
+  const m = k.mesh(), arm = new Kit().box(.22, .44, .24, coat, 0, 0, 0, { r: .09 }).ball(.14, hat, 0, .5, 0).mesh();
+  arm.position.set(.4, .98, .03); arm.rotation.z = -2.7;
+  m.add(arm);
+  return Object.assign(place(m, x, z, { round: true, w: .5, act: 'wave', ry }), { arm, hi: 0 });
+}
+person(12, -7.8, '#ff8fbf', '#8f74e0', '#c98a5e', .2); person(19.6, -3.6, '#5fce6d', '#ff9a2e', '#f1c09a', -.3); person(15.2, 12.8, '#4bb8f0', '#ffb62e', '#8a5a3c', .1); person(-15.4, 5.6, '#ffd32e', '#3fa7a0', '#e0a878', -.8);
+
+// A cable car glides along behind the village
+const LINE = { y: 5.4, z: -20.1, a: -9.4, b: 25.4 };
+for (const x of [-9.4, 3.7, 13.7, 25.2]) place(new Kit().cyl(.1, .16, 5.5, '#7f8fb8', 0, 0, 0, { n: 10 }).box(.14, .14, 1.1, '#7f8fb8', 0, 5.42, 0, { r: .04 }).ball(.3, PALE, 0, 5.62, 0, { sy: .4 }).mesh(), x, LINE.z, { round: true, solid: false, w: .18, act: 'chime' });
+const wire = new Kit();
+for (const s of [-.45, .45]) wire.box(LINE.b - LINE.a, .05, .05, '#5b6a94', (LINE.a + LINE.b) / 2, LINE.y, LINE.z + s, { r: .02 });
+scene.add(wire.mesh());
+const gondolas = ['#ff6b5e', '#ffd32e', '#5fce6d', '#a873e8'].map((c, i) => {
+  const m = new Kit().cyl(.04, .04, .75, '#5b6a94', 0, -.75, 0, { n: 6 }).box(1.25, 1.05, .85, c, 0, -1.75, 0, { r: .22 }).box(1.28, .42, .88, '#cfeeff', 0, -1.35, 0, { r: .1 }).box(.1, .44, .9, c, 0, -1.36, 0, { r: .02 }).ball(.6, PALE, 0, -.72, 0, { sy: .22, sz: .75 }).mesh();
+  m.at = i / 4;
+  scene.add(m);
+  return m;
+});
+
+// The bay, with Mama Penguin on her ice floe and a little pier
+const water = new Mesh(new CircleGeometry(1, 48), new MeshStandardMaterial({ color: '#3fa3dd', roughness: .2 }));
+water.rotation.x = -Math.PI / 2; water.scale.set(HOME.rx, HOME.rz, 1); water.position.set(HOME.x, .07, HOME.z); water.receiveShadow = true;
+scene.add(water);
+const pads = new Kit();
+for (const [a, r, s] of [[1.9, .9, .4], [2.6, .92, .34], [4.1, .9, .38], [5, .92, .3], [.9, .9, .36]]) // little floes
+  pads.cyl(s, s * 1.05, .1, '#f4faff', HOME.x + Math.cos(a) * HOME.rx * r, .06, HOME.z + Math.sin(a) * HOME.rz * r, { n: 7, ry: a, flat: true });
+for (let i = 0; i < 22; i++) { // a rim of snow and ice, open at the pier
+  const a = .35 + i / 21 * (TAU - .7), r = .3 + (i * 7 % 5) * .06;
+  pads.ball(r, i % 3 ? PALE : '#bfe2f7', HOME.x + Math.cos(a) * (HOME.rx + .25), r * .25, HOME.z + Math.sin(a) * (HOME.rz + .25), { n: 10, sy: .75, sx: 1.3 });
+}
+const PIER = { x: HOME.x + HOME.rx + .3, z: HOME.z };
+for (let i = 0; i < 5; i++) pads.box(.42, .14, 1.7, i % 2 ? '#c98a52' : '#dba06a', PIER.x + .2 - i * .45, .14, PIER.z, { r: .04 });
+for (const s of [-1, 1]) pads.cyl(.09, .09, .8, '#a9673c', PIER.x - 1.5, 0, PIER.z + s * .8, { n: 8 }).ball(.14, '#ffffff', PIER.x - 1.5, .84, PIER.z + s * .8, { n: 8, sy: .7 });
+scene.add(pads.mesh());
+const floe = new Kit().cyl(1.55, 1.7, .34, '#ffffff', 0, -.1, 0, { n: 9, flat: true }).cyl(1.72, 1.6, .2, '#bfe2f7', 0, -.22, 0, { n: 9, flat: true }).mesh();
+floe.position.set(HOME.x - .6, 0, HOME.z);
+scene.add(floe);
+
+// A whale swims around the island. Tap it and it blows water.
+const whale = new Kit().ball(1.7, '#4f8fd6', 0, .1, 0, { sx: 1.75, sy: .82, n: 24 }).ball(1.62, '#e3f0fb', .25, -.22, 0, { sx: 1.7, sy: .7, n: 24 }).ball(.6, '#4f8fd6', -2.9, .25, 0, { sx: 1.9, sy: .6, rz: -.35 }).ball(.62, '#4f8fd6', -4, .85, .55, { sx: 1.1, sy: .24, sz: .8, ry: .6 }).ball(.62, '#4f8fd6', -4, .85, -.55, { sx: 1.1, sy: .24, sz: .8, ry: -.6 })
+  .ball(.13, DARK, 2.2, .25, .98, { n: 10 }).ball(.13, DARK, 2.2, .25, -.98, { n: 10 }).ball(.16, '#ff9fc0', 1.95, -.02, 1.22, { n: 8 }).ball(.16, '#ff9fc0', 1.95, -.02, -1.22, { n: 8 }).cyl(.18, .22, .12, '#3a72b4', .5, 1.44, 0, { n: 12 }).mesh();
+scene.add(whale);
+
+// A snowball to push around. It grows as it rolls, and when it gets too big it goes poof.
+const BALL = { x: 9.6, z: 6.2, r: .5 };
+const ball = (() => {
+  const k = new Kit().ball(.5, '#ffffff', 0, 0, 0, { n: 20 });
+  for (let i = 0; i < 9; i++) { const y = 1 - (i + .5) / 4.5, r = Math.sqrt(1 - y * y), a = i * 2.4; k.ball(.17, '#c4dcf3', Math.cos(a) * r * .37, y * .37, Math.sin(a) * r * .37, { n: 8 }); }
+  return k.mesh();
+})();
+ball.r = BALL.r;
+ball.position.set(BALL.x, BALL.r, BALL.z);
+scene.add(ball);
+const ballV = new Vector2();
+
+// ---------- Mochi ----------
+const mochi = new Group(), mo = {};
+(() => {
+  const O = '#ff9f45', S = '#e67a22', W = '#fff4e2';
+  const body = new Kit().ball(.46, O, 0, .62, -.05, { sz: 1.35, sy: .92 }).ball(.33, W, 0, .52, .2, { sz: 1.1, sy: .9 });
+  for (let i = 0; i < 3; i++) body.ring(.41 - i * .035, .05, S, 0, .64, -.12 - i * .2, { arc: Math.PI, sy: 1.02 });
+  body.ring(.31, .1, '#ff6b8f', 0, .87, .31, { rx: 1.1 }).box(.2, .42, .09, '#ff6b8f', .3, .4, .5, { rx: -.2, rz: .15, r: .035 }).box(.21, .07, .1, '#fff', .3, .44, .49, { rx: -.2, rz: .15, r: .02 }).ball(.12, '#ffd32e', 0, .7, .62).ball(.03, DARK, 0, .66, .73, { n: 6 });
+  mo.body = body.mesh();
+  const head = new Kit().ball(.56, O, 0, 0, 0, { sx: 1.12, sy: .95 }).ball(.23, W, -.13, -.17, .42, { sz: .75, sy: .8 }).ball(.23, W, .13, -.17, .42, { sz: .75, sy: .8 }).ball(.07, '#ff7f9c', 0, -.07, .6, { sx: 1.3, n: 10 });
+  for (const s of [-1, 1]) {
+    head.cone(.24, .42, O, s * .36, .33, 0, { rz: -s * .3, n: 12 }).cone(.14, .28, '#ffb7c5', s * .355, .36, .09, { rz: -s * .3, n: 10 });
+    head.ball(.115, DARK, s * .24, .07, .47, { sy: 1.25 }).ball(.04, '#fff', s * .24 + .04, .13, .575, { n: 8 }).ball(.09, '#ffb08a', s * .42, -.12, .38, { sz: .5, n: 8 });
+    for (let i = 0; i < 2; i++) head.box(.34, .025, .025, '#fff', s * .55, -.12 - i * .1, .4, { rz: s * (.12 - i * .25), ry: s * .5, r: .01 });
+    head.box(.07, .2, .05, S, s * .17, .4, .36, { rx: -.75, rz: -s * .15, r: .02 });
+  }
+  head.box(.08, .26, .05, S, 0, .42, .33, { rx: -.75, r: .02 });
+  head.ball(.36, '#3f8fe6', 0, .47, -.07, { sy: .82, n: 18 }).ring(.335, .08, '#ffd23d', 0, .47, -.07, { rx: Math.PI / 2 - .14 }).ball(.14, '#ffd23d', 0, .83, -.1, { n: 10 }); // a woolly hat
+  mo.head = head.mesh();
+  mo.head.position.set(0, 1.2, .42);
+  mo.legs = [[-.2, .32], [.2, .32], [-.2, -.42], [.2, -.42]].map(([x, z]) => {
+    const l = new Kit().cyl(.13, .13, .4, O, 0, -.4, 0, { n: 10 }).ball(.175, '#3f8fe6', 0, -.37, .04, { sy: .8, n: 10 }).ring(.13, .045, '#ffd23d', 0, -.24, 0, { rx: Math.PI / 2 }).mesh();
+    l.position.set(x, .45, z);
+    return l;
+  });
+  mo.tail = [];
+  let at = new Group();
+  at.position.set(0, .72, -.6);
+  const first = at;
+  for (let i = 0; i < 5; i++) {
+    at.add(new Kit().ball(.13 - i * .006, i === 4 ? W : i % 2 ? S : O, 0, .1, 0, { sy: 1.35, n: 10 }).mesh());
+    mo.tail.push(at);
+    if (i < 4) { const next = new Group(); next.position.y = .2; at.add(next); at = next; }
+  }
+  mo.all = new Group();
+  mo.all.add(mo.body, mo.head, first, ...mo.legs);
+  mo.all.scale.setScalar(1.12);
+  mochi.add(mo.all);
+})();
+scene.add(mochi);
+
+// ---------- Penguins ----------
+const SCARVES = ['#ff5b7f', '#3fa7e0', '#ffb62e', '#a873e8', '#3fbf6f', '#ff8a3c', '#26b8b0', '#ff8fd0', '#5b7fe0', '#e84f5e'];
+function penguinModel(scarf, mama) {
+  const g = new Group(), k = new Kit(), h = new Kit();
+  const BACK = mama ? '#323b63' : '#9aa8c6', CAP = mama ? '#323b63' : '#454f78', WHITE = '#fffaf0';
+  g.rotation.order = 'YXZ'; // lean forward along the way it faces, to slide on its tummy
+  k.ball(.42, BACK, 0, .5, -.03, { sy: 1.16, n: 20 }).ball(.37, WHITE, 0, .47, .1, { sy: 1.12, sx: .9, n: 20 }).ball(.13, BACK, 0, .22, -.42, { sz: 1.3, sy: .6, n: 10 });
+  for (const s of [-1, 1]) k.ball(.15, ORANGE, s * .19, .06, .16, { sy: .45, sz: 1.5, n: 10 });
+  if (mama) k.ball(.2, '#ffcf52', 0, .84, .2, { sx: 1.35, sy: .7 });
+  else k.ring(.27, .085, scarf, 0, .85, .02, { rx: Math.PI / 2 }).box(.13, .34, .08, scarf, .14, .54, .4, { rx: -.12, rz: -.12, r: .03 }).box(.14, .06, .085, '#fff', .16, .54, .405, { rx: -.12, rz: -.12, r: .02 });
+  g.add(k.mesh());
+  h.ball(.38, CAP, 0, .2, 0, { sx: 1.06, n: 20 });
+  for (const s of [-1, 1]) h.ball(.235, WHITE, s * .15, .19, .19, { sy: 1.08, sz: .95, n: 16 }).ball(.075, DARK, s * .165, .25, .385, { sy: 1.25, n: 10 }).ball(.027, '#fff', s * .165 + .025, .295, .45, { n: 6 }).ball(.065, '#ff9fb0', s * .27, .12, .335, { sz: .5, n: 8 });
+  h.cone(.085, .2, ORANGE, 0, .14, .38, { rx: Math.PI / 2, n: 10, sx: 1.35 });
+  if (mama) h.ball(.13, '#ff6f91', -.13, .55, .05, { sx: 1.2 }).ball(.13, '#ff6f91', .13, .55, .05, { sx: 1.2 }).ball(.07, '#fff', 0, .55, .09);
+  else h.ball(.06, CAP, 0, .6, -.02, { sy: 1.7, n: 8 }).ball(.05, CAP, .07, .57, -.03, { sy: 1.6, rz: -.5, n: 8 });
+  g.head = h.mesh();
+  g.head.position.set(0, .9, .02);
+  g.add(g.head);
+  g.wings = [-1, 1].map(s => { // flippers hang from the shoulders
+    const w = new Kit().ball(.24, BACK, 0, -.2, 0, { sx: .32, sz: .62, sy: 1.15, n: 12 }).mesh();
+    w.position.set(s * .39, .74, .02); w.side = s; w.rotation.z = s * .25;
+    g.add(w);
+    return w;
+  });
+  g.lie = 0; // 0 standing up, 1 flat on its tummy
+  return g;
+}
+const mama = penguinModel('', true);
+mama.scale.setScalar(2.1);
+mama.position.set(HOME.x - .6, .24, HOME.z);
+scene.add(mama);
+
+// Where a baby penguin can hide. `near` is how close Mochi has to come.
+const SPOTS = [
+  { x: FX + .2, z: FZ + 1.15, y: .2, near: 2.9, say: 'In the warm bath!' },
+  { x: B[0].x, z: B[0].z - 1.25, say: 'Behind the snowy bush!' },
+  { x: B[1].x, z: B[1].z - 1.25, say: 'Behind the snowy bush!' },
+  { x: B[2].x, z: B[2].z - 1.2, say: 'Behind the snowy bush!' },
+  { x: 8.7, z: -15.2, say: 'Between the cabins!' },
+  { x: C3.x, z: C3.z - 2.3, near: 2.4, say: 'Behind the blue cabin!' },
+  { x: 18.7, z: -15.2, say: 'Between the cabins!' },
+  { x: COCOA.x, z: COCOA.z - 1.5, say: 'Behind the hot cocoa!' },
+  { x: FISH.x - .3, z: FISH.z + .2, y: .95, near: 2.7, say: 'With the yummy fish!' },
+  { x: IGLOO.x, z: IGLOO.z + 2.7, say: 'In the igloo!' },
+  { x: IGLOO2.x + .2, z: IGLOO2.z - 2.4, near: 2.4, say: 'Behind the little igloo!' },
+  { x: MOUNTAIN.x + .2, z: MOUNTAIN.z + 2.85, near: 2.4, say: 'In the mountain cave!' },
+  { x: FALLS.x + .5, z: FALLS.z + 1.2, say: 'By the frozen waterfall!' },
+  { x: MAN.x, z: MAN.z - 1.4, say: 'Behind the snowman!' },
+  { x: MAN2.x, z: MAN2.z - 1.4, say: 'Behind the snowman!' },
+  { x: BEAR.x - .5, z: BEAR.z - 1.5, near: 2.4, say: 'Behind the sleepy bear!' },
+  { x: PLOW.x - 1.1, z: PLOW.z, y: 1.8, near: 3.2, say: 'On the snow plow!' },
+  { x: SLIDE.x - .55, z: SLIDE.z, y: 1.75, near: 3, say: 'On the ice slide!' },
+  { x: TRAMP.x, z: TRAMP.z, y: .4, near: 2.3, bounce: true, say: 'On the bouncy tube!' },
+  { x: SLED.x + .2, z: SLED.z, y: .5, near: 2.6, say: 'On the red sled!' },
+  { x: FORT.x, z: FORT.z - 1.4, say: 'Behind the snow fort!' },
+  { x: SKIS.x, z: SKIS.z - 1.1, say: 'Behind the skis!' },
+  { x: BENCH.x + .5, z: BENCH.z + .05, y: .62, near: 2.4, say: 'On the bench!' },
+  { x: GEMS.x, z: GEMS.z - 1.3, say: 'Behind the ice crystals!' },
+  { x: ROCK.x, z: ROCK.z - 1.4, say: 'Behind the snowy rock!' },
+  { x: BUCKET.x, z: BUCKET.z, y: .8, near: 2.4, say: 'In the red bucket!' },
+  { x: FIRE.x + 1.5, z: FIRE.z + .9, say: 'By the warm campfire!' },
+  { x: PINE.x, z: PINE.z - 1.2, say: 'Behind the snowy tree!' },
+  { x: PINE2.x, z: PINE2.z - 1.2, say: 'Behind the snowy tree!' },
+];
+
+// ---------- Finding the way ----------
+// The ground is cut into half-metre squares. route() walks around whatever is in between.
+const CELL = .5, NX = Math.round(EDGE.x * 4) + 1, NZ = Math.round(EDGE.z * 4) + 1, BODY = .5;
+const free = new Uint8Array(NX * NZ);
+const cx = x => clamp(Math.round((x + EDGE.x) / CELL), 0, NX - 1), cz = z => clamp(Math.round((z + EDGE.z) / CELL), 0, NZ - 1);
+const wx = i => (i % NX) * CELL - EDGE.x, wz = i => (i / NX | 0) * CELL - EDGE.z;
+function blocked(x, z) {
+  if (Math.hypot((x - HOME.x) / (HOME.rx + BODY), (z - HOME.z) / (HOME.rz + BODY)) < 1 && !(x > PIER.x - .6 && Math.abs(z - PIER.z) < .8)) return true;
+  return props.some(p => p.solid && (p.round
+    ? Math.hypot(x - p.x, z - p.z) < p.w + BODY
+    : Math.hypot(Math.max(0, Math.abs(x - p.x) - p.w), Math.max(0, Math.abs(z - p.z) - p.d)) < BODY));
+}
+for (let i = 0; i < free.length; i++) free[i] = blocked(wx(i), wz(i)) ? 0 : 1;
+const START = { x: -.6, z: 3 };
+{ // keep only squares Mochi can really get to
+  const seen = new Uint8Array(free.length), todo = [cz(START.z) * NX + cx(START.x)];
+  seen[todo[0]] = 1;
+  while (todo.length) {
+    const i = todo.pop(), x = i % NX;
+    for (const [n, ok] of [[i - 1, x > 0], [i + 1, x < NX - 1], [i - NX, i >= NX], [i + NX, i + NX < free.length]]) if (ok && free[n] && !seen[n]) { seen[n] = 1; todo.push(n); }
+  }
+  free.set(seen);
+}
+function nearestFree(x, z, from) {
+  const c = cz(z) * NX + cx(x);
+  if (free[c]) return c;
+  let best = c, score = 1e9;
+  for (let i = 0; i < free.length; i++) {
+    if (!free[i]) continue;
+    const s = Math.hypot(wx(i) - x, wz(i) - z) + (from ? Math.hypot(wx(i) - from.x, wz(i) - from.z) * .02 : 0);
+    if (s < score) { score = s; best = i; }
+  }
+  return best;
+}
+function clear(ax, az, bx, bz) {
+  const n = Math.ceil(Math.hypot(bx - ax, bz - az) / .2);
+  for (let i = 1; i <= n; i++) if (!free[cz(az + (bz - az) * i / n) * NX + cx(ax + (bx - ax) * i / n)]) return false;
+  return true;
+}
+const gScore = new Float32Array(free.length), cameFrom = new Int32Array(free.length);
+function route(ax, az, bx, bz) {
+  const a = nearestFree(ax, az), goal = nearestFree(bx, bz, { x: ax, z: az });
+  const gx = free[cz(bz) * NX + cx(bx)] ? bx : wx(goal), gz = free[cz(bz) * NX + cx(bx)] ? bz : wz(goal);
+  if (clear(ax, az, gx, gz)) return [{ x: gx, z: gz }];
+  gScore.fill(1e9); gScore[a] = 0; cameFrom[a] = -1;
+  const heap = [[0, a]], h = i => Math.hypot((i % NX) - (goal % NX), (i / NX | 0) - (goal / NX | 0));
+  const push = e => { let i = heap.push(e) - 1; while (i) { const p = i - 1 >> 1; if (heap[p][0] <= e[0]) break; heap[i] = heap[p]; i = p; } heap[i] = e; };
+  const pop = () => {
+    const top = heap[0], e = heap.pop();
+    if (heap.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= e[0]) break; heap[i] = heap[c]; i = c; } heap[i] = e; }
+    return top;
+  };
+  while (heap.length) {
+    const [f, i] = pop();
+    if (i === goal) break;
+    if (f > gScore[i] + h(i) + 1e-3) continue;
+    const x = i % NX, z = i / NX | 0;
+    for (let dz = -1; dz < 2; dz++) for (let dx = -1; dx < 2; dx++) {
+      if ((!dx && !dz) || x + dx < 0 || x + dx >= NX || z + dz < 0 || z + dz >= NZ) continue;
+      const n = i + dx + dz * NX;
+      if (!free[n] || (dx && dz && (!free[i + dx] || !free[i + dz * NX]))) continue;
+      const g = gScore[i] + (dx && dz ? 1.4142 : 1);
+      if (g < gScore[n] - 1e-4) { gScore[n] = g; cameFrom[n] = i; push([g + h(n), n]); }
+    }
+  }
+  const cells = [];
+  for (let i = goal; i !== -1 && i !== undefined && gScore[i] < 1e9; i = cameFrom[i]) cells.push({ x: wx(i), z: wz(i) });
+  cells.reverse();
+  if (cells.length) cells[cells.length - 1] = { x: gx, z: gz };
+  const out = []; // pull the string tight
+  let at = { x: ax, z: az };
+  for (let i = 0; i < cells.length;) {
+    let j = i;
+    for (let k = cells.length - 1; k > i; k--) if (clear(at.x, at.z, cells[k].x, cells[k].z)) { j = k; break; }
+    out.push(at = cells[j]);
+    i = j + 1;
+  }
+  return out;
+}
+
+// ---------- Little effects ----------
+const bits = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial(), 220), bitList = [];
+bits.instanceMatrix.setUsage(DynamicDrawUsage);
+bits.frustumCulled = false; bits.count = 0;
+scene.add(bits);
+const CONFETTI = ['#ff5b7f', '#ffd32e', '#3fa7e0', '#46b85a', '#a873e8', '#ff8a3c'].map(c => new Color(c)), DROPS = ['#ffffff', '#9fe4ff', '#6bcff5'].map(c => new Color(c)), FLUFF = ['#ffffff', '#e4f1fd', '#cfe3f8'].map(c => new Color(c));
+function burst(x, y, z, n, colors, o = {}) {
+  if (calm.matches) n = Math.ceil(n / 4);
+  for (let i = 0; i < n && bitList.length < 220; i++) {
+    const a = rnd(0, TAU), s = rnd(.4, 1) * (o.wide || 2.4);
+    bitList.push({ x, y, z, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: rnd(.5, 1) * (o.up || 5), r: rnd(0, 6), s: rnd(.09, .17), c: pick(colors), life: rnd(.8, 1.3) * (o.life || 1), g: o.g ?? 9 });
+  }
+}
+const flakes = Array.from({ length: calm.matches ? 40 : 190 }, () => ({ x: rnd(-18, 18), y: rnd(0, 13), z: rnd(-18, 18), v: rnd(.7, 1.5), s: rnd(.04, .085), p: rnd(0, 6) }));
+const snow = new InstancedMesh(new SphereGeometry(1, 6, 5), new MeshBasicMaterial({ color: '#ffffff' }), flakes.length);
+snow.instanceMatrix.setUsage(DynamicDrawUsage); snow.frustumCulled = false;
+scene.add(snow);
+const ripples = Array.from({ length: 10 }, () => {
+  const m = new Mesh(new RingGeometry(.82, 1, 36), new MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.t = 9;
+  scene.add(m);
+  return m;
+});
+function ripple(x, y, z, size = 1.5) {
+  const m = ripples.reduce((a, b) => b.t > a.t ? b : a);
+  m.position.set(x, y, z); m.t = 0; m.size = size;
+}
+// Little three-toed tracks that lead to the next baby penguin
+const PRINTS = 60;
+const toe = a => new CircleGeometry(.075, 10).scale(.75, 1.9, 1).translate(0, .15, 0).rotateZ(a);
+const prints = new InstancedMesh(mergeGeometries([new CircleGeometry(.11, 14), toe(-.6), toe(0), toe(.6)].map(g => g.rotateX(-Math.PI / 2))), new MeshBasicMaterial({ color: '#f2711c' }), PRINTS);
+prints.frustumCulled = false; prints.count = 0;
+scene.add(prints);
+// The spot Mochi is walking to, and the ring that marks it
+const mark = new Mesh(new RingGeometry(.34, .5, 30), new MeshBasicMaterial({ color: '#2f86e0', transparent: true, opacity: 0, depthWrite: false }));
+mark.rotation.x = -Math.PI / 2; mark.position.y = .07;
+scene.add(mark);
+function bubbleTexture(text) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 150;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.strokeStyle = '#3b2418'; g.lineWidth = 8; g.lineJoin = 'round';
+  g.beginPath(); g.roundRect(8, 8, 240, 100, 46); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(106, 104); g.lineTo(128, 140); g.lineTo(150, 104); g.fill(); g.stroke();
+  g.fillRect(104, 92, 48, 14);
+  g.fillStyle = '#3b2418'; g.font = '700 58px Fredoka, "Arial Rounded MT Bold", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 128, 60);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}
+const peepBubble = new Sprite(new SpriteMaterial({ map: bubbleTexture('Peep!'), depthTest: false, transparent: true, fog: false }));
+peepBubble.center.set(.5, 0); peepBubble.renderOrder = 9; peepBubble.visible = false;
+scene.add(peepBubble);
+(document.fonts?.load('700 58px Fredoka') || Promise.resolve()).then(() => { peepBubble.material.map = bubbleTexture('Peep!'); }).catch(() => {});
+let bubbleT = 9, bubbleOn = null;
+
+// ---------- The game ----------
+const ROUNDS = [5, 7, 10];
+const NUMBERS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+let phase = 'title';   // title, find, home (take them to Mama), swim (hopping in), done
+let round = 0, penguins = [], found = [], time = 0, lonely = 0, hintT = 0, hintPath = [], nextPeep = 3;
+const me = { x: START.x, z: START.z, a: 0, y: 0, vy: 0, speed: 0, path: [], step: 0, cheer: 0 };
+const trail = [];      // where Mochi has been, newest first, so the baby penguins can follow
+const look = new Vector3(START.x, 0, START.z);
+let zoom = 1;
+
+function countRow() {
+  $('count').innerHTML = penguins.map((d, i) => `<li class="${i < found.length ? 'got' : ''}"><svg viewBox="0 0 56 62" aria-hidden="true"><path d="M13 33c-6 5-8 11-7 17 4 0 7-3 9-6zM43 33c6 5 8 11 7 17-4 0-7-3-9-6z" fill="currentColor"/><path d="M28 4c10 0 15 7 15 16 0 5 3 10 3 19 0 11-7 17-18 17s-18-6-18-17c0-9 3-14 3-19 0-9 5-16 15-16z" fill="currentColor"/><path d="M28 17c3-4 11-3 11 4 0 5-1 6 0 10 3 13-2 21-11 21s-14-8-11-21c1-4 0-5 0-10 0-7 8-8 11-4z" fill="var(--b, #d5d2de)"/><path d="M17 60c-3 0-5-1-4-3 2-3 6-4 11-3v6zM39 60c3 0 5-1 4-3-2-3-6-4-11-3v6zM23 26h10l-5 6z" fill="var(--o, currentColor)"/><g class="eye" fill="#3b2418"><circle cx="22" cy="22" r="2.500"/><circle cx="34" cy="22" r="2.500"/></g></svg></li>`).join('');
+  $('count').setAttribute('aria-label', `${found.length} of ${penguins.length} baby penguins found`);
+}
+function chooseSpots(n) {
+  const list = SPOTS.slice().sort(() => Math.random() - .5);
+  const dist = s => Math.hypot(s.x - me.x, s.z - me.z);
+  const out = [list.filter(s => dist(s) > 3.5).sort((a, b) => dist(a) - dist(b))[Math.random() * 3 | 0]]; // an easy one first
+  for (const s of list) if (out.length < n && !out.includes(s) && out.every(o => Math.hypot(o.x - s.x, o.z - s.z) > 3) && dist(s) > 3) out.push(s);
+  return out;
+}
+function start(n = ROUNDS[Math.min(round, ROUNDS.length - 1)], spots) {
+  penguins.forEach(d => scene.remove(d.g));
+  found = [];
+  penguins = (spots || chooseSpots(n)).map((spot, i) => {
+    const g = penguinModel(SCARVES[i % SCARVES.length]);
+    g.position.set(spot.x, spot.y || 0, spot.z);
+    scene.add(g);
+    return { g, spot, state: 'hide', t: rnd(0, 5), x: spot.x, y: spot.y || 0, z: spot.z, a: rnd(-.5, .5), flap: 0 };
+  });
+  phase = 'find'; lonely = 0; hintT = 0; hintPath = []; nextPeep = 5;
+  $('title').hidden = $('done').hidden = true;
+  $('count').hidden = $('whereBtn').hidden = false;
+  countRow();
+  say(`${penguins.length} baby penguins are hiding. Can you find them?`, 6);
+}
+function find(d) {
+  d.state = 'pop'; d.t = 0;
+  d.from = { x: d.g.position.x, y: d.g.position.y, z: d.g.position.z };
+  found.push(d);
+  lonely = 0; hintT = 0; hintPath = [];
+  me.cheer = 1;
+  countRow();
+  sounds.found(); setTimeout(() => sounds.peep(.08, 1.2), 380);
+  burst(d.x, d.y + 1, d.z, 26, CONFETTI);
+  if (found.length < penguins.length) say(`${NUMBERS[found.length]}! ${d.spot.say}`, 4);
+  else {
+    phase = 'home';
+    say(`${NUMBERS[found.length]}! You found them all! Take them home to Mama Penguin.`, 8);
+    setTimeout(() => { if (phase === 'home') hint(true); }, 2500);
+  }
+}
+const waiting = () => penguins.filter(d => d.state === 'hide');
+const nearest = () => waiting().sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
+const DOCK = { x: PIER.x + .4, z: PIER.z };
+// Show footprints to the closest baby penguin (or to the bay), and let it peep.
+function hint(quiet) {
+  if (phase !== 'find' && phase !== 'home') return;
+  const d = phase === 'find' ? nearest() : null, to = d || DOCK;
+  if (!to) return;
+  hintT = 9;
+  hintPath = route(me.x, me.z, to.x, to.z);
+  peepFrom(d ? d.g : mama, d ? .1 : .09);
+  if (!quiet) say(d ? 'Follow the penguin tracks!' : 'Mama Penguin is at the icy bay!', 4);
+}
+function peepFrom(g, vol) {
+  bubbleOn = g; bubbleT = 0;
+  sounds.peep(vol, g === mama ? .75 : 1.2);
+}
+function arriveHome() {
+  phase = 'swim';
+  me.path = []; hintT = 0;
+  say('Splash! In they go!', 3);
+  found.forEach((d, i) => { d.state = 'wait'; d.t = -i * .75 - .5; d.seat = i; });
+}
+function finish() {
+  phase = 'done';
+  sounds.win();
+  round++;
+  $('whereBtn').hidden = true;
+  $('done').hidden = false;
+  say('You did it! Mama Penguin is so happy!', 6);
+  for (let i = 0; i < 4; i++) setTimeout(() => burst(me.x + rnd(-5, 3), 4, me.z + rnd(-3, 2), 40, CONFETTI, { up: 5, wide: 3.5, life: 1.8, g: 5 }), i * 350);
+}
+
+const puffs = p => burst(p.x, Math.min(2, p.box.max.y * .8), p.z + .4, 14, FLUFF, { up: 2.6 });
+const ACTS = {
+  door: p => { sounds.found(); burst(p.x, 3.5, p.z + 2, 10, CONFETTI); },
+  snow: p => { sounds.snow(); puffs(p); },
+  chime: p => { sounds.chime(); burst(p.x, 2, p.z + .3, 10, DROPS, { up: 3 }); },
+  echo: p => { [0, .35, .7].forEach((a, k) => tone(620, a, .22, .11 / (k * 1.5 + 1), 'triangle', 820)); puffs(p); },
+  beep: () => [0, .22].forEach(a => tone(440, a, .16, .09, 'square')),
+  splash: p => { sounds.splash(); burst(p.x, 1, p.z, 26, DROPS, { up: 6 }); },
+  seal: p => { seal.up = 3; sounds.splash(); setTimeout(sounds.bark, 250); burst(p.x, .4, p.z, 20, DROPS, { up: 5, wide: 1.8 }); },
+  snore: () => sounds.snore(),
+  fire: p => { flames.pop = 1; tone(240, 0, .3, .08, 'triangle', 520); burst(p.x, 1, p.z, 18, [new Color('#ffb62e'), new Color('#ff7a2e'), new Color('#fff0a0')], { up: 5, wide: 1 }); },
+  boing: () => sounds.boing(),
+  wave: p => { p.hi = 2.5; tone(440, 0, .15, .1, 'triangle', 660); if (phase !== 'swim') speak('Hello, Mochi!'); },
+  walk: () => {},
+};
+
+// ---------- Tapping ----------
+const ray = new Raycaster(), floor = new Plane(new Vector3(0, 1, 0), 0), hit = new Vector3(), ndc = new Vector2(), tmpBox = new Box3();
+function aim(e) {
+  const r = view.getBoundingClientRect();
+  ndc.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2);
+  ray.setFromCamera(ndc, camera);
+}
+function walkTo(x, z, show = true) {
+  me.path = route(me.x, me.z, clamp(x, -EDGE.x, EDGE.x), clamp(z, -EDGE.z, EDGE.z));
+  const end = me.path[me.path.length - 1];
+  if (end && show) { mark.position.set(end.x, .07, end.z); mark.t = 0; }
+}
+const canWalk = () => phase === 'find' || phase === 'home' || phase === 'done';
+// Tap: walk there. Hold: keep walking to the finger. Drag: turn the view. Two fingers: pinch closer or
+// farther, twist or slide to turn. A mouse can also use its wheel.
+const cam = { yaw: -.42, pitch: .74, zoom: 1, spin: 0 };
+const TILT = [.38, 1.25], ZOOM = [.5, 2.6];
+const fingers = new Map();
+let mode = '', heldT = 0, pinch = null;
+const grip = () => { const [a, b] = [...fingers.values()]; return { d: Math.max(30, Math.hypot(a.x - b.x, a.y - b.y)), a: Math.atan2(b.y - a.y, b.x - a.x), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+function turn(yaw, pitch) {
+  cam.yaw += yaw;
+  cam.pitch = clamp(cam.pitch + pitch, ...TILT);
+}
+function tap(at) {
+  aim(at);
+  if (ray.ray.intersectsBox(tmpBox.setFromObject(whale))) { sounds.whale(); puff = 1; return; }
+  if (gondolas.some(m => ray.ray.intersectsBox(tmpBox.setFromObject(m)))) { sounds.bell(); setTimeout(sounds.bell, 220); }
+  const near = p => ray.ray.distanceToPoint(p);
+  const penguin = waiting().filter(d => near(hit.set(d.g.position.x, d.g.position.y + .6, d.g.position.z)) < .8)[0];
+  if (penguin && canWalk()) { sounds.peep(.08, 1.2); walkTo(penguin.x, penguin.z); return; }
+  if (near(hit.copy(mochi.position).setY(1)) < .8) { meow(); return; }
+  if (near(hit.copy(mama.position).setY(1.4)) < 1.6) peepFrom(mama, .09);
+  let best = null, far = 1e9;
+  for (const p of props) {
+    if (p.fade < .9 || !ray.ray.intersectBox(p.box, hit)) continue;
+    const d = hit.distanceTo(ray.ray.origin);
+    if (d < far) { far = d; best = p; }
+  }
+  if (best) { best.wob = 1; ACTS[best.act](best); }
+  if (!canWalk()) return;
+  if (best && !onTracks()) walkTo(best.x, best.z); // the closest free ground beside it
+  else follow(true);
+}
+const onTracks = () => hintT > 0 && !!ray.ray.intersectPlane(floor, hit) && printSpots.some(p => Math.hypot(p.x - hit.x, p.z - hit.z) < 1);
+// Walk to the ground under the finger. While footprints show, a tap on them goes all the way.
+function follow(tapped) {
+  if (!canWalk() || !ray.ray.intersectPlane(floor, hit)) return;
+  const x = hit.x, z = hit.z;
+  if (tapped && onTracks()) { const end = hintPath[hintPath.length - 1]; if (end) return walkTo(end.x, end.z); }
+  walkTo(x, z);
+}
+view.addEventListener('pointerdown', e => {
+  wake();
+  if (phase === 'title' || (e.pointerType === 'mouse' && e.button)) return;
+  try { view.setPointerCapture(e.pointerId); } catch {}
+  if (fingers.size >= 2) return;
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, slop: e.pointerType === 'mouse' ? 6 : 14 });
+  cam.spin = 0;
+  if (fingers.size === 1) { mode = 'tap'; heldT = .32; } else { mode = 'pinch'; pinch = grip(); }
+});
+view.addEventListener('pointermove', e => {
+  const f = fingers.get(e.pointerId);
+  if (!f) return;
+  const dx = e.clientX - f.x, dy = e.clientY - f.y;
+  if (mode === 'tap') {
+    if (Math.hypot(e.clientX - f.sx, e.clientY - f.sy) < f.slop) return; // a wobbly tap is still a tap
+    mode = 'turn';
+  }
+  f.x = e.clientX; f.y = e.clientY;
+  if (mode === 'turn') { turn(-dx * .0065, dy * .004); cam.spin = clamp(-dx * .0065, -.035, .035); }
+  if (mode === 'pinch' && fingers.size === 2) {
+    const g = grip();
+    cam.zoom = clamp(cam.zoom * pinch.d / g.d, ...ZOOM);
+    turn(Math.atan2(Math.sin(g.a - pinch.a), Math.cos(g.a - pinch.a)) - (g.x - pinch.x) * .005, (g.y - pinch.y) * .004);
+    pinch = g;
+  }
+});
+function letGo(e) {
+  const f = fingers.get(e.pointerId);
+  if (!f) return;
+  fingers.delete(e.pointerId);
+  if (mode === 'tap' && e.type === 'pointerup') tap({ clientX: f.sx, clientY: f.sy });
+  if (mode !== 'turn') cam.spin = 0;
+  mode = fingers.size ? 'rest' : ''; // after a pinch, the finger that stays does nothing
+}
+view.addEventListener('pointerup', letGo);
+view.addEventListener('pointercancel', letGo);
+view.addEventListener('contextmenu', e => e.preventDefault());
+view.addEventListener('wheel', e => { e.preventDefault(); if (phase !== 'title') cam.zoom = clamp(cam.zoom * Math.exp(clamp(e.deltaY, -60, 60) * (e.ctrlKey ? .01 : .003)), ...ZOOM); }, { passive: false });
+function meow() { sounds.meow(); if (!me.y) me.vy = 5; me.cheer = 1; }
+
+$('goBtn').addEventListener('click', () => { wake(); start(); });
+$('againBtn').addEventListener('click', () => { wake(); start(); });
+$('whereBtn').addEventListener('click', () => { wake(); hint(); });
+// Arrow keys walk, the space bar asks where the penguins are, and any other key makes Mochi hop and meow.
+const down = new Set(), ARROWS = { arrowup: [0, -1], arrowdown: [0, 1], arrowleft: [-1, 0], arrowright: [1, 0] };
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase(), onButton = document.activeElement?.closest?.('button, a');
+  if (k === 'tab' || k === 'escape' || (onButton && (k === ' ' || k === 'enter') && document.activeElement.getClientRects().length)) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  wake();
+  if (phase === 'title') return start();
+  if (ARROWS[k]) { down.add(k); me.path = []; }
+  else if (k === ' ' || k === 'enter') { if (phase === 'done') start(); else hint(); }
+  else meow();
+});
+addEventListener('keyup', e => down.delete(e.key.toLowerCase()));
+addEventListener('blur', () => { down.clear(); fingers.clear(); mode = ''; });
+
+// ---------- Every frame ----------
+let sail = 1.9, puff = 0, puffT = 0, printSpots = [];
+const mat = new Matrix4(), quat = new Quaternion(), vec = new Vector3(), size = new Vector3(), eul = new Euler();
+
+function moveMochi(dt) {
+  let dx = 0, dz = 0;
+  if (canWalk()) {
+    for (const k of down) { dx += ARROWS[k][0]; dz += ARROWS[k][1]; }
+    if (dx || dz) { // arrows follow the view, whichever way it is turned
+      const l = Math.hypot(dx, dz), c = Math.cos(cam.yaw), s = Math.sin(cam.yaw);
+      [dx, dz] = [(dx * c + dz * s) / l, (dz * c - dx * s) / l];
+    }
+    else if (me.path.length) {
+      const p = me.path[0], l = Math.hypot(p.x - me.x, p.z - me.z);
+      if (l < .12) me.path.shift(); else { dx = (p.x - me.x) / l; dz = (p.z - me.z) / l; }
+    }
+  }
+  const going = dx || dz;
+  const icy = onIce(me.x, me.z);
+  me.speed += ((going ? icy ? 7.4 : 5.6 : 0) - me.speed) * ease(going ? icy ? 3 : 8 : 14, dt);
+  me.skate = (me.skate || 0) + ((icy ? 1 : 0) - (me.skate || 0)) * ease(8, dt); // 0 walking, 1 gliding
+  if (going) {
+    let s = me.speed * dt;
+    if (me.path.length && !down.size) s = Math.min(s, Math.hypot(me.path[0].x - me.x, me.path[0].z - me.z));
+    const ok = (x, z) => Math.abs(x) <= EDGE.x && Math.abs(z) <= EDGE.z && free[cz(z) * NX + cx(x)];
+    const nx = me.x + dx * s, nz = me.z + dz * s;
+    if (!down.size || ok(nx, nz)) { me.x = nx; me.z = nz; }        // paths are already checked
+    else if (dx && ok(me.x + Math.sign(dx) * s, me.z)) me.x += Math.sign(dx) * s; // slide along walls
+    else if (dz && ok(me.x, me.z + Math.sign(dz) * s)) me.z += Math.sign(dz) * s;
+    me.a = turnTo(me.a, Math.atan2(dx, dz), ease(11, dt));
+    const before = me.step;
+    me.step += s * (icy ? 1.1 : 2.6);
+    if (Math.floor(before / Math.PI) !== Math.floor(me.step / Math.PI)) { if (icy) sounds.slide(); else tone(170, 0, .06, .03, 'triangle'); if ((me.step / Math.PI | 0) % 4 === 0) sounds.bell(); }
+  } else if (phase === 'done' || phase === 'title') me.a = turnTo(me.a, cam.yaw, ease(3, dt));
+  else if (phase === 'swim') me.a = turnTo(me.a, -Math.PI / 2, ease(6, dt));
+
+  const onTramp = Math.hypot(me.x - TRAMP.x, me.z - TRAMP.z) < TRAMP.r - .1, floorY = onTramp ? .42 : Math.abs(me.z - PIER.z) < .9 && me.x < PIER.x + .5 && me.x > PIER.x - 2 ? .25 : 0;
+  me.vy -= 20 * dt; me.y += me.vy * dt;
+  if (me.y <= floorY) {
+    me.y = floorY;
+    if (onTramp) { me.vy = 9.5; trampoline.wob = .7; sounds.boing(); } else me.vy = 0;
+  }
+  me.cheer = Math.max(0, me.cheer - dt * .9);
+  const walk = Math.min(1, me.speed / 5.6), sw = Math.sin(me.step);
+  mochi.position.set(me.x, me.y, me.z);
+  mochi.rotation.y = me.a;
+  mo.all.position.y = Math.abs(sw) * .07 * walk * (1 - me.skate) + Math.sin(time * 2.2) * .012;
+  mo.all.rotation.z = sw * (.035 + me.skate * .1) * walk;
+  mo.head.rotation.set(Math.sin(time * 1.7) * .03 - me.cheer * .2, Math.sin(time * .8) * .16 * (1 - walk), Math.sin(me.cheer * 12) * .2 * me.cheer);
+  mo.legs.forEach((l, i) => { l.rotation.x = Math.sin(me.step + (i === 0 || i === 3 ? 0 : Math.PI)) * .75 * walk * (1 - me.skate * .45); });
+  mo.tail.forEach((t, i) => { t.rotation.x = i ? .28 : -.55; t.rotation.z = Math.sin(time * 3.2 - i * .6) * (.12 + me.cheer * .15); });
+
+  if (!trail.length || Math.hypot(trail[0].x - me.x, trail[0].z - me.z) > .12) { trail.unshift({ x: me.x, z: me.z }); if (trail.length > 130) trail.pop(); }
+}
+// A place on Mochi's trail, `back` metres behind.
+function behind(back) {
+  let px = me.x, pz = me.z;
+  for (const p of trail) {
+    const l = Math.hypot(p.x - px, p.z - pz);
+    if (l >= back && l) return { x: px + (p.x - px) * back / l, z: pz + (p.z - pz) * back / l };
+    back -= l; px = p.x; pz = p.z;
+  }
+  return { x: px, z: pz };
+}
+function movePenguins(dt) {
+  for (const d of penguins) {
+    const g = d.g, p = g.position;
+    d.t += dt; d.flap = Math.max(0, d.flap - dt * 1.2);
+    let tip = 0, lie = 0;
+    if (d.state === 'hide') {
+      const c = d.t % 4, peek = c < 1.1 ? Math.sin(c / 1.1 * Math.PI) : 0;
+      p.y = d.y + (d.spot.bounce ? Math.abs(Math.sin(d.t * 3)) * 1.1 : peek * .38);
+      g.rotation.y = d.a + Math.sin(d.t * .9) * .5;
+      if (peek > .3) d.flap = .6;
+      if (phase === 'find' && Math.hypot(d.x - me.x, d.z - me.z) < (d.spot.near || 2.2)) find(d);
+    } else if (d.state === 'pop') { // jump out, spin, and drop in behind Mochi
+      const k = clamp(d.t / 1, 0, 1), to = behind(1.45 + found.indexOf(d) * 1.22);
+      p.set(d.from.x + (to.x - d.from.x) * k * k, d.from.y * (1 - k) + Math.sin(k * Math.PI) * 2.3, d.from.z + (to.z - d.from.z) * k * k);
+      g.rotation.y += dt * 9; d.flap = 1;
+      if (k === 1) { d.state = 'follow'; d.waddle = 0; }
+    } else if (d.state === 'follow' || (d.state === 'wait' && d.t < 0)) {
+      const to = behind(1.45 + found.indexOf(d) * 1.22), l = Math.hypot(to.x - p.x, to.z - p.z), s = Math.min(l, l * ease(9, dt));
+      if (l > .02) { p.x += (to.x - p.x) * s / l; p.z += (to.z - p.z) * s / l; }
+      if (l > .1) g.rotation.y = turnTo(g.rotation.y, Math.atan2(to.x - p.x, to.z - p.z), ease(10, dt));
+      lie = onIce(p.x, p.z) && l > .25 ? 1 : 0; // whee, tummy slide!
+      d.waddle += s * 6;
+      p.y = Math.abs(Math.sin(d.waddle)) * .07 * (1 - g.lie); tip = Math.sin(d.waddle) * (.17 - g.lie * .1);
+    } else if (d.state === 'wait') { // its turn to jump in
+      d.state = 'jump'; d.t = 0; d.from = { x: p.x, z: p.z }; d.flap = 1.4;
+      sounds.chirp();
+    }
+    if (d.state === 'jump') {
+      const k = clamp(d.t / .8, 0, 1), to = seat(d);
+      lie = k > .35 ? 1 : 0;
+      p.set(d.from.x + (to.x - d.from.x) * k, Math.sin(k * Math.PI) * 2.4 - .1 * k, d.from.z + (to.z - d.from.z) * k);
+      g.rotation.y = turnTo(g.rotation.y, Math.atan2(to.x - d.from.x, to.z - d.from.z), ease(10, dt));
+      if (k === 1) {
+        d.state = 'swim'; sounds.splash(); burst(p.x, .3, p.z, 16, DROPS, { up: 4, wide: 1.6 }); ripple(p.x, .1, p.z);
+        say(`${NUMBERS[d.seat + 1]}!`, 1.5);
+        if (d.seat === found.length - 1) setTimeout(finish, 1100);
+      }
+    } else if (d.state === 'swim') {
+      const to = seat(d);
+      g.rotation.y = turnTo(g.rotation.y, Math.atan2(to.x - p.x, to.z - p.z), ease(4, dt));
+      p.x += (to.x - p.x) * ease(3, dt); p.z += (to.z - p.z) * ease(3, dt);
+      lie = 1;
+      const hop = phase === 'done' ? Math.max(0, Math.sin(time * 2.6 - d.seat * 1.3)) : 0; // happy leaps out of the water
+      if (hop > 0 && !d.out) { ripple(p.x, .1, p.z, 1.1); burst(p.x, .2, p.z, 5, DROPS, { up: 3, wide: 1 }); }
+      d.out = hop > 0;
+      p.y = -.12 + Math.sin(time * 2.4 + d.seat) * .04 + hop * .95;
+    }
+    g.lie += (lie - g.lie) * ease(9, dt);
+    if (d.state !== 'hide' && d.state !== 'pop') p.y += g.lie * (d.state === 'swim' ? .1 : .3);
+    g.rotation.z = tip; g.rotation.x = g.lie * 1.32;
+    g.head.rotation.x = -g.lie * .95 + Math.sin(time * 2 + d.x) * .05;
+    g.head.rotation.y = d.state === 'hide' ? Math.sin(d.t * 1.3) * .35 : 0;
+    const beat = Math.sin(time * 18) * .5 * Math.min(1, d.flap), paddle = d.state === 'swim' ? Math.sin(time * 5 + d.seat) * .35 : 0;
+    g.wings.forEach(w => { w.rotation.z = w.side * (.25 + Math.min(1, d.flap) * .9 + g.lie * .75 + beat + paddle); });
+  }
+  const bob = Math.sin(time * 1.6) * .04;
+  floe.position.y = bob; floe.rotation.z = Math.sin(time * 1.1) * .015;
+  mama.position.y = .24 + bob + (phase === 'done' ? Math.abs(Math.sin(time * 5)) * .3 : 0);
+  mama.rotation.y = turnTo(mama.rotation.y, phase === 'done' ? cam.yaw + .25 : Math.atan2(me.x - mama.position.x, me.z - mama.position.z), ease(2, dt));
+  const joy = phase === 'done' || (bubbleOn === mama && bubbleT < 1.4) ? 1 : 0;
+  mama.joy = (mama.joy || 0) + (joy - (mama.joy || 0)) * ease(8, dt);
+  mama.wings.forEach(w => { w.rotation.z = w.side * (.22 + Math.sin(time * 1.6) * .05 + mama.joy * (.9 + Math.sin(time * 12) * .45)); });
+  mama.head.rotation.z = Math.sin(time * 1.3) * .06;
+}
+// Baby penguins swim in a ring around Mama.
+function seat(d) {
+  const a = d.seat / found.length * TAU + time * .35;
+  return { x: HOME.x - .5 + Math.cos(a) * 3.25, z: HOME.z + Math.sin(a) * 2.75 };
+}
+
+function moveRest(dt) {
+  // Things wobble when tapped, and turn see-through when they stand between you and Mochi.
+  vec.set(me.x, me.y + .9, me.z);
+  const dist = camera.position.distanceTo(vec);
+  ray.ray.origin.copy(camera.position); ray.ray.direction.copy(vec).sub(camera.position).normalize();
+  for (const p of props) {
+    if (p.wob > 0) {
+      p.wob = Math.max(0, p.wob - dt * 1.4);
+      const w = Math.sin(p.wob * POP * 3) * p.wob * .09;
+      p.mesh.scale.set(1 - w, 1 + w * 1.5, 1 - w);
+    }
+    if (p.arm) { p.hi = Math.max(0, p.hi - dt); p.arm.rotation.z = p.hi ? -.5 + Math.sin(time * 14) * .4 : turnTo(p.arm.rotation.z, -2.4, ease(8, dt)); }
+    const hides = p.box.max.y > 1.8 && ray.ray.intersectBox(p.box, hit) && hit.distanceTo(camera.position) < dist - .3;
+    const f = p.fade + ((hides ? .3 : 1) - p.fade) * ease(9, dt);
+    if (Math.abs(f - p.fade) > .001 || p.fade !== 1) {
+      p.fade = !hides && f > .99 ? 1 : f;
+      const m = p.mesh.material;
+      if (m.transparent !== p.fade < 1) { m.transparent = p.fade < 1; m.needsUpdate = true; }
+      m.opacity = p.fade;
+    }
+  }
+  // Whale
+  sail += dt * .055;
+  whale.position.set(Math.cos(sail) * 35, -1.3 + Math.sin(time * 1.2) * .28, Math.sin(sail) * 28);
+  whale.rotation.set(0, Math.atan2(-Math.cos(sail) * 28, -Math.sin(sail) * 35), Math.sin(time * 1.2 + 1) * .06);
+  puffT -= dt; puff = Math.max(0, puff - dt * .6);
+  if (puffT < 0) { puffT = puff ? .05 : rnd(5, 8); burst(whale.position.x, whale.position.y + 1.6, whale.position.z, puff ? 4 : 12, DROPS, { up: puff ? 8 : 5, wide: 1.1, life: 1.2 }); }
+  seaMap.offset.set(time * .006, time * .004);
+  // Cable cars go up one side of the wire and come back along the other
+  for (const m of gondolas) {
+    m.at = (m.at + dt * .012) % 1;
+    const there = m.at < .5, k = there ? m.at * 2 : 2 - m.at * 2;
+    m.position.set(LINE.a + (LINE.b - LINE.a) * k, LINE.y, LINE.z + (there ? .45 : -.45));
+    m.rotation.z = Math.sin(time * 1.4 + m.at * 40) * .05;
+  }
+  // The seal bobs up for a look, most of the time only its head shows
+  seal.up = Math.max(0, seal.up - dt);
+  const top = seal.up ? .25 + Math.abs(Math.sin(time * 6)) * .2 : -.62 + Math.sin(time * .7) * .32;
+  seal.position.y += (top - seal.position.y) * ease(6, dt);
+  seal.rotation.y = -.3 + Math.sin(time * .5) * .6;
+  // Fire, chimneys and the hot spring
+  flames.pop = Math.max(0, (flames.pop || 0) - dt);
+  const lick = 1 + flames.pop * .7;
+  flames.scale.set(lick * (1 + Math.sin(time * 11) * .07), lick * (1 + Math.sin(time * 9) * .13), lick * (1 + Math.cos(time * 13) * .07));
+  flames.rotation.y = time * .9;
+  if (Math.random() < dt * 1.6) { const c = pick(chimneys); burst(c.x, c.y, c.z, 1, FLUFF, { up: 1.6, wide: .3, g: -.4, life: 1.8 }); }
+  if (Math.random() < dt * 5) burst(FX + rnd(-1.3, 1.3), .6, FZ + rnd(-1.3, 1.3), 1, FLUFF, { up: 1.5, wide: .3, g: -.3, life: 1.3 });
+  // The snowball
+  const bx = ball.position.x - me.x, bz = ball.position.z - me.z, bl = Math.hypot(bx, bz);
+  if (bl < ball.r + .5 && me.y < 1) { const k = Math.max(me.speed * 1.5, 2) / (bl || 1); ballV.set(bx * k, bz * k); if (me.speed > 1) sounds.snow(); }
+  const bs = ballV.length();
+  if (bs > .02) {
+    const nx = ball.position.x + ballV.x * dt, nz = ball.position.z + ballV.y * dt, slick = onIce(ball.position.x, ball.position.z);
+    const open = (x, z) => Math.abs(x) < EDGE.x && Math.abs(z) < EDGE.z && free[cz(z) * NX + cx(x)];
+    if (open(nx, ball.position.z)) ball.position.x = nx; else ballV.x *= -.7;
+    if (open(ball.position.x, nz)) ball.position.z = nz; else ballV.y *= -.7;
+    ball.rotateOnWorldAxis(vec.set(ballV.y / bs, 0, -ballV.x / bs), bs * dt / ball.r);
+    ballV.multiplyScalar(Math.exp(-dt * (slick ? .5 : 1.1)));
+    if (!slick) ball.r += bs * dt * .018;
+    if (ball.r > 1.15) { // too big: poof, and a little new one is left
+      burst(ball.position.x, 1, ball.position.z, 50, FLUFF, { up: 6, wide: 3.5 }); sounds.boing(); sounds.snow();
+      ball.r = BALL.r; ballV.set(0, 0);
+    }
+  }
+  ball.position.y = ball.r; ball.scale.setScalar(ball.r / BALL.r);
+  // Soft snowfall that stays around the view
+  flakes.forEach((f, i) => {
+    f.y -= f.v * dt; if (f.y < 0) f.y += 13;
+    const x = f.x + Math.sin(time * .6 + f.p) * .7, wrap = (v, c) => ((v - c) % 36 + 54) % 36 - 18 + c;
+    snow.setMatrixAt(i, mat.compose(vec.set(wrap(x, look.x), f.y, wrap(f.z + time * .25, look.z)), quat.identity(), size.setScalar(f.s)));
+  });
+  snow.instanceMatrix.needsUpdate = true;
+  // Confetti, drops and smoke
+  let n = 0;
+  for (let i = bitList.length - 1; i >= 0; i--) {
+    const b = bitList[i];
+    b.life -= dt; b.vy -= b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.r += dt * 6;
+    if (b.life <= 0 || b.y < 0) bitList.splice(i, 1);
+  }
+  for (const b of bitList) {
+    const s = b.s * Math.min(1, b.life * 3) * (b.g < 0 ? 2.2 : 1);
+    bits.setMatrixAt(n, mat.compose(vec.set(b.x, b.y, b.z), quat.setFromEuler(eul.set(b.r, b.r * .7, 0)), size.set(s, s, s)));
+    bits.setColorAt(n++, b.c);
+  }
+  bits.count = n; bits.instanceMatrix.needsUpdate = true;
+  if (bits.instanceColor) bits.instanceColor.needsUpdate = true;
+  for (const r of ripples) { r.t += dt; const k = clamp(r.t / 1.1, 0, 1); r.scale.setScalar(.3 + k * (r.size || 1)); r.material.opacity = (1 - k) * .8; r.visible = k < 1; }
+  mark.t = (mark.t ?? 9) + dt;
+  mark.scale.setScalar(1 + Math.sin(mark.t * 9) * .15); mark.material.opacity = me.path.length ? .9 : Math.max(0, mark.material.opacity - dt * 4);
+  // Peep bubble
+  bubbleT += dt;
+  peepBubble.visible = bubbleT < 1.8 && !!bubbleOn;
+  if (peepBubble.visible) {
+    const s = Math.min(2, zoom) / zoom * Math.min(1, bubbleT * 6) * Math.min(1, (1.8 - bubbleT) * 6) * (1 + Math.sin(bubbleT * 18) * .04) * 1.3 * zoom;
+    peepBubble.scale.set(s * 1.7, s, 1);
+    peepBubble.position.copy(bubbleOn.position); peepBubble.position.y += bubbleOn === mama ? 3.1 : 1.7;
+  }
+}
+function moveHints(dt) {
+  if (phase === 'find' || phase === 'home') {
+    lonely += dt; nextPeep -= dt;
+    if (lonely > 14) { lonely = 4; hint(true); }                 // no luck for a while: help without being asked
+    if (nextPeep < 0) { nextPeep = rnd(6, 9); const d = phase === 'find' ? nearest() : null; if (phase === 'home') peepFrom(mama, .06); else if (d) peepFrom(d.g, .05); }
+    if (phase === 'home' && Math.hypot(me.x - DOCK.x, me.z - DOCK.z) < 1.9 && found.every(d => d.state === 'follow')) arriveHome();
+  }
+  hintT = Math.max(0, hintT - dt);
+  let n = 0;
+  printSpots = [];
+  if (hintT > 0 && hintPath.length) {
+    let px = hintPath.from?.x ?? (hintPath.from = { x: me.x, z: me.z }).x, pz = hintPath.from.z, left = .9, walked = 0;
+    for (const p of hintPath) {
+      const l = Math.hypot(p.x - px, p.z - pz), a = Math.atan2(p.x - px, p.z - pz) + Math.PI;
+      let s = left;
+      for (; s < l && n < PRINTS; s += .85) {
+        const side = n % 2 ? .2 : -.2, x = px + (p.x - px) * s / l + Math.cos(a) * side, z = pz + (p.z - pz) * s / l - Math.sin(a) * side;
+        walked += .85;
+        const pulse = 1 + Math.max(0, Math.sin(time * 5 - walked * .9)) * .45, k = pulse * 1.5 * Math.min(1, hintT * 2) * clamp((9 - hintT) * 9 - walked, 0, 1);
+        printSpots.push({ x, z });
+        prints.setMatrixAt(n++, mat.compose(vec.set(x, .075, z), quat.setFromEuler(eul.set(0, a, 0)), size.setScalar(k || .001)));
+      }
+      left = s - l; px = p.x; pz = p.z;
+    }
+  }
+  prints.count = n; prints.instanceMatrix.needsUpdate = true;
+}
+function moveCamera(dt) {
+  const tall = innerWidth / innerHeight < 1, title = phase === 'title', party = phase === 'swim' || phase === 'done';
+  if (title && !calm.matches) cam.yaw = -.42 + Math.sin(time * .1) * .5; // a slow look over the snow
+  const tx = title ? 0 : party && !me.path.length ? HOME.x + 2 : clamp(me.x, -EDGE.x + 3, EDGE.x - 3);
+  const tz = title ? 0 : party && !me.path.length ? HOME.z - .5 : clamp(me.z, -EDGE.z + 2, EDGE.z - 2);
+  const k = ease(title ? 99 : 4, dt);
+  look.x += (tx - look.x) * k; look.z += (tz - look.z) * k;
+  zoom += ((title ? (tall ? 3.1 : 2.5) : cam.zoom * (tall ? 1.3 : 1) * (party ? 1.08 : 1)) - zoom) * (title && time < .1 ? 1 : ease(mode === 'pinch' ? 30 : 3.5, dt));
+  const far = 18 * zoom, flat = Math.cos(cam.pitch) * far;
+  camera.position.set(look.x + Math.sin(cam.yaw) * flat, .6 + Math.sin(cam.pitch) * far, look.z + Math.cos(cam.yaw) * flat);
+  camera.lookAt(look.x, .6, look.z);
+  sun.position.set(look.x - 13, 26, look.z + 9); sun.target.position.set(look.x, 0, look.z);
+}
+function step(dt) {
+  time += dt;
+  if (mode === 'tap' || mode === 'walk') {
+    heldT -= dt;
+    const f = [...fingers.values()][0];
+    if (heldT < 0 && f) {
+      heldT = .15;
+      if (mode === 'tap') tap({ clientX: f.x, clientY: f.y }); else { aim({ clientX: f.x, clientY: f.y }); follow(false); }
+      mode = 'walk';
+    }
+  }
+  if (mode === '' && Math.abs(cam.spin) > .0005) { cam.yaw += cam.spin * dt * 60; cam.spin *= Math.exp(-dt * 5); } // the view glides to a stop
+  moveMochi(dt); movePenguins(dt); moveRest(dt); moveHints(dt); moveCamera(dt);
+}
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+let running = true, before = 0, slow = 0, frames = 0;
+function loop(t) {
+  if (!running) return;
+  requestAnimationFrame(loop);
+  const dt = (t - before) / 1000;
+  before = t;
+  step(Math.min(dt, .05));
+  renderer.render(scene, camera);
+  // An older tablet that can't keep up gets a softer picture instead of a jerky one.
+  if (dt < .25) { frames++; slow += dt; }
+  if (frames === 60) {
+    if (slow / frames > .03 && !document.body.classList.contains('plain')) document.body.classList.add('plain');
+    else if (slow / frames > .03 && sharp > .8) { sharp = Math.max(.8, sharp * .75); renderer.setPixelRatio(sharp); resize(); }
+    frames = slow = 0;
+  }
+}
+view.addEventListener('webglcontextlost', e => { e.preventDefault(); running = false; });
+view.addEventListener('webglcontextrestored', () => location.reload());
+requestAnimationFrame(t => { before = t; loop(t); });
+// For testing: stop the clock, step it by hand, pick the hiding spots.
+window.__penguins = { cam, SPOTS, me, start, step, hint, walkTo, route, blocked, camera, scene, renderer, mama, mochi, props, penguinModel, find, stop: () => { running = false; }, render: () => renderer.render(scene, camera), get state() { return { phase, penguins, found, hintT, round }; } };
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
