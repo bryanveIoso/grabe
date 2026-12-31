@@ -1,0 +1,923 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- no-zoom: stops pinch, double-tap and ctrl/wheel zoom, iOS Safari included. Keep this block in every game page. -->
+<style>html{touch-action:pan-x pan-y}</style>
+<script>
+(function(){
+  function stop(e){ if (e.cancelable) e.preventDefault(); }
+  ['gesturestart','gesturechange','gestureend','dblclick'].forEach(function(t){ document.addEventListener(t, stop, {passive:false}); });
+  document.addEventListener('touchmove', function(e){ if (e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) stop(e); }, {passive:false});
+  document.addEventListener('wheel', function(e){ if (e.ctrlKey) stop(e); }, {passive:false});
+  document.addEventListener('keydown', function(e){ if ((e.ctrlKey || e.metaKey) && /^[=+\-_0]$/.test(e.key)) stop(e); });
+})();
+</script>
+<title>Whose Baby? · Help the baby animals find mommy and daddy</title>
+<meta name="description" content="A first animals game for little ones: a baby animal is looking for its mommy or daddy. Drag it, throw it or tap the right one, and learn that a foal is a baby horse.">
+<meta name="theme-color" content="#ffe3c9">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%23ff7f6e'/%3E%3Crect x='11' y='11' width='42' height='42' rx='8' fill='%23fffdf8'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial Rounded MT Bold,Arial,sans-serif' font-weight='700' font-size='34' fill='%23c44a3a'%3EB%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/baby/apple-touch-icon.png">
+<link rel="manifest" href="/baby/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Whose Baby?">
+<meta name="application-name" content="Whose Baby?">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="canonical" href="https://grabe.com/baby/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://grabe.com/baby/">
+<meta property="og:title" content="Whose Baby? · Help the baby animals find mommy and daddy">
+<meta property="og:description" content="A little foal is looking for its mommy. Is it the cow, the pig or the horse?">
+<meta property="og:image" content="https://grabe.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&display=swap">
+<style>
+/* A baby animal is looking for its mommy or daddy. Drag it over, throw it into their arms, or tap the
+   grown-up. The right one hugs it and the voice says what the baby is called: a foal is a baby horse.
+   A wrong one says who it is and what its own baby is called, and the little one hops back. When every
+   baby is home there is a family photo, and then a new place to visit. Nothing to lose. */
+:root {
+  --ink: #2d2440;
+  --ink-soft: #5c5a74;
+  --face: #fffdf8;
+  --rim: #ff7f6e;
+  --rim-dark: #c44a3a;
+  --font-display: "Fredoka", "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  margin: 0; width: 100%; height: 100%; overflow: hidden; background: #ffe3c9;
+  touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
+}
+body { position: fixed; inset: 0; color: var(--ink); font-family: var(--font-ui); }
+
+/* The world: a painted background, then everybody standing in it */
+#world { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
+#back, #back svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#back .cloud { animation: drift 70s linear infinite; }
+@keyframes drift { from { transform: translateX(-35%); } to { transform: translateX(115%); } }
+.thing { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+.thing .lift { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+.thing svg { position: absolute; display: block; overflow: visible; pointer-events: none; }
+.thing .shade { position: absolute; border-radius: 50%; background: rgba(45, 36, 64, .16); transition: opacity .2s; }
+.thing.up .shade { opacity: 0; }
+.live > svg { transform-origin: 50% 96%; animation: breathe 2.6s ease-in-out infinite; animation-delay: var(--d, 0s); }
+@keyframes breathe { 50% { transform: scale(1.015, .975); } }
+.happy .live > svg { animation: dance .62s ease-in-out infinite; }
+@keyframes dance { 0%, 100% { transform: scale(1.05, .95); } 30% { transform: translateY(-6%) rotate(-5deg) scale(.97, 1.03); } 50% { transform: scale(1.05, .95); } 80% { transform: translateY(-6%) rotate(5deg) scale(.97, 1.03); } }
+.eh, .ez { display: none; }
+.eo { transform-box: fill-box; transform-origin: center; animation: blink 4.6s linear infinite; animation-delay: var(--d, 0s); }
+@keyframes blink { 0%, 95%, 100% { transform: none; } 97.5% { transform: scaleY(.1); } }
+.happy .eo, .asleep .eo { display: none; }
+.happy .eh, .asleep .ez { display: inline; }
+.asleep.happy .eh { display: none; }
+
+.pop { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 6000; animation: float 1.5s ease-out both; }
+@keyframes float { 0% { opacity: 0; transform: translate(0, 0) scale(.3); } 20% { opacity: 1; transform: translate(0, -12px) scale(1.15); } 100% { opacity: 0; transform: translate(var(--dx, 0), -110px) scale(.9); } }
+
+/* Top bar (same as the other games) */
+.stage {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 9; pointer-events: none;
+  padding-top: max(12px, env(safe-area-inset-top, 0px));
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+}
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.top > * { pointer-events: auto; }
+.hint {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0; margin: 0;
+  padding: 6px 8px 6px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--face) 72%, transparent);
+  font: 800 clamp(13px, 1.7vmin, 16px)/1.2 var(--font-ui); color: var(--ink-soft);
+}
+.hint > i {
+  flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--rim); color: #fff; font: 700 17px/1 var(--font-display); font-style: normal;
+  box-shadow: 0 3px 0 var(--rim-dark);
+}
+.controls { display: flex; gap: 8px; flex: none; }
+.ctrl {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 12px;
+  border: 0; border-radius: 999px; background: color-mix(in srgb, var(--face) 72%, transparent);
+  color: var(--ink); font: 800 14px/1 var(--font-ui); cursor: pointer; white-space: nowrap;
+}
+.ctrl:hover { background: var(--face); }
+.ctrl svg { width: 22px; height: 22px; flex: none; }
+.ctrl .off, .ctrl[aria-pressed="false"] .on { display: none; }
+.ctrl[aria-pressed="false"] .off { display: inline; }
+a.ctrl { text-decoration: none; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.ctrl[hidden] { display: none; }
+
+/* What the voice just said, in words. Tap it to hear it again. */
+.askrow { display: flex; justify-content: center; margin-top: 10px; }
+.ask {
+  pointer-events: auto; max-width: 100%; min-height: 46px; padding: .4em 1em .45em; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--face); color: var(--ink); box-shadow: 0 5px 0 rgba(45, 36, 64, .18);
+  font: 700 clamp(17px, 3.6vmin, 32px)/1.15 var(--font-display); text-wrap: balance;
+}
+.ask:active { transform: translateY(3px); }
+@media (max-width: 760px), (max-height: 480px) {
+  .ctrl span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ctrl { padding: 0 11px; }
+  .hint .say { display: none; }
+}
+@media (max-height: 480px) and (min-width: 560px) {
+  .askrow { position: absolute; left: 0; right: 0; top: max(12px, env(safe-area-inset-top, 0px)); margin: 0 172px; }
+  .ask { font-size: 18px; min-height: 44px; }
+}
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 8; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  #back .cloud, .live > svg, .eo, .happy .live > svg { animation: none; }
+}
+/* The family photo: the whole world becomes a picture with a white edge */
+#world { transition: transform .5s cubic-bezier(.3, 1.4, .5, 1), box-shadow .5s; }
+#world.photo { transform: scale(.8) translateY(4%) rotate(-3deg); box-shadow: 0 0 0 18px #fff, 0 0 0 22px var(--ink), 0 30px 40px 10px rgba(45, 36, 64, .35); }
+.flash { position: fixed; inset: 0; z-index: 20; background: #fff; pointer-events: none; animation: flash .7s ease-out both; }
+@keyframes flash { 0% { opacity: 0; } 12% { opacity: 1; } 100% { opacity: 0; } }
+</style>
+</head>
+<body>
+<div id="world"><div id="back" aria-hidden="true"></div></div>
+<div class="stage">
+  <header class="top">
+    <p class="hint"><i aria-hidden="true">♥</i><span class="say">Take the baby to its mommy or daddy</span></p>
+    <div class="controls">
+      <a class="ctrl" id="homeBtn" href="../" aria-label="All games">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
+        <span>All games</span>
+      </a>
+      <button class="ctrl" id="soundBtn" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 9.5v5h4l5 4v-13l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <g class="on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9a4.5 4.5 0 0 1 0 6"/><path d="M18.6 6.5a8 8 0 0 1 0 11"/></g>
+          <g class="off" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button class="ctrl" id="fsBtn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <g class="on"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></g>
+          <g class="off"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></g>
+        </svg>
+        <span>Full screen</span>
+      </button>
+    </div>
+  </header>
+  <div class="askrow"><button class="ask" id="ask" type="button">Where is my mommy?</button></div>
+  <p class="sr" id="live" aria-live="polite"></p>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script>
+(() => {
+  'use strict';
+  // Everyone is drawn here, standing on (0, 0) and facing us. A baby uses the same face as its
+  // parent on a smaller body, with a bigger head and bigger eyes, so they look like family.
+  const INK = '#2d2440';
+  const el = (cx, cy, rx, ry, fill, more = '') => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}" ${more}/>`;
+  const pa = (d, fill, more = '') => `<path d="${d}" fill="${fill}" ${more}/>`;
+  const line = (d, w = 4, c = INK) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}"/>`;
+  const NS = 'stroke="none"';
+  const both = s => s + `<g transform="scale(-1 1)">${s}</g>`; // the same thing on the left and the right
+
+  // Eyes that blink, smile (class happy) and sleep (class asleep)
+  function eyes(dx, y, big, o = {}) {
+    const rx = big ? 8 : 6.2, ry = big ? 10 : 8;
+    const one = x => el(x, y, rx, ry, INK, NS) + el(x + rx * .3, y - ry * .35, rx * .38, rx * .42, '#fff', NS) + el(x - rx * .3, y + ry * .4, rx * .2, rx * .2, '#fff', NS);
+    const arc = (x, k) => `M${x - rx - 1} ${y - k * 2}Q${x} ${y + k * ry} ${x + rx + 1} ${y - k * 2}`;
+    const c = o.c || INK;
+    return `<g class="eo">${one(-dx)}${one(dx)}</g><g class="eh">${line(arc(-dx, -1) + arc(dx, -1), 4.5, c)}</g><g class="ez">${line(arc(-dx, 1) + arc(dx, 1), 4.5, c)}</g>`;
+  }
+  const cheeks = (dx, y, c = '#ff9fb2') => el(-dx, y, 8, 5, c, NS + ' opacity=".75"') + el(dx, y, 8, 5, c, NS + ' opacity=".75"');
+  const smile = (y, w = 9) => line(`M${-w} ${y}Q${-w / 2} ${y + w * .8} 0 ${y}Q${w / 2} ${y + w * .8} ${w} ${y}`, 3.5);
+  const grin = (y, w = 9) => line(`M${-w} ${y}Q0 ${y + w * 1.1} ${w} ${y}`, 3.5);
+  const ear = d => both(d);
+
+  // back: behind the body. ears, face: on the head, whose circle is about 50 wide each way.
+  const SPECIES = {
+    cat: { c: '#ffb347', belly: '#fff0d2', tail: b => b ? 'M30-20Q62-22 54-52' : 'M46-34Q98-34 82-92', tw: 15,
+      ears: b => ear(pa('M-46-18L-44-60Q-42-66-36-62L-10-44z', '#ffb347') + pa('M-38-32L-37-50L-22-41z', '#ff9fb2', NS)),
+      face: b => line('M0-46V-32M-13-43L-11-32M13-43L11-32', 5, '#d9812a') + eyes(20, -4, b) + cheeks(33, 12) + pa('M-5 8H5L0 14z', '#ff7a90', 'stroke-width="3"') + smile(16) + line('M-34 6L-56 2M-34 13L-56 16M34 6L56 2M34 13L56 16', 3) },
+    dog: { c: '#d99a62', belly: '#fff0d9', tail: b => b ? 'M28-26Q52-34 52-52' : 'M46-46Q84-56 84-90', tw: 14, collar: '#ff5a5f',
+      head: () => el(0, 0, 48, 46, '#d99a62') + el(20, -8, 17, 20, '#fff0d9', NS),
+      face: b => eyes(20, -6, b) + cheeks(36, 14) + el(0, 17, 22, 17, '#fff0d9', 'stroke-width="3"') + pa('M-9 6Q0 1 9 6Q8 15 0 16Q-8 15-9 6z', INK, NS) + pa('M-5 23Q-6 36 0 36Q6 36 5 23z', '#ff7a90', 'stroke-width="3"') + smile(20)
+        + ear(pa('M-34-36Q-66-40-64-2Q-63 22-48 20Q-36 12-34-10z', '#9a6236')) },
+    horse: { c: '#c07a48', belly: '#d99a6a', tail: b => b ? 'M30-30Q58-34 50-4' : 'M48-50Q100-60 84-6', tw: 17, tc: '#5f3b28',
+      ears: b => ear(pa('M-34-30Q-44-64-30-70Q-14-58-14-40z', '#c07a48') + pa('M-29-42Q-32-56-28-60Q-21-54-21-44z', '#ffc9a3', NS)),
+      head: () => pa('M-42-14Q-42-48 0-48Q42-48 42-14Q42 6 36 26Q30 50 0 50Q-30 50-36 26Q-42 6-42-14z', '#c07a48') + pa('M-9-46Q0-20-7 12H7Q0-20 9-46z', '#fff', NS),
+      face: b => el(0, 28, 33, 21, '#ffd9b8', 'stroke-width="3"') + el(-12, 23, 3.6, 5, INK, NS) + el(12, 23, 3.6, 5, INK, NS) + grin(34, 10) + eyes(24, -8, b) + cheeks(35, 8)
+        + pa(b ? 'M-14-44Q-4-72 14-58Q22-46 8-28Q2-40-14-44z' : 'M-20-42Q-14-78 12-68Q30-56 12-20Q6-34-20-42z', '#5f3b28') },
+    cow: { c: '#fff', belly: '#fff', spots: '#4a4058', tail: b => b ? 'M30-30Q54-30 50-8' : 'M48-46Q88-46 80-8', tw: 9,
+      ears: b => (b ? '' : ear(pa('M-30-38Q-44-46-40-66Q-26-60-18-44z', '#ffe6b0'))) + ear(pa('M-40-22Q-72-34-74-14Q-66 0-42-6z', b ? '#fff' : '#fff') + pa('M-46-18Q-62-24-64-14Q-58-7-46-11z', '#ffb7c5', NS)),
+      head: () => el(0, 0, 46, 48, '#fff') + pa('M4-47Q46-44 45 0Q30 10 16-4Q4-20 4-47z', '#4a4058', NS) + el(0, 0, 46, 48, 'none'),
+      face: b => eyes(21, -8, b) + el(21, -8, 0, 0, 'none') + el(0, 26, 34, 21, '#ffb7c5', 'stroke-width="3"') + el(-13, 20, 4, 5.500, '#c96a82', NS) + el(13, 20, 4, 5.500, '#c96a82', NS) + grin(31, 10), eyeRing: true, bell: true },
+    pig: { c: '#ffb0c0', belly: '#ffcbd6', tail: b => b ? 'M30-30q14-10 10 2t12-2' : 'M50-50q20-16 14 2t18-4', tw: 7, tc: '#e88aa0', thin: true,
+      ears: b => ear(pa('M-40-22Q-52-58-38-60Q-20-54-14-42z', '#ff94aa')),
+      face: b => eyes(23, -8, b) + cheeks(36, 12, '#ff7f9c') + el(0, 14, 20, 15, '#ff94aa', 'stroke-width="3.5"') + el(-7, 14, 3.4, 5.5, '#b84a66', NS) + el(7, 14, 3.4, 5.5, '#b84a66', NS) + grin(34, 8) },
+    sheep: { c: '#fffaf0', belly: '#fffaf0', wool: true,
+      ears: b => ear(pa('M-34-10Q-66-20-66-2Q-58 14-34 6z', '#f3c39d') + pa('M-42-5Q-56-8-56-1Q-52 5-42 2z', '#ff9fb2', NS)),
+      head: b => el(0, 4, 40, 44, '#f3c39d') + pa(b ? 'M-30-26Q-40-40-26-46Q-22-62-6-56Q6-66 18-54Q34-52 30-38Q40-28 28-22Q16-14 6-22Q-6-14-14-22Q-26-18-30-26z' : 'M-38-16Q-56-22-48-38Q-52-54-34-56Q-26-72-8-64Q8-74 22-62Q42-64 44-46Q58-36 46-22Q44-8 28-14Q16-4 4-14Q-10-4-20-14Q-32-6-38-16z', '#fffaf0'),
+      face: b => eyes(19, 2, b) + cheeks(29, 18) + pa('M-6 14H6Q6 20 0 22Q-6 20-6 14z', '#c9785a', 'stroke-width="3"') + smile(25) },
+    goat: { c: '#e9dfd0', belly: '#fffaf0', tail: b => b ? 'M28-40Q42-50 44-58' : 'M44-66Q64-78 68-90', tw: 12,
+      ears: b => ear(b ? pa('M-20-42Q-24-56-16-56Q-10-54-10-44z', '#c9a77a') : pa('M-14-40Q-16-74-46-80Q-60-78-54-70Q-34-66-32-34z', '#c9a77a') + line('M-22-56L-34-50M-34-70L-42-62', 3)) + ear(pa('M-36-20Q-72-22-74-2Q-60 12-38 0z', '#b98d62') + pa('M-44-12Q-62-13-64-3Q-56 4-44-2z', '#ffb7c5', NS)),
+      head: () => pa('M-40-12Q-40-48 0-48Q40-48 40-12Q38 16 26 34Q16 48 0 48Q-16 48-26 34Q-38 16-40-12z', '#e9dfd0') + pa('M-40-12Q-40-44-8-48Q-2-24-14-4Q-26 8-38 2z', '#b98d62', NS) + pa('M-40-12Q-40-48 0-48Q40-48 40-12Q38 16 26 34Q16 48 0 48Q-16 48-26 34Q-38 16-40-12z', 'none'),
+      face: b => (b ? '' : pa('M-13 40Q-10 74 2 76Q12 68 13 40z', '#fffaf0')) + eyes(21, -6, b) + cheeks(30, 12) + el(0, 28, 19, 14, '#fffaf0', 'stroke-width="3"') + pa('M-7 20H7L0 27z', '#c96a82', 'stroke-width="3"') + smile(30, 7) },
+    bear: { c: '#9b6a47', belly: '#d9ab7c',
+      ears: b => ear(el(-36, -34, 17, 17, '#9b6a47') + el(-36, -33, 8, 8, '#e0a98a', NS)),
+      face: b => eyes(21, -7, b) + cheeks(36, 12) + el(0, 17, 23, 18, '#e8c39a', 'stroke-width="3"') + pa('M-9 7Q0 2 9 7Q8 15 0 17Q-8 15-9 7z', INK, NS) + smile(21) },
+    deer: { c: '#d5935a', belly: '#fff0d9', fawnSpots: true, tail: b => b ? 'M28-34Q42-40 40-48' : 'M46-56Q62-64 60-76', tw: 13, tc: '#fff0d9',
+      ears: b => (b ? '' : ear(line('M-16-44Q-24-70-44-84M-26-66Q-22-82-26-94M-36-78Q-50-76-60-82', 11) + line('M-16-44Q-24-70-44-84M-26-66Q-22-82-26-94M-36-78Q-50-76-60-82', 5, '#a5774d'))) + ear(pa('M-34-24Q-66-50-76-34Q-72-6-38-6z', '#d5935a') + pa('M-42-20Q-60-34-66-28Q-62-14-43-12z', '#ffd9c0', NS)),
+      head: () => pa('M-42-10Q-42-46 0-46Q42-46 42-10Q40 14 26 32Q16 46 0 46Q-16 46-26 32Q-40 14-42-10z', '#d5935a'),
+      face: b => (b ? el(-10, -32, 4, 4, '#fff0d9', NS) + el(10, -32, 4, 4, '#fff0d9', NS) + el(0, -24, 4, 4, '#fff0d9', NS) : '') + el(0, 26, 20, 17, '#fff0d9', NS) + eyes(23, -4, b) + cheeks(33, 14) + el(0, 20, 9, 7, INK, NS) + smile(29, 7) },
+    fox: { c: '#f5843c', belly: '#fff5e8', tail: () => '', brush: true,
+      ears: b => ear(pa('M-46-12L-48-62Q-46-68-40-64L-10-42z', '#f5843c') + pa('M-47-46L-48-62Q-46-68-40-64L-30-57z', '#4a3040', NS) + pa('M-38-28L-39-46L-22-38z', '#ffd9c0', NS)),
+      head: () => pa('M-48-10Q-46-44 0-44Q46-44 48-10Q44 16 20 32Q0 46-20 32Q-44 16-48-10z', '#f5843c') + both(pa('M-46 0Q-24-2-4 24Q-2 36-1 38Q-10 38-20 31Q-42 16-46 0z', '#fff5e8', NS)) + pa('M-48-10Q-46-44 0-44Q46-44 48-10Q44 16 20 32Q0 46-20 32Q-44 16-48-10z', 'none'),
+      face: b => eyes(20, -6, b) + cheeks(33, 9) + el(0, 20, 8, 6.500, INK, NS) + smile(27, 7) },
+    rabbit: { c: '#c5bfd6', belly: '#fff', puff: true,
+      ears: b => ear(b ? pa('M-30-32Q-50-86-34-92Q-14-88-10-42z', '#c5bfd6') + pa('M-27-44Q-39-78-31-80Q-20-76-17-46z', '#ffb7c5', NS) : pa('M-32-32Q-54-108-36-116Q-12-110-10-42z', '#c5bfd6') + pa('M-28-44Q-42-98-33-102Q-20-96-17-46z', '#ffb7c5', NS)),
+      face: b => eyes(21, -4, b) + cheeks(33, 13) + pa('M-6 8H6L0 15z', '#ff7a90', 'stroke-width="3"') + pa('M-6 20H6V30Q0 33-6 30z', '#fff', 'stroke-width="2.500"') + line('M0 21V31', 2) + smile(18, 10) + line('M-32 8L-52 4M-32 15L-52 18M32 8L52 4M32 15L52 18', 2.5) },
+    lion: { c: '#fbc15a', belly: '#fff0d2', tail: b => b ? 'M30-24Q58-24 54-48' : 'M46-36Q96-36 84-90', tw: 10, tuft: '#c9682b',
+      ears: b => (b ? '' : pa('M0-74Q18-84 30-68Q50-70 54-50Q72-42 66-22Q80-6 66 10Q70 32 50 38Q44 58 24 54Q12 68 0 58Q-12 68-24 54Q-44 58-50 38Q-70 32-66 10Q-80-6-66-22Q-72-42-54-50Q-50-70-30-68Q-18-84 0-74z', '#d9742f')) + ear(el(-35, -34, 15, 15, '#fbc15a') + el(-35, -33, 7, 7, '#e8935a', NS)),
+      face: b => (b ? pa('M-12-44Q-8-62 0-54Q8-64 14-44Q0-36-12-44z', '#d9742f', 'stroke-width="3.500"') : '') + eyes(20, -6, b) + cheeks(34, 12) + el(0, 18, 22, 16, '#fff0d2', 'stroke-width="3"') + pa('M-9 8H9Q8 15 0 18Q-8 15-9 8z', '#a5502f', 'stroke-width="3"') + smile(22) },
+    elephant: { c: '#a9bbdc', belly: '#c6d3ec', tail: b => b ? 'M30-26Q46-26 48-12' : 'M50-46Q74-46 76-16', tw: 7,
+      ears: b => ear(pa('M-30-34Q-84-62-92-14Q-92 32-58 34Q-34 30-32 6z', '#a9bbdc') + pa('M-42-24Q-72-40-78-12Q-78 18-58 20Q-44 16-42 0z', '#ffc4d0', NS)),
+      face: b => eyes(22, -10, b) + cheeks(33, 8) + (b ? '' : both(pa('M-20 24Q-32 40-26 52Q-14 48-12 28z', '#fffaf0', 'stroke-width="3"')))
+        + pa(b ? 'M-13 8Q-14 40-4 50Q10 62 26 50Q30 40 20 38Q12 42 11 32L13 8Q0-2-13 8z' : 'M-15 6Q-17 48-6 64Q10 80 32 66Q36 54 26 50Q14 54 12 40L15 6Q0-6-15 6z', '#a9bbdc') + line(b ? 'M-11 20H7M-9 31H7' : 'M-13 22H8M-13 35H8M-9 49H9', 3) },
+    kangaroo: { c: '#d69a63', belly: '#ffe6c9', pouch: true, tail: b => b ? 'M22-14Q60-6 70-18' : 'M40-24Q96-8 116-32', tw: 20,
+      ears: b => ear(pa('M-28-32Q-56-74-46-92Q-20-84-10-42z', '#d69a63') + pa('M-28-44Q-44-70-40-78Q-24-70-18-46z', '#ffc9b8', NS)),
+      head: () => pa('M-42-12Q-42-46 0-46Q42-46 42-12Q40 10 28 30Q18 46 0 46Q-18 46-28 30Q-40 10-42-12z', '#d69a63'),
+      face: b => el(0, 25, 22, 17, '#ffe6c9', 'stroke-width="3"') + eyes(22, -6, b) + cheeks(34, 10) + el(0, 18, 9, 7, INK, NS) + smile(27, 8) },
+  };
+
+  // Animals on four legs, sitting up like a teddy. m has the sizes.
+  function mammal(k, b) {
+    const s = SPECIES[k];
+    const m = b ? { y: -36, rx: 33, ry: 34, fx: 18, frx: 15, fry: 9, hy: -96, hs: .94, ax: 27 } : { y: -60, rx: 55, ry: 58, fx: 30, frx: 23, fry: 13, hy: -152, hs: 1.1, ax: 45 };
+    let o = '';
+    const t = s.tail && s.tail(b);
+    if (t) o += line(t, (s.tw || 14) * (b ? .75 : 1) + (s.thin ? 5 : 8)) + line(t, (s.tw || 14) * (b ? .75 : 1), s.tc || s.c);
+    if (s.tuft) o += b ? el(54, -54, 10, 12, s.tuft) : el(84, -98, 15, 18, s.tuft);
+    if (s.brush) o += b ? pa('M22-16Q70-8 68-46Q66-66 56-70Q36-60 40-42Q38-30 22-30z', s.c) + pa('M67-52Q66-66 56-70Q45-64 42-54Q54-60 67-52z', '#fff5e8') : pa('M36-24Q112-8 112-76Q108-112 92-118Q58-100 66-72Q62-50 36-52z', s.c) + pa('M111-86Q108-112 92-118Q72-108 67-90Q88-102 111-86z', '#fff5e8');
+    if (s.puff) o += b ? el(34, -20, 12, 12, '#fff') : el(56, -34, 19, 19, '#fff');
+    if (s.wool) {
+      o += b ? pa('M-20-4Q-42-4-38-20Q-50-34-36-46Q-34-64-16-64H16Q34-64 36-46Q50-34 38-20Q42-4 20-4Q0 4-20-4z', s.c)
+        : pa('M-34-8Q-66-2-64-30Q-84-48-66-68Q-74-94-50-100Q-34-120 0-114Q34-120 50-100Q74-94 66-68Q84-48 64-30Q66-2 34-8Q0 4-34-8z', s.c) + line('M-36-50q10-14 20 0M16-46q10-14 20 0M-10-26q10-14 20 0', 3, '#d9cfc0');
+    } else {
+      o += el(0, m.y, m.rx, m.ry, s.c);
+      if (s.spots) o += b ? pa('M10-68Q34-60 33-34Q20-32 14-44Q4-56 10-68z', s.spots, NS) + el(-20, -22, 10, 9, s.spots, NS) : pa('M12-116Q54-104 55-58Q34-52 24-72Q4-92 12-116z', s.spots, NS) + pa('M-54-56Q-34-58-28-40Q-28-20-42-18Q-54-34-54-56z', s.spots, NS);
+      else o += el(0, m.y + m.ry * .22, m.rx * .62, m.ry * .66, s.belly, NS);
+      if (s.spots) o += el(0, m.y, m.rx, m.ry, 'none');
+      if (s.fawnSpots && b) o += [[-24, -44], [-27, -30], [24, -44], [27, -30]].map(p => el(p[0], p[1], 3.6, 3.6, '#fff0d9', NS)).join('');
+      if (s.pouch && !b) o += pa('M-36-62Q0-46 36-62Q38-18 0-14Q-38-18-36-62z', '#f5c79a', 'stroke-width="4"');
+    }
+    o += both(el(-m.fx, -m.fry + 1, m.frx, m.fry, s.hoof || (s.wool ? '#f3c39d' : s.c)));
+    // little arms
+    o += both(pa(b ? 'M-26-56Q-44-42-34-30Q-24-30-20-46z' : 'M-44-96Q-74-68-60-48Q-44-44-34-78z', s.wool ? '#f3c39d' : s.c));
+    o += `<g class="head" style="transform-origin:0 ${m.hy + 40}px"><g transform="translate(0 ${m.hy}) scale(${m.hs})">`;
+    o += (s.ears ? s.ears(b) : '') + (s.head ? s.head(b) : el(0, 0, 48, 45, s.c));
+    if (s.eyeRing) o += el(21, -8, 13, 14, '#fff', NS);
+    o += s.face(b) + '</g></g>';
+    if (s.collar) o += pa(b ? 'M-26-58Q0-46 26-58L25-50Q0-38-25-50z' : 'M-34-110Q0-94 34-110L33-98Q0-82-33-98z', s.collar, 'stroke-width="3.500"') + el(0, b ? -42 : -86, b ? 6 : 8, b ? 6 : 8, '#ffd43b', 'stroke-width="3"');
+    if (s.bell) o += b ? '' : pa('M-34-108Q0-92 34-108L33-99Q0-83-33-99z', '#5b8def', 'stroke-width="3.500"') + pa('M-12-88Q-12-104 0-104Q12-104 12-88L16-80H-16z', '#ffd43b', 'stroke-width="3.500"') + el(0, -77, 4, 4, INK, NS);
+    return o;
+  }
+
+  // Birds are one round body with the face on it. r: how far the body goes, for a parent or a baby.
+  const BIRDS = {
+    hen(b) {
+      const c = b ? '#ffd84d' : '#e2793d', f = both(line(b ? 'M-11-10V0M-11 0h-9M-11 0h7' : 'M-19-16V0M-19 0h-15M-19 0h12', b ? 5 : 7, '#e8901c'));
+      if (b) return f + el(0, -44, 37, 38, c) + pa('M-5-80Q-12-94-4-96Q0-90 2-82Q8-94 12-88Q10-82 6-79z', c) + both(`<g class="wing">${pa('M-34-50Q-52-36-42-24Q-30-24-28-38z', '#f5bd2a')}</g>`)
+        + `<g class="head">${eyes(14, -54, true)}${cheeks(25, -40, '#ff9f6b')}${pa('M-9-44Q0-50 9-44Q0-32-9-44z', '#ff9f43', 'stroke-width="3"')}</g>`;
+      return f + pa('M30-70Q78-120 96-104Q92-60 50-30z', '#b8552a') + pa('M34-74Q96-90 98-70Q84-40 48-28z', '#c9652f') + pa('M-28-150Q-26-182 0-182Q26-182 28-150Q34-128 52-104Q66-80 58-50Q46-10 0-10Q-46-10-58-50Q-66-80-52-104Q-34-128-28-150z', c) + pa('M-30-84Q0-66 30-84Q40-24 0-20Q-40-24-30-84z', '#ffd9a8', NS)
+        + both(`<g class="wing">${pa('M-52-102Q-86-72-72-44Q-48-40-38-74z', '#c9652f')}</g>`)
+        + `<g class="head">${pa('M-18-180Q-30-202-14-204Q-8-218 2-206Q14-216 18-202Q30-196 18-180Q0-174-18-180z', '#f0484f')}${eyes(14, -154, false)}${cheeks(24, -140)}${both(el(-6, -124, 6, 10, '#f0484f', 'stroke-width="3"'))}${pa('M-12-142Q0-152 12-142Q0-122-12-142z', '#ffb02e', 'stroke-width="3.500"')}</g>`;
+    },
+    duck(b) {
+      const c = b ? '#ffdf5e' : '#fff', bill = (y, s) => `<g transform="translate(0 ${y}) scale(${s})">${pa('M-24 0Q-26-12-10-12Q0-16 10-12Q26-12 24 0Q20 14 0 14Q-20 14-24 0z', '#ff9430', 'stroke-width="3.500"')}${line('M-16 2Q0 8 16 2', 3)}${el(-5, -6, 2, 2, INK, NS)}${el(5, -6, 2, 2, INK, NS)}</g>`;
+      const f = both(pa(b ? 'M-14-8L-30 0H-4z' : 'M-22-12L-50 0H-8z', '#ff9430'));
+      if (b) return f + el(0, -34, 35, 28, c) + both(`<g class="wing">${pa('M-32-42Q-52-32-42-18Q-28-18-26-32z', '#f5c22a')}</g>`) + `<g class="head">${el(0, -76, 34, 32, c)}${line('M0-108Q-8-120-2-124M2-108Q4-118 12-120', 5)}${eyes(15, -82, true)}${cheeks(26, -68, '#ffa45c')}${bill(-66, .72)}</g>`;
+      return f + pa('M36-40Q84-60 90-84Q60-92 36-70z', c) + el(0, -54, 58, 46, c) + pa('M-26-150Q-26-120-34-80H34Q26-120 26-150z', c) + pa('M-30-90H30V-76H-30z', c, NS) + both(`<g class="wing">${pa('M-50-76Q-82-52-68-26Q-44-24-36-54z', '#e6ecf5')}</g>`)
+        + pa('M-32-96Q0-80 32-96L34-84Q0-66-34-84z', '#4aa8e8', 'stroke-width="3.500"') + `<g class="head">${el(0, -150, 40, 38, c)}${line('M0-188Q-10-202-2-208M3-188Q8-202 16-202', 6)}${eyes(17, -158, false)}${cheeks(30, -140)}${bill(-136, .92)}</g>`;
+    },
+    owl(b) {
+      const c = b ? '#d9cdbd' : '#a8754c', f = both(line(b ? 'M-14-6V0M-20 0h12' : 'M-22-8V0M-32 0h20', b ? 6 : 9, '#ffa52e'));
+      const face = (y, r, e) => both(el(-r * .82, y, r, r, '#fff5e3', 'stroke-width="3.500"')) + eyes(r * .78, y, b, {}) + pa(`M${-r * .32} ${y + r * .3}H${r * .32}L0 ${y + r * .95}z`, '#ffa52e', 'stroke-width="3"');
+      if (b) return f + pa('M-30-74Q-38-92-28-98Q-20-90-12-84H12Q20-90 28-98Q38-92 30-74Q42-56 38-34Q32-4 0-4Q-32-4-38-34Q-42-56-30-74z', c) + pa('M-20-28Q0-36 20-28Q18-10 0-10Q-18-10-20-28z', '#f2eadf', NS) + both(`<g class="wing">${pa('M-37-46Q-54-30-42-16Q-30-18-28-34z', '#bfae99')}</g>`) + `<g class="head">${face(-60, 19)}</g>`;
+      return f + pa('M-50-138Q-62-174-48-182Q-34-170-22-158H22Q34-170 48-182Q62-174 50-138Q70-100 62-56Q50-6 0-6Q-50-6-62-56Q-70-100-50-138z', c) + pa('M-36-74Q0-90 36-74Q38-18 0-16Q-38-18-36-74z', '#f0d3ab', NS) + line('M-20-58q7 8 14 0M6-58q7 8 14 0M-7-42q7 8 14 0M-20-28q7 8 14 0M6-28q7 8 14 0', 3.5, '#a8754c')
+        + both(`<g class="wing">${pa('M-60-96Q-88-60-68-32Q-46-34-42-70z', '#855633')}</g>`) + `<g class="head">${face(-122, 28)}</g>`;
+    },
+    penguin(b) {
+      const c = b ? '#aab4c9' : '#3d4570', f = both(pa(b ? 'M-14-8L-30 0H-4z' : 'M-22-10L-48 0H-6z', '#ffa52e'));
+      if (b) return f + pa('M-34-56Q-36-92 0-92Q36-92 34-56Q44-40 38-24Q30-4 0-4Q-30-4-38-24Q-44-40-34-56z', c) + el(0, -26, 24, 19, '#e8edf7', NS) + pa('M0-74Q-8-84-20-80Q-32-70-26-54Q-16-42 0-44Q16-42 26-54Q32-70 20-80Q8-84 0-74z', '#fff', NS) + both(`<g class="wing">${pa('M-37-46Q-54-28-46-14Q-32-18-30-34z', '#8f9ab4')}</g>`)
+        + `<g class="head">${eyes(13, -62, true)}${cheeks(22, -50)}${pa('M-7-54Q0-58 7-54L0-45z', '#4a4058', 'stroke-width="3"')}</g>`;
+      return f + pa('M-44-128Q-46-184 0-184Q46-184 44-128Q66-90 58-50Q48-8 0-8Q-48-8-58-50Q-66-90-44-128z', c) + pa('M-30-100Q0-116 30-100Q48-60 34-30Q20-14 0-14Q-20-14-34-30Q-48-60-30-100z', '#fff', NS) + pa('M0-158Q-10-174-26-168Q-40-154-32-130Q-20-112 0-114Q20-112 32-130Q40-154 26-168Q10-174 0-158z', '#fff', NS) + both(el(-36, -118, 9, 14, '#ffd43b', NS)) + both(`<g class="wing">${pa('M-52-108Q-88-66-76-34Q-52-40-46-78z', '#333a60')}</g>`)
+        + `<g class="head">${eyes(16, -142, false)}${cheeks(26, -126)}${pa('M-10-132Q0-139 10-132L0-116z', '#ffa52e', 'stroke-width="3.500"')}</g>`;
+    },
+  };
+  const draw = (k, b) => BIRDS[k] ? BIRDS[k](b) : mammal(k, b);
+
+  // ---------- Little helpers ----------
+  const $ = id => document.getElementById(id);
+  const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = a => a[Math.random() * a.length | 0];
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const world = $('world'), back = $('back'), ask = $('ask'), live = $('live');
+  const soundBtn = $('soundBtn'), fsBtn = $('fsBtn');
+
+  // ---------- Sound ----------
+  let soundOn = true;
+  try { soundOn = localStorage.getItem('baby-sound') !== 'off'; } catch {}
+  let actx = null, out = null;
+  function wake() {
+    try {
+      if (!actx) {
+        actx = new (window.AudioContext || window.webkitAudioContext)();
+        out = actx.createGain(); out.gain.value = soundOn ? 1 : 0; out.connect(actx.destination);
+      }
+      if (actx.state === 'suspended') actx.resume();
+    } catch {}
+  }
+  function tone(freq, at = 0, dur = .3, vol = .14, type = 'sine', to = freq) {
+    if (!soundOn || !actx) return;
+    try {
+      const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      o.frequency.exponentialRampToValueAtTime(to, t + dur);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .015);
+      g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      o.connect(g).connect(out);
+      o.start(t); o.stop(t + dur + .05);
+    } catch {}
+  }
+  // A puff of noise: rustles, splashes and the camera
+  function puff(at, dur, freq, vol = .3, q = 1) {
+    if (!soundOn || !actx) return;
+    try {
+      const n = actx.sampleRate * dur | 0, buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
+      const s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+      s.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = vol;
+      s.connect(f).connect(g).connect(out);
+      s.start(actx.currentTime + at);
+    } catch {}
+  }
+  const SFX = {
+    grab: () => tone(520, 0, .1, .1, 'triangle', 760),
+    hop: () => tone(330, 0, .14, .07, 'sine', 620),
+    thud: v => { tone(150, 0, .16, clamp(v / 6000, .04, .2), 'triangle', 80); puff(0, .1, 400, clamp(v / 5000, .05, .3)); },
+    nope: () => { tone(330, 0, .16, .11, 'triangle', 262); tone(262, .18, .26, .11, 'triangle', 208); },
+    yes: () => [523.25, 659.25, 784, 1046.5].forEach((f, k) => tone(f, k * .09, .45, .13)),
+    twinkle: () => [1046.5, 1318.5, 1568, 2093].forEach((f, k) => tone(f, k * .07, .25, .07)),
+    fanfare: () => [0, 4, 7, 12, 7, 12].forEach((s, k) => tone(523.25 * 2 ** (s / 12), k * .13, .5, .13)),
+  };
+  // A soft tune underneath, one bar at a time
+  const PENTA = [0, 2, 4, 7, 9, 12, 14], ROOTS = [0, 5, -3, 7];
+  let bar = 0;
+  setInterval(() => {
+    if (!actx || actx.state !== 'running' || document.hidden) return;
+    const root = 261.63 * 2 ** (ROOTS[bar++ % 4] / 12);
+    tone(root / 2, 0, 2.6, .035);
+    for (let k = 0; k < 8; k++) if (Math.random() < (k % 2 ? .22 : .6)) tone(root * 2 ** (pick(PENTA) / 12), k * .36, .7, .016, 'triangle');
+  }, 2900);
+
+  // ---------- The voice ----------
+  const canSpeak = 'speechSynthesis' in window;
+  let voice = null;
+  function pickVoice() {
+    try {
+      const en = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+      voice = en.find(v => /Samantha|Google US English|Aria|Jenny|Ava|Karen|Serena/i.test(v.name))
+        || en.find(v => v.default) || en[0] || null;
+    } catch {}
+  }
+  if (canSpeak) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  const hush = () => { if (canSpeak) { try { speechSynthesis.cancel(); } catch {} } };
+
+  // What happens is a chain of awaits. A new tap starts a new chain, and the old one just never goes on.
+  let show = 0;
+  function newShow() { show++; hush(); }
+  const wait = ms => { const mine = show; return new Promise(ok => setTimeout(() => { if (mine === show) ok(); }, ms)); };
+  // Says it, writes it in the bubble, and is done when the voice is (or would be: some devices never tell).
+  let speaking = null; // kept, or some browsers drop the voice before it ends
+  function say(text, spoken = text) {
+    const mine = show, least = 500 + spoken.length * 45, most = 1500 + spoken.length * 110;
+    ask.textContent = text;
+    live.textContent = text;
+    return new Promise(resolve => {
+      const t0 = performance.now();
+      let done = false;
+      const end = () => {
+        if (done) return;
+        done = true;
+        setTimeout(() => { if (mine === show) resolve(); }, Math.max(0, least - (performance.now() - t0)));
+      };
+      if (!soundOn || !canSpeak || document.hidden) { end(); return; }
+      try {
+        speechSynthesis.cancel();
+        const u = speaking = new SpeechSynthesisUtterance(spoken);
+        if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+        u.rate = .88; u.pitch = 1.2;
+        u.onend = u.onerror = end;
+        speechSynthesis.speak(u);
+        setTimeout(end, most);
+      } catch { end(); }
+    });
+  }
+  function setSound(on) {
+    soundOn = on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.querySelector('span').textContent = on ? 'Sound on' : 'Sound off';
+    if (out) out.gain.value = on ? 1 : 0;
+    if (!on) hush();
+    try { localStorage.setItem('baby-sound', on ? 'on' : 'off'); } catch {}
+  }
+  setSound(soundOn);
+  soundBtn.addEventListener('click', () => { wake(); setSound(!soundOn); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); });
+
+  // ---------- Things that stand, hop, get dragged and get thrown ----------
+  // x, y is where its feet are. z is how high it is in a hop. box is how big the drawing is, [left, top, width, height].
+  let W = 0, H = 0, TOP = 0, things = [];
+  class Thing {
+    constructor(svg, box, o = {}) {
+      Object.assign(this, { x: 0, y: 0, z: 0, s: 1, k: 1, rot: 0, sq: 0, vx: 0, vy: 0, spin: 0, mode: 'still', home: null, box, layer: 0 }, o);
+      this.el = document.createElement('div');
+      this.el.className = 'thing ' + (o.cls || '');
+      this.el.style.setProperty('--d', (-Math.random() * 4).toFixed(2) + 's');
+      this.el.innerHTML = `${o.flat ? '' : '<div class="shade"></div>'}<div class="lift ${o.live === false ? '' : 'live'}"><svg viewBox="${box.join(' ')}" aria-hidden="true"><g stroke="${INK}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">${svg}</g></svg></div>`;
+      this.lift = this.el.querySelector('.lift');
+      world.appendChild(this.el);
+      things.push(this);
+    }
+    size(s) {
+      this.s = s;
+      const [l, t, w, h] = this.box, g = this.el.querySelector('svg').style, sh = this.el.querySelector('.shade');
+      g.left = l * s + 'px'; g.top = t * s + 'px'; g.width = w * s + 'px'; g.height = h * s + 'px';
+      if (sh) { const r = (this.wide || 60) * s; Object.assign(sh.style, { left: -r + 'px', top: -r * .16 + 'px', width: r * 2 + 'px', height: r * .36 + 'px' }); }
+      return this;
+    }
+    at(x, y) { this.x = x; this.y = y; return this; }
+    get mid() { return this.y - this.z + (this.box[1] * .48) * this.s * this.k; }
+    has(...c) { return c.every(x => this.el.classList.contains(x)); }
+    cls(c, on = true) { this.el.classList.toggle(c, on); return this; }
+    // Hops along to a spot. The promise is for the show that asked.
+    walk(x, y, o = {}) {
+      const mine = show, d = Math.hypot(x - this.x, y - this.y);
+      Object.assign(this, { mode: 'walk', vx: 0, vy: 0, w: { x0: this.x, y0: this.y - this.z, x, y, k0: this.k, k: o.k || this.k, t: 0, dur: o.dur || clamp(d / (H * .9), .35, 1.1), hops: o.hops ?? clamp(Math.round(d / (90 * this.s + 40)), 1, 5), r0: this.rot, up: o.up ?? 34 } });
+      this.z = 0;
+      return new Promise(ok => { this.done = () => { if (mine === show) ok(); }; });
+    }
+    jump(v = 1) { if (this.mode === 'still') { this.mode = 'jump'; this.t = 0; this.jv = v; SFX.hop(); } return this; }
+    shake() { this.sh = .7; return this; }
+    gone() { this.el.remove(); things = things.filter(t => t !== this); }
+    step(dt) {
+      if (this.mode === 'walk') {
+        const w = this.w, before = w.t;
+        w.t = Math.min(1, w.t + dt / w.dur);
+        const e = w.t < .5 ? 2 * w.t * w.t : 1 - (2 - 2 * w.t) ** 2 / 2;
+        this.x = w.x0 + (w.x - w.x0) * e; this.y = w.y0 + (w.y - w.y0) * e; this.k = w.k0 + (w.k - w.k0) * e;
+        const p = w.t * w.hops % 1;
+        this.z = w.t < 1 ? Math.sin(p * Math.PI) * w.up * this.s : 0;
+        this.rot = w.t < 1 ? w.r0 * (1 - e) + Math.sin(w.t * w.hops * Math.PI) * 5 : 0;
+        this.sq = w.t < 1 ? -Math.cos(p * Math.PI * 2) * .06 : .08;
+        if (w.hops && (before * w.hops | 0) !== (w.t * w.hops | 0) && w.t < 1) SFX.hop();
+        if (w.t >= 1) { this.mode = 'still'; const d = this.done; this.done = null; d?.(); }
+      } else if (this.mode === 'jump') {
+        this.t += dt / .42;
+        this.z = this.t < 1 ? Math.sin(this.t * Math.PI) * 46 * this.s * this.jv : 0;
+        this.sq = -Math.cos(this.t * Math.PI * 2) * .07;
+        if (this.t >= 1) { this.mode = 'still'; this.sq = .1; }
+      } else if (this.mode === 'drag') {
+        const px = this.x, py = this.y, f = 1 - Math.exp(-dt * 26);
+        this.x += (this.tx - this.x) * f; this.y += (this.ty - this.y) * f;
+        const a = 1 - Math.exp(-dt * 18);
+        if (dt > 0) { this.vx += ((this.x - px) / dt - this.vx) * a; this.vy += ((this.y - py) / dt - this.vy) * a; }
+        this.rot += (clamp(this.vx * .022, -28, 28) - this.rot) * (1 - Math.exp(-dt * 12)); // it swings from the finger
+        this.sq = 0;
+      } else if (this.mode === 'fly') {
+        const g = H * 2.6, r = 40 * this.s, floor = this.home.y;
+        this.vy += g * dt; this.vx *= Math.exp(-dt * .25);
+        this.x += this.vx * dt; this.y += this.vy * dt; this.rot += this.spin * dt;
+        if (this.x < r) { this.x = r; this.vx = Math.abs(this.vx) * .6; this.spin *= -.6; SFX.thud(this.vx); }
+        if (this.x > W - r) { this.x = W - r; this.vx = -Math.abs(this.vx) * .6; this.spin *= -.6; SFX.thud(-this.vx); }
+        const roof = TOP * .4 - this.box[1] * this.s * .6;
+        if (this.y < roof && this.vy < 0) { this.y = roof; this.vy *= -.4; }
+        if (this.y > floor && this.vy > 0) {
+          this.y = floor;
+          if (this.vy > 60) SFX.thud(this.vy);
+          this.sq = clamp(this.vy / 4000, 0, .25);
+          this.vy = this.vy > H * .3 ? -this.vy * .46 : 0;
+          this.vx *= .72; this.spin = this.vx * .5;
+          if (!this.vy) { this.rot = ((this.rot + 180) % 360 + 360) % 360 - 180; this.spin = -this.rot * 6; }
+          if (!this.vy && Math.abs(this.vx) < 60) { this.mode = 'dizzy'; this.t = 0; }
+        }
+        if (this.mode === 'fly') this.onfly?.(this);
+      } else if (this.mode === 'dizzy') {
+        this.t += dt;
+        this.rot *= Math.exp(-dt * 10);
+        if (this.t > .35) this.walk(this.home.x, this.home.y, { k: this.home.k });
+      }
+      this.sq *= Math.exp(-dt * 9);
+      if (this.sh > 0) this.sh -= dt;
+      this.paint();
+    }
+    paint() {
+      const wob = this.sh > 0 ? Math.sin(this.sh * 30) * 7 * this.sh : 0;
+      this.el.style.transform = `translate(${this.x.toFixed(1)}px,${this.y.toFixed(1)}px)`;
+      this.el.style.zIndex = this.mode === 'drag' || this.mode === 'fly' ? 5000 : Math.round(this.y) + this.layer;
+      this.el.classList.toggle('up', this.mode === 'drag' || this.mode === 'fly' || !!this.inside);
+      // thrown and dragged things turn around their middle, standing ones around their feet
+      const h = this.box[1] * this.s * this.k * .48, mid = this.mode === 'fly' || this.mode === 'dizzy';
+      this.lift.style.transform = `translate(0,${(-this.z).toFixed(1)}px) ${mid ? `translate(0,${h.toFixed(1)}px) rotate(${this.rot.toFixed(1)}deg) translate(0,${(-h).toFixed(1)}px)` : `rotate(${(this.rot + wob).toFixed(1)}deg)`} scale(${(this.k * (1 + this.sq)).toFixed(3)},${(this.k * (1 - this.sq)).toFixed(3)})`;
+    }
+  }
+  let last = 0;
+  function frame(now) {
+    const dt = Math.min(.034, (now - last) / 1000 || 0);
+    last = now;
+    for (const t of [...things]) t.step(dt);
+    requestAnimationFrame(frame);
+  }
+
+  // Fingers. grabbable(x, y) says which thing is under a finger, tapped(thing, x, y) and dropped(thing) are the game's.
+  const fingers = new Map();
+  let grabbable = () => null, tapped = () => {}, dropped = () => false, touched = false;
+  // The nearest of some things, with room around each one for small fingers
+  function near(list, x, y, room = 1) {
+    let best = null, bd = 1e9;
+    for (const t of list) {
+      const s = t.s * t.k, w = (t.wide || 60) * s * room + 14, h = -t.box[1] * s * .5 * room + 14;
+      const d = Math.hypot((x - t.x) / w, (y - t.mid) / h);
+      if (d < 1.12 && d < bd) { best = t; bd = d; }
+    }
+    return best;
+  }
+  world.addEventListener('pointerdown', e => {
+    wake();
+    if (e.button) return;
+    e.preventDefault();
+    const first = !touched;
+    touched = true;
+    const t = grabbable(e.clientX, e.clientY);
+    fingers.set(e.pointerId, { t, x0: e.clientX, y0: e.clientY, at: performance.now(), moved: false, first });
+    try { world.setPointerCapture(e.pointerId); } catch {}
+    if (!t) return;
+    t.done = null;
+    Object.assign(t, { mode: 'drag', y: t.y - t.z, z: 0, vx: 0, vy: 0 });
+    const f = fingers.get(e.pointerId);
+    f.gx = t.x - e.clientX; f.gy = t.y - e.clientY;
+    t.tx = t.x; t.ty = t.y;
+    SFX.grab();
+  });
+  world.addEventListener('pointermove', e => {
+    const f = fingers.get(e.pointerId);
+    if (!f) return;
+    if (Math.hypot(e.clientX - f.x0, e.clientY - f.y0) > 12) f.moved = true;
+    if (f.t?.mode === 'drag') { f.t.tx = clamp(e.clientX, 0, W) + f.gx; f.t.ty = clamp(e.clientY, 0, H) + f.gy; }
+  });
+  function lift(e) {
+    const f = fingers.get(e.pointerId);
+    if (!f) return;
+    fingers.delete(e.pointerId);
+    const t = f.t;
+    if (!f.moved && performance.now() - f.at < 700) {
+      if (t) { t.mode = 'still'; if (Math.hypot(t.x - t.home.x, t.y - t.home.y) > 4) t.walk(t.home.x, t.home.y, { k: t.home.k }); }
+      tapped(t, e.clientX, e.clientY, f.first);
+      return;
+    }
+    if (!t || t.mode !== 'drag') return;
+    if (dropped(t)) return;
+    t.mode = 'fly';
+    const most = H * 2.4, v = Math.hypot(t.vx, t.vy);
+    if (v > most) { t.vx *= most / v; t.vy *= most / v; }
+    t.spin = clamp(t.vx * .4, -500, 500);
+  }
+  world.addEventListener('pointerup', lift);
+  world.addEventListener('pointercancel', lift);
+
+  function pop(what, x, y, size = 34, n = 5) {
+    if (calm) n = 1;
+    for (let i = 0; i < n; i++) {
+      const p = document.createElement('div');
+      p.className = 'pop';
+      p.innerHTML = `<svg viewBox="-50 -50 100 100" width="${size}" height="${size}" aria-hidden="true">${what}</svg>`;
+      p.style.left = x - size / 2 + (Math.random() - .5) * size * 3 + 'px';
+      p.style.top = y - size / 2 + (Math.random() - .5) * size + 'px';
+      p.style.setProperty('--dx', (Math.random() - .5) * 60 + 'px');
+      p.style.animationDelay = i * .12 + 's';
+      world.appendChild(p);
+      setTimeout(() => p.remove(), 1800 + i * 120);
+    }
+  }
+  const HEART = `<path d="M0 38C-60-4-36-42-14-36Q-2-32 0-20Q2-32 14-36C36-42 60-4 0 38z" fill="#ff5a7a" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/>`;
+  const STAR = `<path d="M0-42l12 27 30 3-22 20 6 30-26-15-26 15 6-30-22-20 30-3z" fill="#ffd43b" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/>`;
+
+  // ---------- Confetti ----------
+  const cv = $('confetti'), cx = cv.getContext('2d');
+  let bits = [], raf = 0;
+  function confetti() {
+    if (calm) return;
+    const dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#ff6b8b', '#ffc94d', '#7ed957', '#4cb8f0', '#a07cf0', '#ff9f43'];
+    for (let i = 0; i < 110; i++) bits.push({
+      x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+      vx: (Math.random() - .5) * 2, vy: 2 + Math.random() * 3, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3,
+      w: 8 + Math.random() * 8, h: 5 + Math.random() * 6, c: pick(colors),
+    });
+    cancelAnimationFrame(raf);
+    const t0 = performance.now();
+    const tick = t => {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.r += b.vr; b.vy += .02;
+        cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c; cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore();
+      }
+      bits = bits.filter(b => b.y < innerHeight + 40);
+      if (bits.length && t - t0 < 6000) raf = requestAnimationFrame(tick);
+      else { bits = []; cx.clearRect(0, 0, innerWidth, innerHeight); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ---------- Full screen ----------
+  if (!document.fullscreenEnabled) fsBtn.hidden = true;
+  fsBtn.addEventListener('click', async () => {
+    wake();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await navigator.keyboard?.lock?.(); } catch {} }
+    } catch {}
+  });
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.setAttribute('aria-pressed', String(on));
+    fsBtn.querySelector('span').textContent = on ? 'Exit full screen' : 'Full screen';
+  });
+
+  // How big the screen is, and where the bar at the top ends. layout() is the game's.
+  function measure() {
+    W = world.clientWidth || innerWidth; H = world.clientHeight || innerHeight;
+    TOP = (ask.getBoundingClientRect().top || 66) + 56;
+    layout();
+    for (const t of things) if (t.mode === 'walk' && t.home) { t.w.x = t.home.x; t.w.y = t.home.y; }
+  }
+  addEventListener('resize', measure);
+
+  // ---------- The families ----------
+  // baby: what the little one is called. who: who comes to look for it. call: what the grown-up says.
+  const FAMILY = {
+    cat: { baby: 'kitten', who: 'mommy', call: 'Meow!' }, dog: { baby: 'puppy', who: 'daddy', call: 'Woof!' },
+    horse: { baby: 'foal', who: 'mommy', call: 'Neigh!' }, cow: { baby: 'calf', who: 'mommy', call: 'Moo!' },
+    pig: { baby: 'piglet', who: 'mommy', call: 'Oink!' }, sheep: { baby: 'lamb', who: 'mommy', call: 'Baa!' },
+    goat: { baby: 'kid', who: 'daddy', call: 'Maa!' }, hen: { baby: 'chick', who: 'mommy', call: 'Cluck cluck!', is: 'chicken' },
+    duck: { baby: 'duckling', who: 'mommy', call: 'Quack!' },
+    bear: { baby: 'cub', who: 'mommy', call: 'Growl!' }, deer: { baby: 'fawn', who: 'daddy', call: 'Hello!' },
+    fox: { baby: 'kit', who: 'mommy', call: 'Yip yip!' }, owl: { baby: 'owlet', who: 'daddy', call: 'Hoo hoo!' },
+    rabbit: { baby: 'bunny', who: 'mommy', call: 'Hop hop!' },
+    lion: { baby: 'cub', who: 'daddy', call: 'Roar!' }, elephant: { baby: 'calf', who: 'mommy', call: 'Toot!' },
+    kangaroo: { baby: 'joey', who: 'mommy', call: 'Boing!' }, penguin: { baby: 'chick', who: 'daddy', call: 'Honk honk!' },
+  };
+  const PLACES = {
+    home: { who: ['cat', 'dog'], sky: ['#ffe3c9', '#fff6e6'], far: '#c8eab4', near: '#a5dc95', deco: 'house' },
+    farm: { who: ['cow', 'horse', 'pig', 'sheep', 'goat', 'hen', 'duck'], sky: ['#a8dcfa', '#e8f8ff'], far: '#c4e8a4', near: '#9fd888', deco: 'barn' },
+    forest: { who: ['bear', 'deer', 'fox', 'owl', 'rabbit'], sky: ['#bfe9e4', '#f0fbf0'], far: '#a3d6a0', near: '#8ccb8a', deco: 'trees' },
+    zoo: { who: ['lion', 'elephant', 'kangaroo', 'penguin'], sky: ['#ffdf9e', '#fff5d8'], far: '#f2dc96', near: '#e6cc7c', deco: 'flags' },
+  };
+  const TOUR = ['home', 'farm', 'forest', 'zoo', 'farm', 'forest', 'zoo'];
+  const a = w => (/^[aeiou]/.test(w) ? 'an ' : 'a ') + w;
+
+  // ---------- The painted background, made to fit the screen ----------
+  function tree(x, y, s, c = '#5fb56a') {
+    return `<g transform="translate(${x} ${y}) scale(${s})">${pa('M-9 0Q-6-30-8-50H8Q6-30 9 0z', '#9a6a45')}${pa('M0-150Q34-150 38-120Q62-108 50-80Q44-52 0-52Q-44-52-50-80Q-62-108-38-120Q-34-150 0-150z', c)}</g>`;
+  }
+  const pine = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">${pa('M-8 0V-30H8V0z', '#8a5f3d')}${pa('M0-160L34-108H20L46-66H28L54-24H-54L-28-66H-46L-20-108H-34z', '#4c9f6c')}</g>`;
+  function barn(x, y, s) {
+    return `<g transform="translate(${x} ${y}) scale(${s})">${pa('M-80 0V-80L-52-124L0-148L52-124L80-80V0z', '#e5534b')}${line('M-88-76L-55-128L0-154L55-128L88-76', 13)}${line('M-88-76L-55-128L0-154L55-128L88-76', 5, '#fff')}${pa('M-32 0V-62H32V0z', '#b8322e')}${line('M-32-62L32 0M32-62L-32 0', 5, '#fff')}${pa('M-14-94H14V-118H-14z', '#fff5d8')}</g>`;
+  }
+  function house(x, y, s) {
+    return `<g transform="translate(${x} ${y}) scale(${s})">${pa('M44-110V-150H66V-90z', '#d98a6a')}${pa('M-74 0V-84H74V0z', '#fff3dc')}${pa('M-92-78L0-150L92-78z', '#ff8f6b')}${pa('M-16 0V-50Q0-64 16-50V0z', '#6c8cff')}${pa('M-58-32V-62H-30V-32zM30-32V-62H58V-32z', '#bfe9ff')}</g>`;
+  }
+  function flags(y, u) {
+    let o = '', n = Math.ceil(W / (70 * u));
+    const cs = ['#ff6b70', '#4aa8e8', '#ffd43b', '#7fd36a', '#b48cf2'];
+    for (let i = 0; i < n; i++) o += pa(`M${i * 70 * u + 8 * u} ${y + 6 * u}h${46 * u}l${-23 * u} ${44 * u}z`, cs[i % 5]);
+    return line(`M-10 ${y}H${W + 10}`, 5) + o;
+  }
+  const flower = (x, y, s, c) => `<g transform="translate(${x} ${y}) scale(${s})" stroke-width="3">${[0, 72, 144, 216, 288].map(r => `<circle r="6" cx="0" cy="-8" fill="${c}" transform="rotate(${r})"/>`).join('')}<circle r="5" fill="#ffd43b"/></g>`;
+  function paintBack() {
+    const p = PLACES[place], u = clamp(Math.min(W, H) / 420, .7, 1.9), hz = horizon;
+    let o = `<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${p.sky[0]}"/><stop offset="1" stop-color="${p.sky[1]}"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#sky)" stroke="none"/>`;
+    o += `<circle cx="${W * .88}" cy="${hz * .42}" r="${26 * u}" fill="#ffd43b"/>`;
+    o += `<g class="cloud"><path transform="translate(${W * .2} ${hz * .5}) scale(${u})" d="M-40 0c-22 0-24-28-4-32 2-20 32-26 44-10 12-14 40-8 40 12 20 0 22 30 0 30z" fill="#fff"/></g>`;
+    o += pa(`M-20 ${hz + 24 * u}Q${W * .25} ${hz - 34 * u} ${W * .55} ${hz}T${W + 20} ${hz - 10 * u}V${H + 20}H-20z`, p.far);
+    if (p.deco === 'barn') o += barn(W * .16, hz + 14 * u, u * .62) + tree(W * .9, hz + 14 * u, u * .5);
+    if (p.deco === 'house') o += house(W * .2, hz + 12 * u, u * .62) + tree(W * .86, hz + 12 * u, u * .62, '#7cc46a');
+    if (p.deco === 'trees') for (let i = 0, n = Math.ceil(W / (62 * u)); i <= n; i++) o += i % 3 === 1 ? tree(i * W / n, hz + 16 * u, u * .62, '#6cba6e') : pine(i * W / n, hz + (12 + i % 2 * 10) * u, u * (.62 + i % 2 * .12));
+    if (p.deco === 'flags') o += tree(W * .08, hz + 14 * u, u * .55, '#8fbf5a') + tree(W * .93, hz + 14 * u, u * .66, '#8fbf5a') + flags(hz - 62 * u, u);
+    o += pa(`M-20 ${hz + 34 * u}Q${W * .3} ${hz + 12 * u} ${W * .6} ${hz + 30 * u}T${W + 20} ${hz + 26 * u}V${H + 20}H-20z`, p.near);
+    const cs = ['#fff', '#ff9fc0', '#ffb35c', '#c9a7ff'];
+    for (let i = 0; i < 9; i++) { const r = n => (Math.sin(n * 91.7 + 3) * 4375.5 % 1 + 1) % 1; o += flower((.04 + r(i) * .92) * W, hz + 60 * u + r(i + 20) * (H - hz - 70 * u), u * .8, cs[i % 4]); }
+    back.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><g stroke="${INK}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">${o}</g></svg>`;
+  }
+
+  // ---------- Where everybody stands ----------
+  const BIG = [-115, -270, 230, 280], SMALL = [-85, -165, 170, 172];
+  let trip = 0, place = 'home', horizon = 200;
+  let folks = [], queue = [], baby = null, phase = 'play', misses = 0, seen = new Set();
+  function spots(n) {
+    if (W > H * 1.15) { // wide: the baby waits on the left, the grown-ups stand in a row
+      const s = Math.min((H - TOP - 30) / 275, W * .76 / n / 235), y = Math.min(H - 16, TOP + (H - TOP) * .62 + 130 * s);
+      horizon = y - 250 * s < TOP ? TOP + 20 * s : y - 170 * s;
+      return { s, baby: { x: Math.max(W * .13, 90 * s), y: y + 4, k: 1.12 }, at: Array.from({ length: n }, (_, i) => ({ x: W * .24 + W * .74 * (i + .5) / n, y: y - (i % 2 ? 0 : 6) })) };
+    }
+    // tall: two at the back, one in front of them, and the baby at the bottom
+    const rows = n > 2 ? 2 : 1, s = Math.min(W / 2 / 232, (H - TOP - 24) / (rows > 1 ? 668 : 480)), spare = Math.max(0, H - TOP - s * (rows > 1 ? 668 : 480)), y = TOP + 268 * s + spare * .3;
+    horizon = y - 120 * s;
+    const at = [{ x: W * .25, y }, { x: W * .75, y }];
+    if (rows > 1) at.push({ x: W * .5, y: y + 188 * s });
+    return { s, baby: { x: W * .5, y: H - 26 - spare * .2, k: 1.12 }, at };
+  }
+  // Beside the grown-up, a little in front
+  const beside = f => ({ x: f.home.x + 62 * f.s, y: f.home.y + 7 * f.s, k: 1 });
+  function layout() {
+    if (!folks.length) return;
+    const l = spots(folks.length);
+    folks.forEach((f, i) => { f.size(l.s); f.base = l.at[i]; f.home = { ...f.base, x: f.base.x - (f.child ? 26 * l.s : 0) }; if (f.mode === 'still') f.at(f.home.x, f.home.y); });
+    folks.forEach(f => { const c = f.child; if (c) { c.size(l.s); c.home = beside(f); if (c.mode === 'still') c.at(c.home.x, c.home.y); } });
+    if (baby) { baby.size(l.s); baby.home = l.baby; if (baby.mode === 'still') { baby.k = l.baby.k; baby.at(l.baby.x, l.baby.y); } }
+    paintBack();
+  }
+
+  // ---------- A place to visit ----------
+  async function arrive() {
+    newShow();
+    phase = 'intro';
+    things.forEach(t => t.el.remove()); things = []; folks = []; baby = null;
+    world.classList.remove('photo');
+    place = TOUR[trip % TOUR.length];
+    let pool = PLACES[place].who.filter(k => !seen.has(k));
+    const n = place === 'home' ? 2 : 3;
+    if (pool.length < n) { PLACES[place].who.forEach(k => seen.delete(k)); pool = PLACES[place].who; }
+    const kinds = shuffle(pool).slice(0, n);
+    kinds.forEach(k => seen.add(k));
+    folks = kinds.map(k => new Thing(draw(k, false), BIG, { kind: k, wide: 72, layer: -2 }));
+    queue = shuffle(kinds);
+    measure();
+    folks.forEach((f, i) => { f.at(f.x < W / 2 ? -140 * f.s : W + 140 * f.s, f.home.y); f.walk(f.home.x, f.home.y, { dur: .9 + i * .15, hops: 4 }); });
+    await wait(900);
+    nextBaby();
+  }
+  async function nextBaby() {
+    newShow();
+    phase = 'intro';
+    misses = 0;
+    const k = queue.shift();
+    baby = new Thing(draw(k, true), SMALL, { kind: k, wide: 48, layer: 3 });
+    layout();
+    baby.at(W > H * 1.15 ? -80 : W * .5, W > H * 1.15 ? baby.home.y : H + 170 * baby.s);
+    baby.k = baby.home.k;
+    baby.onfly = tryLand;
+    await baby.walk(baby.home.x, baby.home.y, { dur: .8, hops: 2 });
+    phase = 'play';
+    const f = FAMILY[k];
+    await say(`Look, ${a(f.baby)}!`);
+    question();
+  }
+  const QUESTION = () => { const f = FAMILY[baby.kind]; return `Where is the ${f.baby}'s ${f.who}?`; };
+  // Asks, and asks again when nobody has played for a while. Then the right one waves.
+  async function question(quiet) {
+    newShow();
+    const it = baby;
+    if (quiet) ask.textContent = QUESTION();
+    for (let i = 0; ; i++) {
+      if (!quiet || i) await say(QUESTION());
+      if (misses > 1 || i > 1) hintAt(it);
+      await wait(misses > 1 ? 4000 : 8000);
+      if (it.mode === 'still') it.jump(.7);
+    }
+  }
+  function hintAt(it) {
+    const f = folks.find(x => x.kind === it.kind);
+    f.jump(1.1);
+    pop(HEART, f.x, f.mid - 60 * f.s, 30 * Math.max(.8, f.s), 3);
+  }
+
+  // ---------- Playing ----------
+  grabbable = (x, y) => phase === 'play' && baby && !['walk', 'drag'].includes(baby.mode) ? near([baby], x, y, 1.25) : null;
+  tapped = (t, x, y, first) => {
+    if (t && t === baby) { t.jump(); newShow(); say(`I'm ${a(FAMILY[t.kind].baby)}!`).then(() => question()); return; }
+    const f = near(folks, x, y);
+    if (phase === 'play' && f && baby.mode === 'still') { choose(f); return; }
+    if (f && f.mode === 'still') { f.jump(.8); if (f.child?.mode === 'still') f.child.jump(); return; }
+    if (first && phase === 'play') question(); // the first touch lets the voice start
+  };
+  dropped = t => {
+    const f = near(folks, t.x, t.mid);
+    if (!f) return false;
+    choose(f);
+    return true;
+  };
+  // Thrown at somebody: they catch it
+  function tryLand(t) {
+    if (phase !== 'play') return;
+    const f = folks.find(f => Math.abs(t.x - f.x) < 62 * f.s && Math.abs(t.mid - f.mid) < 95 * f.s);
+    if (f) choose(f);
+  }
+  ask.addEventListener('click', () => { wake(); if (phase === 'play') question(); });
+
+  function choose(f) {
+    if (f.kind === baby.kind) right(f); else wrong(f);
+  }
+  async function wrong(f) {
+    newShow();
+    misses++;
+    const it = baby, fam = FAMILY[f.kind];
+    SFX.nope();
+    f.shake();
+    it.rot = 0;
+    it.walk(it.home.x, it.home.y, { k: it.home.k });
+    await say(`${fam.call} I'm ${a(f.kind)}. My baby is ${a(fam.baby)}.`);
+    await wait(300);
+    question();
+  }
+  async function right(f) {
+    newShow();
+    phase = 'found';
+    const it = baby, fam = FAMILY[f.kind];
+    baby = null;
+    f.child = it;
+    it.onfly = null;
+    layout();
+    f.walk(f.home.x, f.home.y, { dur: .35, hops: 1 });
+    SFX.yes();
+    await it.walk(it.home.x, it.home.y, { k: 1, dur: .5, hops: 1 });
+    f.cls('happy'); it.cls('happy');
+    pop(HEART, (f.x + it.x) / 2, f.mid - 40 * f.s, 40 * Math.max(.7, f.s), 6);
+    SFX.twinkle();
+    await say(`${fam.call} You found me!`);
+    await say(`${a(fam.baby)[0].toUpperCase() + a(fam.baby).slice(1)} is a baby ${fam.is || f.kind}.`);
+    await wait(500);
+    f.cls('happy', false); it.cls('happy', false);
+    if (queue.length) nextBaby(); else photo();
+  }
+
+  // ---------- Everybody is together: a family photo ----------
+  async function photo() {
+    newShow();
+    phase = 'photo';
+    await say('Everybody is together! Say cheese!');
+    folks.forEach(f => { f.cls('happy'); f.child.cls('happy'); });
+    puff(0, .06, 3000, .5); puff(.12, .1, 1800, .5);
+    const flash = document.createElement('div');
+    flash.className = 'flash';
+    document.body.appendChild(flash);
+    setTimeout(() => flash.remove(), 700);
+    world.classList.add('photo');
+    await wait(500);
+    SFX.fanfare();
+    confetti();
+    await say('What a lovely family photo!');
+    await wait(3200);
+    trip++;
+    arrive();
+  }
+
+  // ---------- Keyboard: 1, 2, 3 pick a grown-up, any other key picks one ----------
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('button, a')) return;
+    if (['Tab', 'Shift', 'Escape'].includes(e.key) || /^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    wake();
+    if (phase !== 'play' || baby.mode !== 'still') return;
+    const free = folks.filter(f => !f.child), f = /^[1-9]$/.test(e.key) ? folks[e.key - 1] : pick(free);
+    if (f) choose(f);
+  });
+
+  requestAnimationFrame(frame);
+  arrive();
+  window.__game = { things: () => things, state: () => ({ phase, place, trip, baby, folks, queue }), go: n => { trip = n; arrive(); }, FAMILY };
+})();
+</script>
+<script>
+/* Installed on its own (not opened from the Games for Hue home screen): there is no home to go back to, so hide "All games". */
+if ((matchMedia('(display-mode: standalone)').matches || navigator.standalone) && !sessionStorage.getItem('fromHome')) {
+  var hb = document.getElementById('homeBtn'); if (hb) hb.style.display = "none";
+}
+</script>
+</body>
+</html>
