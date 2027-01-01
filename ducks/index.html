@@ -903,8 +903,11 @@ const canWalk = () => phase === 'find' || phase === 'home' || phase === 'done';
 const cam = { yaw: -.42, pitch: .74, zoom: 1, spin: 0 };
 const TILT = [.38, 1.25], ZOOM = [.5, 2.6];
 const fingers = new Map();
-let mode = '', heldT = 0, pinch = null;
+let mode = '', heldT = 0, pinch = null, side = 1;
 const grip = () => { const [a, b] = [...fingers.values()]; return { d: Math.max(30, Math.hypot(a.x - b.x, a.y - b.y)), a: Math.atan2(b.y - a.y, b.x - a.x), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+// The view circles around the middle of the screen, so the ground above the middle moves the opposite way to the ground
+// below it. `side` makes the ground follow the finger in both halves. It is set when a drag starts and never flips midway.
+const sideOf = y => y < innerHeight / 2 ? -1 : 1;
 function turn(yaw, pitch) {
   cam.yaw += yaw;
   cam.pitch = clamp(cam.pitch + pitch, ...TILT);
@@ -942,7 +945,7 @@ view.addEventListener('pointerdown', e => {
   if (fingers.size >= 2) return;
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, slop: e.pointerType === 'mouse' ? 6 : 14 });
   cam.spin = 0;
-  if (fingers.size === 1) { mode = 'tap'; heldT = .32; } else { mode = 'pinch'; pinch = grip(); }
+  if (fingers.size === 1) { mode = 'tap'; heldT = .32; side = sideOf(e.clientY); } else { mode = 'pinch'; pinch = grip(); side = sideOf(pinch.y); }
 });
 view.addEventListener('pointermove', e => {
   const f = fingers.get(e.pointerId);
@@ -953,11 +956,11 @@ view.addEventListener('pointermove', e => {
     mode = 'turn';
   }
   f.x = e.clientX; f.y = e.clientY;
-  if (mode === 'turn') { turn(-dx * .0065, dy * .004); cam.spin = clamp(-dx * .0065, -.035, .035); }
+  if (mode === 'turn') { turn(-dx * .0065 * side, dy * .004 * side); cam.spin = clamp(-dx * .0065 * side, -.035, .035); }
   if (mode === 'pinch' && fingers.size === 2) {
     const g = grip();
     cam.zoom = clamp(cam.zoom * pinch.d / g.d, ...ZOOM);
-    turn(Math.atan2(Math.sin(g.a - pinch.a), Math.cos(g.a - pinch.a)) - (g.x - pinch.x) * .005, (g.y - pinch.y) * .004);
+    turn(Math.atan2(Math.sin(g.a - pinch.a), Math.cos(g.a - pinch.a)) - (g.x - pinch.x) * .005 * side, (g.y - pinch.y) * .004 * side);
     pinch = g;
   }
 });
